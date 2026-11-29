@@ -7,13 +7,13 @@
   "spot": "dining",
   "anim": "eat_main",
   "duration": [
-    45,
-    70
+    60,
+    90
   ],
   "log": "meal",
-  "cooldown": 300,
+  "cooldown": 5400,
   "onTick": {
-    "satiety": 0.5,
+    "satiety": 0.55,
     "mood": 0.03
   },
   "weight": {
@@ -53,5 +53,6 @@
       }
     ]
   },
-  "request": null
+  "request": null,
+  "restoreSatietyTo": 70
 }

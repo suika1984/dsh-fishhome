@@ -55,8 +55,37 @@
         if (!response.ok) return false
         const data = await response.json()
         if (!data || data.ok !== true) return false
-        const temp = Number(data.current && data.current.temp)
-        const code = Number(data.current && data.current.code)
+        // 优先用逐小时数据按「系统时间」推算，缓存过期也不影响显示的温度
+        const hourly = Array.isArray(data.hourly) ? data.hourly : []
+        let temp = Number(data.current && data.current.temp)
+        let code = Number(data.current && data.current.code)
+        if (hourly.length > 0) {
+          let hh = new Date().getHours()
+          let mm = new Date().getMinutes()
+          try {
+            if (data.timezone) {
+              const parts = new Date().toLocaleString('en-US', { timeZone: data.timezone, hour12: false, hour: '2-digit', minute: '2-digit' })
+              const [h2, m2] = parts.split(':').map(Number)
+              if (Number.isFinite(h2) && Number.isFinite(m2)) { hh = h2 % 24; mm = m2 }
+            }
+          } catch { /* 时区解析失败就用本机时间 */ }
+          const hourOf = (entry) => Number(String(entry.hour || '').slice(0, 2))
+          const nowIndex = hourly.findIndex((entry) => hourOf(entry) === hh)
+          if (nowIndex >= 0) {
+            const a = hourly[nowIndex]
+            const b = hourly[nowIndex + 1] || a
+            const k = Math.max(0, Math.min(1, mm / 60))
+            const ta = Number(a.temp)
+            const tb = Number(b.temp)
+            const ha = Number(a.code)
+            if (Number.isFinite(ta)) temp = Number.isFinite(tb) ? ta + (tb - ta) * k : ta
+            if (Number.isFinite(ha)) code = ha
+            const cloudA = Number(a.cloud)
+            if (Number.isFinite(cloudA)) props.liveCloud = cloudA
+            const snowA = Number(a.snow)
+            if (Number.isFinite(snowA)) props.liveSnow = snowA
+          }
+        }
         if (!Number.isFinite(temp) || !Number.isFinite(code)) return false
         props.liveWeatherTemp = temp
         props.liveWeatherCode = code

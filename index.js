@@ -1541,7 +1541,7 @@ function activitySnapshot(activity, notes, mode) {
  *   - 缓存 6 小时，避免每次都打网络；失败退回缓存，再失败返回 ok:false
  *   - Host 不猜位置，缓存文件放在 dataDir/weather/<lat>_<lon>.json
  * ==================================================================== */
-const WEATHER_TTL_MS = 6 * 60 * 60 * 1000
+const WEATHER_TTL_MS = 3 * 60 * 60 * 1000   // 缓存 3 小时：温度按逐小时数据 + 当前时间推算
 const WEATHER_TIMEOUT_MS = 12000
 
 function weatherCachePath(config, lat, lon) {

@@ -14,7 +14,7 @@
   "cooldown": 900,
   "onTick": {
     "energy": 0.02,
-    "satiety": -0.001
+    "satiety": -0.0003
   },
   "weight": {
     "base": 1,

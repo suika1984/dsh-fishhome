@@ -22,7 +22,8 @@
         "any": [
           {
             "characterEventNot": [
-              "swing"
+              "swing",
+              "swing_sleep"
             ]
           },
           {
@@ -49,11 +50,20 @@
         ]
       },
       "visibleWhen": {
-        "characterEvent": [
-          "swing"
-        ],
-        "swing": [
-          "center"
+        "any": [
+          {
+            "characterEvent": [
+              "swing"
+            ],
+            "swing": [
+              "center"
+            ]
+          },
+          {
+            "characterEvent": [
+              "swing_sleep"
+            ]
+          }
         ]
       }
     },

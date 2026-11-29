@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = '92a5cff8'
+    const BUILD_REV = '68207b7c'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -279,7 +279,7 @@ const NOTE_MARK = '【家园】'
       'activity.busy': '运行中 {count}',
       'activity.idle': '空闲',
       'activity.hintBusy': '{name}也坐到了书桌前，跟你一起忙。',
-      'activity.hintIdle': '现在没有会话在跑，她在屋里自己转悠。',
+      'activity.hintIdle': '现在没有会话在跑。',
       'activity.tools': '工具',
       'activity.messages': '消息',
       'activity.errors': '出错',
@@ -341,6 +341,7 @@ const NOTE_MARK = '【家园】'
       'log.hungryWake': '她饿醒了，去找吃的',
       'log.meal': '她去吃饭了',
       'behavior.tea': '喝茶',
+      'flavor.meal': '端着碗吃白饭最香了。',
       'flavor.tea': '茶座里晒晒太阳真舒服～',
       'log.tea': '她去茶座喝茶了',
       'behavior.swing': '荡秋千',
@@ -405,6 +406,7 @@ const NOTE_MARK = '【家园】'
       'log.hungryWake': 'She woke up hungry',
       'log.meal': 'She went to eat',
       'behavior.tea': 'Tea time',
+      'flavor.meal': 'Nothing beats a hot bowl of rice.',
       'flavor.tea': 'Sunny spot by the table~',
       'log.tea': 'She went for tea',
       'behavior.swing': 'Swinging',
@@ -615,7 +617,7 @@ const NOTE_MARK = '【家园】'
       'activity.busy': '{count} running',
       'activity.idle': 'idle',
       'activity.hintBusy': '{name} sat down at the desk to work alongside you.',
-      'activity.hintIdle': 'No session is running; she wanders around on her own.',
+      'activity.hintIdle': 'No session is running.',
       'activity.tools': 'Tools',
       'activity.messages': 'Messages',
       'activity.errors': 'Errors',
@@ -797,6 +799,9 @@ const NOTE_MARK = '【家园】'
       const code = Number(props.liveWeatherCode)
       const at = Number(props.liveWeatherAt)
       if (props.weatherEnabled === true && Number.isFinite(code) && Number.isFinite(at) && at > 0) {
+        // 接口给了实时降雪量就以它为准，避免 weather_code 粗粒度漏判
+        const snow = Number(props.liveSnow)
+        if (Number.isFinite(snow) && snow > 0) return 'snow'
         return weatherCodeToId(code)
       }
       return (home && home.world && home.world.weather) || 'clear'
@@ -1119,6 +1124,9 @@ const NOTE_MARK = '【家园】'
       gardenSnow: true,
       // 花园茶座的小夜灯
       teaLamp: false,
+      // 实时天气的附加量：云量 %、降雪 mm
+      liveCloud: 0,
+      liveSnow: 0,
       // 花园茶座的遮阳伞（true=打开）
       teaUmbrella: true,
       // 真实天气（Open-Meteo）：开关 + 位置 + 最近一次结果
@@ -1509,7 +1517,8 @@ const NOTE_MARK = '【家园】'
       read: 45 * 60 * 1000,
       window: 45 * 60 * 1000,
       play: 45 * 60 * 1000,
-      snack: 45 * 60 * 1000,
+      snack: 40 * 60 * 1000,
+      meal: 90 * 60 * 1000,
       stretch: 45 * 60 * 1000,
       sit: 45 * 60 * 1000,
       sofa_play: 45 * 60 * 1000,
@@ -1529,8 +1538,23 @@ const NOTE_MARK = '【家园】'
       agentReply: 0,
     }
     const LOG_DEDUPE_DEFAULT = 20 * 60 * 1000
+    // 离线补算期间额外节流：不同 code 之间也至少间隔这么久，避免历史被刷屏
+    const OFFLINE_LOG_MIN_GAP_MS = 25 * 60 * 1000
+    const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
+      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
+      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
+    let offlineSettling = false
 
     function pushLog(home, at, code, arg) {
+      // 睡醒必须真的睡过：最近 12 小时内有 sleep / nap 记录才写
+      if (code === 'wake') {
+        const slept = home.log.some((entry) => (entry.code === 'sleep' || entry.code === 'nap') &&
+          at - entry.at >= 0 && at - entry.at <= 12 * 3600 * 1000)
+        if (!slept) return
+      }
+      if (offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
+        if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return
+      }
       const window = LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT
       if (window > 0) {
         // log 是倒序的，遇到比自己更早的记录就可以停
@@ -1549,9 +1573,24 @@ const NOTE_MARK = '【家园】'
 
     function enterBehavior(home, behavior, now) {
       const character = home.character
+      // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
+      const hourNow = new Date(now).getHours()
+      if (behavior && behavior.id === 'nap' && (hourNow >= 22 || hourNow < 6)) {
+        const sleepDef = BEHAVIOR_BY_ID.sleep
+        if (sleepDef) behavior = sleepDef   // napToSleep
+      } else if (behavior && behavior.id === 'nap') {
+        // 白天的午睡随机：60% 眯一会儿，40% 干脆不睡（换成发呆）
+        if (Math.random() < 0.4) {
+          behavior = BEHAVIOR_BY_ID.idle || behavior
+        }
+      }
       // 同一个事件接着再来一次（中间没换过别的事件）就不再记日志
       const repeat = character.lastEventId === behavior.id &&
         Number.isFinite(character.lastEventAt) && now - character.lastEventAt < LOG_DEDUPE_MS
+      // 事件可以声明「必须在哪个房间」：比如敲键盘要书桌 → room: "bedroom"
+      if (typeof behavior.room === 'string' && behavior.room !== '' && home.world && home.world.map !== behavior.room) {
+        home.world.map = behavior.room
+      }
       character.behaviorId = behavior.id
       character.since = now
       character.until = now + pickDuration(behavior)
@@ -1750,6 +1789,11 @@ const NOTE_MARK = '【家园】'
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
+        // 行为收尾效果：一顿饭至少吃到 restoreSatietyTo（数据里写，比如 70）
+        const restoreTo = Number(behavior.restoreSatietyTo)
+        if (Number.isFinite(restoreTo) && restoreTo > 0) {
+          character.satiety = Math.max(character.satiety, Math.min(restoreTo, 100))
+        }
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
       }
 
@@ -1769,6 +1813,7 @@ const NOTE_MARK = '【家园】'
       const capped = Math.min(gap, OFFLINE_CAP_MS)
       let cursor = now - capped
       let steps = 0
+      offlineSettling = true
       // 离线期间的饭点：按时吃饭把饱腹补回来（历史时间点上补，不是“上线才掉血/回血”）
       const eatenSlots = new Set()
       while (cursor < now && steps < 220) {
@@ -1788,6 +1833,7 @@ const NOTE_MARK = '【家园】'
         cursor = next
         steps += 1
       }
+      offlineSettling = false
       home.updatedAt = now
       pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
       // 隔了两小时以上才打招呼，不然太吵
@@ -2246,8 +2292,37 @@ async function writeSave(home) {
         if (!response.ok) return false
         const data = await response.json()
         if (!data || data.ok !== true) return false
-        const temp = Number(data.current && data.current.temp)
-        const code = Number(data.current && data.current.code)
+        // 优先用逐小时数据按「系统时间」推算，缓存过期也不影响显示的温度
+        const hourly = Array.isArray(data.hourly) ? data.hourly : []
+        let temp = Number(data.current && data.current.temp)
+        let code = Number(data.current && data.current.code)
+        if (hourly.length > 0) {
+          let hh = new Date().getHours()
+          let mm = new Date().getMinutes()
+          try {
+            if (data.timezone) {
+              const parts = new Date().toLocaleString('en-US', { timeZone: data.timezone, hour12: false, hour: '2-digit', minute: '2-digit' })
+              const [h2, m2] = parts.split(':').map(Number)
+              if (Number.isFinite(h2) && Number.isFinite(m2)) { hh = h2 % 24; mm = m2 }
+            }
+          } catch { /* 时区解析失败就用本机时间 */ }
+          const hourOf = (entry) => Number(String(entry.hour || '').slice(0, 2))
+          const nowIndex = hourly.findIndex((entry) => hourOf(entry) === hh)
+          if (nowIndex >= 0) {
+            const a = hourly[nowIndex]
+            const b = hourly[nowIndex + 1] || a
+            const k = Math.max(0, Math.min(1, mm / 60))
+            const ta = Number(a.temp)
+            const tb = Number(b.temp)
+            const ha = Number(a.code)
+            if (Number.isFinite(ta)) temp = Number.isFinite(tb) ? ta + (tb - ta) * k : ta
+            if (Number.isFinite(ha)) code = ha
+            const cloudA = Number(a.cloud)
+            if (Number.isFinite(cloudA)) props.liveCloud = cloudA
+            const snowA = Number(a.snow)
+            if (Number.isFinite(snowA)) props.liveSnow = snowA
+          }
+        }
         if (!Number.isFinite(temp) || !Number.isFinite(code)) return false
         props.liveWeatherTemp = temp
         props.liveWeatherCode = code
@@ -4734,14 +4809,23 @@ async function writeSave(home) {
       garden_clouds: (props) => {
         const home = props && props.home
         const weather = currentWeather(home)
-        if (weather === 'clear') return null
+        const coverRaw = Number(((home && home.world && home.world.props) || {}).liveCloud)
+        const hasCover = Number.isFinite(coverRaw)
+        // 晴天但有云量（≥25%）也画几朵；完全无云才不画
+        if (weather === 'clear' && (!hasCover || coverRaw < 25)) return null
         const part = (props && props.part) || {}
         const W = geom.canvasW || 1200
         const band = Number(part.band) > 0 ? Number(part.band) : Math.round((geom.canvasH || 677) * 0.16)
         const list = Array.isArray(part.clouds) && part.clouds.length > 0 ? part.clouds : ['cloud-1.png']
+        // 云量（0~100%）驱动密度：晴天薄云少、阴天铺满
+        const worldProps = (home && home.world && home.world.props) || {}
+        const cloudCover = Number(worldProps.liveCloud)
+        const cover = Number.isFinite(cloudCover) ? Math.max(0, Math.min(100, cloudCover)) : NaN
         const count = Number(part.count) > 0
           ? Number(part.count)
-          : weather === 'rain' ? 9 : weather === 'drizzle' ? 8 : weather === 'snow' ? 6 : 7
+          : Number.isFinite(cover)
+            ? (cover < 20 ? 2 : cover < 40 ? 4 : cover < 70 ? 6 : weather === 'rain' ? 10 : 8)
+            : weather === 'rain' ? 9 : weather === 'drizzle' ? 8 : weather === 'snow' ? 6 : 7
         const speed = Number(part.speed) > 0 ? Number(part.speed) : 1.4
         const now = Date.now() / 1000
         // 同一天同一时间形状稳定，换天会换布局
@@ -6224,7 +6308,7 @@ async function writeSave(home) {
 
     function LogCard(props) {
       const { home, t } = props
-      const entries = home.log.slice(0, 9)
+      const entries = home.log.slice(0, 40)
       return h(
         'section',
         { className: 'fh-card fh-card-log' },
@@ -6261,8 +6345,11 @@ async function writeSave(home) {
         case 'window':
           return t('log.window')
         case 'hungryWake':
+          return t('log.hungryWake')
         case 'meal':
+          return t('log.meal')
         case 'tea':
+          return t('log.tea')
         case 'swing':
           return t('behavior.swing')
         case 'stargaze':
@@ -7156,7 +7243,7 @@ async function writeSave(home) {
           const done = await store.refreshWeather()
           if (!alive || done === true) {
             if (alive) {
-              timer = setInterval(() => { void store.refreshWeather() }, 30 * 60 * 1000)
+              timer = setInterval(() => { void store.refreshWeather() }, 10 * 60 * 1000)
             }
             return
           }
@@ -8515,8 +8602,9 @@ async function writeSave(home) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 216px;
+  max-height: 300px;
   overflow: auto;
+  padding-right: 4px;
 }
 .fh-log-row {
   display: flex;

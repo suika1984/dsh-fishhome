@@ -72,6 +72,9 @@
       const code = Number(props.liveWeatherCode)
       const at = Number(props.liveWeatherAt)
       if (props.weatherEnabled === true && Number.isFinite(code) && Number.isFinite(at) && at > 0) {
+        // 接口给了实时降雪量就以它为准，避免 weather_code 粗粒度漏判
+        const snow = Number(props.liveSnow)
+        if (Number.isFinite(snow) && snow > 0) return 'snow'
         return weatherCodeToId(code)
       }
       return (home && home.world && home.world.weather) || 'clear'
@@ -394,6 +397,9 @@
       gardenSnow: true,
       // 花园茶座的小夜灯
       teaLamp: false,
+      // 实时天气的附加量：云量 %、降雪 mm
+      liveCloud: 0,
+      liveSnow: 0,
       // 花园茶座的遮阳伞（true=打开）
       teaUmbrella: true,
       // 真实天气（Open-Meteo）：开关 + 位置 + 最近一次结果
@@ -784,7 +790,8 @@
       read: 45 * 60 * 1000,
       window: 45 * 60 * 1000,
       play: 45 * 60 * 1000,
-      snack: 45 * 60 * 1000,
+      snack: 40 * 60 * 1000,
+      meal: 90 * 60 * 1000,
       stretch: 45 * 60 * 1000,
       sit: 45 * 60 * 1000,
       sofa_play: 45 * 60 * 1000,
@@ -804,8 +811,23 @@
       agentReply: 0,
     }
     const LOG_DEDUPE_DEFAULT = 20 * 60 * 1000
+    // 离线补算期间额外节流：不同 code 之间也至少间隔这么久，避免历史被刷屏
+    const OFFLINE_LOG_MIN_GAP_MS = 25 * 60 * 1000
+    const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
+      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
+      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
+    let offlineSettling = false
 
     function pushLog(home, at, code, arg) {
+      // 睡醒必须真的睡过：最近 12 小时内有 sleep / nap 记录才写
+      if (code === 'wake') {
+        const slept = home.log.some((entry) => (entry.code === 'sleep' || entry.code === 'nap') &&
+          at - entry.at >= 0 && at - entry.at <= 12 * 3600 * 1000)
+        if (!slept) return
+      }
+      if (offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
+        if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return
+      }
       const window = LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT
       if (window > 0) {
         // log 是倒序的，遇到比自己更早的记录就可以停
@@ -824,9 +846,24 @@
 
     function enterBehavior(home, behavior, now) {
       const character = home.character
+      // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
+      const hourNow = new Date(now).getHours()
+      if (behavior && behavior.id === 'nap' && (hourNow >= 22 || hourNow < 6)) {
+        const sleepDef = BEHAVIOR_BY_ID.sleep
+        if (sleepDef) behavior = sleepDef   // napToSleep
+      } else if (behavior && behavior.id === 'nap') {
+        // 白天的午睡随机：60% 眯一会儿，40% 干脆不睡（换成发呆）
+        if (Math.random() < 0.4) {
+          behavior = BEHAVIOR_BY_ID.idle || behavior
+        }
+      }
       // 同一个事件接着再来一次（中间没换过别的事件）就不再记日志
       const repeat = character.lastEventId === behavior.id &&
         Number.isFinite(character.lastEventAt) && now - character.lastEventAt < LOG_DEDUPE_MS
+      // 事件可以声明「必须在哪个房间」：比如敲键盘要书桌 → room: "bedroom"
+      if (typeof behavior.room === 'string' && behavior.room !== '' && home.world && home.world.map !== behavior.room) {
+        home.world.map = behavior.room
+      }
       character.behaviorId = behavior.id
       character.since = now
       character.until = now + pickDuration(behavior)
@@ -1025,6 +1062,11 @@
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
+        // 行为收尾效果：一顿饭至少吃到 restoreSatietyTo（数据里写，比如 70）
+        const restoreTo = Number(behavior.restoreSatietyTo)
+        if (Number.isFinite(restoreTo) && restoreTo > 0) {
+          character.satiety = Math.max(character.satiety, Math.min(restoreTo, 100))
+        }
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
       }
 
@@ -1044,6 +1086,7 @@
       const capped = Math.min(gap, OFFLINE_CAP_MS)
       let cursor = now - capped
       let steps = 0
+      offlineSettling = true
       // 离线期间的饭点：按时吃饭把饱腹补回来（历史时间点上补，不是“上线才掉血/回血”）
       const eatenSlots = new Set()
       while (cursor < now && steps < 220) {
@@ -1063,6 +1106,7 @@
         cursor = next
         steps += 1
       }
+      offlineSettling = false
       home.updatedAt = now
       pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
       // 隔了两小时以上才打招呼，不然太吵

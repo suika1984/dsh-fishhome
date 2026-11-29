@@ -583,7 +583,7 @@
 
     function LogCard(props) {
       const { home, t } = props
-      const entries = home.log.slice(0, 9)
+      const entries = home.log.slice(0, 40)
       return h(
         'section',
         { className: 'fh-card fh-card-log' },
@@ -620,8 +620,11 @@
         case 'window':
           return t('log.window')
         case 'hungryWake':
+          return t('log.hungryWake')
         case 'meal':
+          return t('log.meal')
         case 'tea':
+          return t('log.tea')
         case 'swing':
           return t('behavior.swing')
         case 'stargaze':
@@ -1515,7 +1518,7 @@
           const done = await store.refreshWeather()
           if (!alive || done === true) {
             if (alive) {
-              timer = setInterval(() => { void store.refreshWeather() }, 30 * 60 * 1000)
+              timer = setInterval(() => { void store.refreshWeather() }, 10 * 60 * 1000)
             }
             return
           }

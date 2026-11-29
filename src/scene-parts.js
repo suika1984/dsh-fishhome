@@ -344,14 +344,23 @@
       garden_clouds: (props) => {
         const home = props && props.home
         const weather = currentWeather(home)
-        if (weather === 'clear') return null
+        const coverRaw = Number(((home && home.world && home.world.props) || {}).liveCloud)
+        const hasCover = Number.isFinite(coverRaw)
+        // 晴天但有云量（≥25%）也画几朵；完全无云才不画
+        if (weather === 'clear' && (!hasCover || coverRaw < 25)) return null
         const part = (props && props.part) || {}
         const W = geom.canvasW || 1200
         const band = Number(part.band) > 0 ? Number(part.band) : Math.round((geom.canvasH || 677) * 0.16)
         const list = Array.isArray(part.clouds) && part.clouds.length > 0 ? part.clouds : ['cloud-1.png']
+        // 云量（0~100%）驱动密度：晴天薄云少、阴天铺满
+        const worldProps = (home && home.world && home.world.props) || {}
+        const cloudCover = Number(worldProps.liveCloud)
+        const cover = Number.isFinite(cloudCover) ? Math.max(0, Math.min(100, cloudCover)) : NaN
         const count = Number(part.count) > 0
           ? Number(part.count)
-          : weather === 'rain' ? 9 : weather === 'drizzle' ? 8 : weather === 'snow' ? 6 : 7
+          : Number.isFinite(cover)
+            ? (cover < 20 ? 2 : cover < 40 ? 4 : cover < 70 ? 6 : weather === 'rain' ? 10 : 8)
+            : weather === 'rain' ? 9 : weather === 'drizzle' ? 8 : weather === 'snow' ? 6 : 7
         const speed = Number(part.speed) > 0 ? Number(part.speed) : 1.4
         const now = Date.now() / 1000
         // 同一天同一时间形状稳定，换天会换布局

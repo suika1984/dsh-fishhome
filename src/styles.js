@@ -652,8 +652,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 216px;
+  max-height: 300px;
   overflow: auto;
+  padding-right: 4px;
 }
 .fh-log-row {
   display: flex;

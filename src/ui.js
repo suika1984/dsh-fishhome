@@ -414,13 +414,13 @@
     }
 
     function Meter(props) {
-      const { label, value, hint } = props
+      const { label, value, hint, icon, tone, kind } = props
       const rounded = Math.round(value)
       return h(
         'div',
-        { className: 'fh-meter' },
+        { className: `fh-meter${kind ? ` fh-meter-kind-${kind}` : ''}${tone ? ` fh-meter-${tone}` : ''}` },
         h('div', { className: 'fh-meter-head' },
-          h('span', { className: 'fh-meter-label' }, label),
+          h('span', { className: 'fh-meter-label' }, icon ? h('span', { className: 'fh-meter-icon' }, icon) : null, label),
           h('span', { className: 'fh-meter-value' }, `${rounded}`),
         ),
         h('div', {
@@ -447,7 +447,7 @@
         'section',
         { className: 'fh-card' },
         h('header', { className: 'fh-card-head' },
-          h('span', null, t('status.title')),
+          h('span', null, h('span', { className: 'fh-card-icon' }, '⏰'), t('status.title')),
           h('span', { className: 'fh-muted' }, t('status.remain', { seconds: remain })),
         ),
         h('div', { className: 'fh-nowline' },
@@ -471,9 +471,9 @@
           h('span', null, fillText(t('needs.title'), home)),
           h('span', { className: 'fh-muted' }, t('needs.day', { days: home.stats.daysLived })),
         ),
-        h(Meter, { label: t('needs.energy'), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
-        h(Meter, { label: t('needs.satiety'), value: character.satiety, hint: t(`needs.satietyHint.${satietyTier(character.satiety)}`) }),
-        h(Meter, { label: t('needs.mood'), value: character.mood, hint: t(`needs.moodHint.${moodTier(character.mood)}`) }),
+        h(Meter, { icon: '⚡', kind: 'energy', tone: energyTier(character.energy), label: t('needs.energy'), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
+        h(Meter, { icon: '🍚', kind: 'satiety', tone: satietyTier(character.satiety), label: t('needs.satiety'), value: character.satiety, hint: t(`needs.satietyHint.${satietyTier(character.satiety)}`) }),
+        h(Meter, { icon: '\u{1F499}', kind: 'mood', tone: moodTier(character.mood), label: t('needs.mood'), value: character.mood, hint: t(`needs.moodHint.${moodTier(character.mood)}`) }),
       )
     }
 

@@ -627,15 +627,42 @@
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-primary);
 }
+.fh-meter-icon {
+  margin-right: 5px;
+  font-size: 12px;
+}
+.fh-card-icon {
+  margin-right: 6px;
+  opacity: 0.9;
+}
+/* 三根条各自的色相：精力黄、饱腹橙、心情蓝 */
+.fh-meter-kind-energy .fh-meter-fill {
+  background: linear-gradient(90deg, #f0b429, #ffd76e);
+}
+.fh-meter-kind-satiety .fh-meter-fill {
+  background: linear-gradient(90deg, #ef8f4a, #ffb37a);
+}
+.fh-meter-kind-mood .fh-meter-fill {
+  background: linear-gradient(90deg, #4a8ef0, #7fb4ff);
+}
+/* 低于阈值时统一切成警示色（优先级高于上面的色相） */
+.fh-meter-mid .fh-meter-fill {
+  background: linear-gradient(90deg, #e0a02a, #f3c765);
+}
+.fh-meter-low .fh-meter-fill {
+  background: linear-gradient(90deg, #d9534f, #ef8b7f);
+}
 .fh-meter-track {
-  height: 5px;
+  height: 8px;
   border-radius: 999px;
   background: var(--dsw-alias-bg-layer-2);
   overflow: hidden;
 }
 .fh-meter-fill {
   height: 100%;
+  background: var(--dsw-alias-accent-filled);
   border-radius: 999px;
+  transition: width 0.3s ease;
   background: var(--dsw-alias-brand-primary);
   transition: width 700ms ease;
 }

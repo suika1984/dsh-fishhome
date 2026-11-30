@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'dcc9a4c7'
+    const BUILD_REV = '993ed820'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -3241,6 +3241,8 @@ async function writeSave(home) {
         // 起停的日志与收工反应都用 SESSION_FLAP_MS 兜一层，抖动只算一次。
         const passive = ['idle', 'sleep', 'nap', 'read', 'stretch', 'window']
         const noteQuiet = now < (Number(this.noteQuietUntil) || 0)
+        // 便条触发的会话：开场就标记，收工时也不记账、不给心情加成
+        if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true
         if (nowRunning > 0 && wasRunning === 0 && !noteQuiet) {
           const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS
           if (!flapping) {
@@ -3269,8 +3271,10 @@ async function writeSave(home) {
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
         // （一轮一停的抖动不重复触发：会话可能几秒后又开下一轮）
         if (nowRunning === 0 && wasRunning > 0) {
+          const fromNote = this.noteSuppressedSession === true
+          this.noteSuppressedSession = false
           const flapping = now - (Number(this.lastSessionEndAt) || 0) < SESSION_FLAP_MS
-          if (!flapping) {
+          if (!flapping && !fromNote) {
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)
@@ -6142,13 +6146,13 @@ async function writeSave(home) {
     }
 
     function Meter(props) {
-      const { label, value, hint } = props
+      const { label, value, hint, icon, tone, kind } = props
       const rounded = Math.round(value)
       return h(
         'div',
-        { className: 'fh-meter' },
+        { className: `fh-meter${kind ? ` fh-meter-kind-${kind}` : ''}${tone ? ` fh-meter-${tone}` : ''}` },
         h('div', { className: 'fh-meter-head' },
-          h('span', { className: 'fh-meter-label' }, label),
+          h('span', { className: 'fh-meter-label' }, icon ? h('span', { className: 'fh-meter-icon' }, icon) : null, label),
           h('span', { className: 'fh-meter-value' }, `${rounded}`),
         ),
         h('div', {
@@ -6175,7 +6179,7 @@ async function writeSave(home) {
         'section',
         { className: 'fh-card' },
         h('header', { className: 'fh-card-head' },
-          h('span', null, t('status.title')),
+          h('span', null, h('span', { className: 'fh-card-icon' }, '⏰'), t('status.title')),
           h('span', { className: 'fh-muted' }, t('status.remain', { seconds: remain })),
         ),
         h('div', { className: 'fh-nowline' },
@@ -6199,9 +6203,9 @@ async function writeSave(home) {
           h('span', null, fillText(t('needs.title'), home)),
           h('span', { className: 'fh-muted' }, t('needs.day', { days: home.stats.daysLived })),
         ),
-        h(Meter, { label: t('needs.energy'), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
-        h(Meter, { label: t('needs.satiety'), value: character.satiety, hint: t(`needs.satietyHint.${satietyTier(character.satiety)}`) }),
-        h(Meter, { label: t('needs.mood'), value: character.mood, hint: t(`needs.moodHint.${moodTier(character.mood)}`) }),
+        h(Meter, { icon: '⚡', kind: 'energy', tone: energyTier(character.energy), label: t('needs.energy'), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
+        h(Meter, { icon: '🍚', kind: 'satiety', tone: satietyTier(character.satiety), label: t('needs.satiety'), value: character.satiety, hint: t(`needs.satietyHint.${satietyTier(character.satiety)}`) }),
+        h(Meter, { icon: '\u{1F499}', kind: 'mood', tone: moodTier(character.mood), label: t('needs.mood'), value: character.mood, hint: t(`needs.moodHint.${moodTier(character.mood)}`) }),
       )
     }
 
@@ -8580,15 +8584,42 @@ async function writeSave(home) {
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-primary);
 }
+.fh-meter-icon {
+  margin-right: 5px;
+  font-size: 12px;
+}
+.fh-card-icon {
+  margin-right: 6px;
+  opacity: 0.9;
+}
+/* 三根条各自的色相：精力黄、饱腹橙、心情蓝 */
+.fh-meter-kind-energy .fh-meter-fill {
+  background: linear-gradient(90deg, #f0b429, #ffd76e);
+}
+.fh-meter-kind-satiety .fh-meter-fill {
+  background: linear-gradient(90deg, #ef8f4a, #ffb37a);
+}
+.fh-meter-kind-mood .fh-meter-fill {
+  background: linear-gradient(90deg, #4a8ef0, #7fb4ff);
+}
+/* 低于阈值时统一切成警示色（优先级高于上面的色相） */
+.fh-meter-mid .fh-meter-fill {
+  background: linear-gradient(90deg, #e0a02a, #f3c765);
+}
+.fh-meter-low .fh-meter-fill {
+  background: linear-gradient(90deg, #d9534f, #ef8b7f);
+}
 .fh-meter-track {
-  height: 5px;
+  height: 8px;
   border-radius: 999px;
   background: var(--dsw-alias-bg-layer-2);
   overflow: hidden;
 }
 .fh-meter-fill {
   height: 100%;
+  background: var(--dsw-alias-accent-filled);
   border-radius: 999px;
+  transition: width 0.3s ease;
   background: var(--dsw-alias-brand-primary);
   transition: width 700ms ease;
 }

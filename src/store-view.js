@@ -198,6 +198,8 @@
         // 起停的日志与收工反应都用 SESSION_FLAP_MS 兜一层，抖动只算一次。
         const passive = ['idle', 'sleep', 'nap', 'read', 'stretch', 'window']
         const noteQuiet = now < (Number(this.noteQuietUntil) || 0)
+        // 便条触发的会话：开场就标记，收工时也不记账、不给心情加成
+        if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true
         if (nowRunning > 0 && wasRunning === 0 && !noteQuiet) {
           const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS
           if (!flapping) {
@@ -226,8 +228,10 @@
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
         // （一轮一停的抖动不重复触发：会话可能几秒后又开下一轮）
         if (nowRunning === 0 && wasRunning > 0) {
+          const fromNote = this.noteSuppressedSession === true
+          this.noteSuppressedSession = false
           const flapping = now - (Number(this.lastSessionEndAt) || 0) < SESSION_FLAP_MS
-          if (!flapping) {
+          if (!flapping && !fromNote) {
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)

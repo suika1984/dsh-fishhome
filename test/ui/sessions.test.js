@@ -298,7 +298,7 @@ await (async () => {
   store.home = model.createHome(Date.now(), '大肥鱼')
   store.surfaceReply({ at: 111, text: '（眯起眼睛）诶嘿嘿…那我也回摸一下。' })
   assert.ok(store.home.character.say.text.includes('回摸一下'), '气泡换成会话的回复')
-  assert.equal(store.home.log[0].code, 'agentReply', '日志记了 agentReply')
+  assert.ok(!(store.home.log || []).some((row) => row.code === 'agentReply'), 'agentReply 不再写进屋子日志')
   const count = store.home.log.length
   store.surfaceReply({ at: 111, text: '同一句' })
   assert.equal(store.home.log.length, count, '同一时间戳不重复播')

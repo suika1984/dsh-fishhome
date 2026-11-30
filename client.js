@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = '68207b7c'
+    const BUILD_REV = 'dcc9a4c7'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -3216,7 +3216,7 @@ async function writeSave(home) {
         const now = Date.now()
         if (this.home && this.home.character) {
           this.home.character.say = { text: reply.text, until: now + 9000 }
-          pushLog(this.home, now, 'agentReply', { text: reply.text })
+          // 会话回复只在气泡里念，不进「屋子里的动静」（太啰嗦）
           this.publish()
         }
       },
@@ -3240,7 +3240,8 @@ async function writeSave(home) {
         // 会话是「一轮一停」的，一轮结束马上又开下一轮会让 running 反复抖；
         // 起停的日志与收工反应都用 SESSION_FLAP_MS 兜一层，抖动只算一次。
         const passive = ['idle', 'sleep', 'nap', 'read', 'stretch', 'window']
-        if (nowRunning > 0 && wasRunning === 0) {
+        const noteQuiet = now < (Number(this.noteQuietUntil) || 0)
+        if (nowRunning > 0 && wasRunning === 0 && !noteQuiet) {
           const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS
           if (!flapping) {
             this.lastSessionStartAt = now
@@ -3257,7 +3258,7 @@ async function writeSave(home) {
         }
         // 会话「一直在跑」时也盯着：连续第二次工作时，中间的空档可能短到被 5 秒轮询漏掉，
         // 只看 0→1 的跳变会漏。所以只要会话在跑、她又闲下来了，就再推一次（有间隔和用户优先保护）。
-        if (nowRunning > 0 && passive.includes(character.behaviorId)) {
+        if (nowRunning > 0 && !noteQuiet && passive.includes(character.behaviorId)) {
           const sinceNudge = now - (Number(this.lastWorkNudgeAt) || 0)
           const sinceUserAction = now - (Number(this.lastUserActionAt) || 0)
           if (sinceNudge > WORK_NUDGE_MS && sinceUserAction > USER_PRIORITY_MS) {
@@ -3304,7 +3305,9 @@ async function writeSave(home) {
           const delivered = await this.promptSession(targetId, `${NOTE_MARK}${clean}`)
           if (delivered) {
             // 告诉 Host「这个会话在等回话」，好把她的回复捞回来显示在屋里
-            void fetchJson(`${ROUTE}/api/note`, {
+            // 便条引发的会话跑动不算「她在干活」：安静期内不推 work、不记会话开始
+        this.noteQuietUntil = Date.now() + 150 * 1000
+        void fetchJson(`${ROUTE}/api/note`, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ text: clean, delivered: true, sessionId: targetId, clientSessions: true }),

@@ -597,8 +597,11 @@
         : (attach ? (/left|y$/.test(attach) ? -projNow : projNow) : 0)
       const flip = sprite.flipX === true
       const rotate = Number(sprite.rotate) || 0
-      const lx = w * clampNumber(fx, 0, 1, 0.5)
-      const ly = h * clampNumber(fy, 0, 1, 0.92)
+      // 锚点是「家具坐标系」里的比例，允许超出 0~1：她可以站在家具外面（比如望远镜右边一点点）
+      const fxv = Number.isFinite(Number(fx)) ? Number(fx) : 0.5
+      const fyv = Number.isFinite(Number(fy)) ? Number(fy) : 0.92
+      const lx = w * fxv
+      const ly = h * fyv
       const anchorX = flip ? x + w : x
       const compensate = Number.isFinite(pivotX) ? tan * (anchorX - pivotX) : 0
       // 和 spriteTransform() 的 transform 串一一对应：flip → skewY → translate

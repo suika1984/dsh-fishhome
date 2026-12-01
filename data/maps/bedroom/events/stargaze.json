@@ -6,7 +6,7 @@
   },
   "kind": "autonomous",
   "spot": "center",
-  "anim": "idle",
+  "anim": "stargaze",
   "duration": [
     150,
     300

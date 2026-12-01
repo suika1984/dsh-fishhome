@@ -1518,8 +1518,16 @@ function activityListeners(activity, notes) {
 }
 
 /** 给面板的快照：只暴露计数，不暴露会话内容 */
+const ACTIVITY_IDLE_RESET_MS = 10 * 60 * 1000
+
 function activitySnapshot(activity, notes, mode) {
   const now = Date.now()
+  const idleMs = activity.lastAt > 0 ? now - activity.lastAt : -1
+  // 空闲超过 10 分钟：把「工具/消息/出错」计数清零，免得累计一整天的数字一直挂着
+  const stale = activity.running.size === 0 && idleMs > ACTIVITY_IDLE_RESET_MS
+  if (stale) {
+    activity.counters = { messages: 0, tools: 0, errors: 0, workflows: 0, subagents: 0 }
+  }
   return {
     ok: true,
     now,
@@ -1530,7 +1538,7 @@ function activitySnapshot(activity, notes, mode) {
     startedAt: activity.startedAt,
     lastAt: activity.lastAt,
     // 已经静默多久（前端判断"还在忙吗"）
-    idleMs: activity.lastAt > 0 ? now - activity.lastAt : -1,
+    idleMs,
     notes: notes ? notesSnapshot(notes, mode) : undefined,
   }
 }

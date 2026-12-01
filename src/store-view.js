@@ -79,6 +79,7 @@
         }
         this.syncSleepRoom(now)
         this.syncMealRoom(now)
+        this.releaseStaleWork(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
         void this.refreshActivity()
         this.publish()
@@ -92,6 +93,28 @@
        * 饿了就往客厅走（吃饭在客厅的 dining 位置）。
        * 只在「没在睡觉/打盹」且饱腹低时切换，避免来回跳。
        */
+      /**
+       * 会话早就结束了但她还坐在书桌前（敲键盘）→ 自己收工。
+       * sessionEnd 的处理会被「抖动/便条」跳过，这个看门狗兜底。
+       */
+      releaseStaleWork(now) {
+        const home = this.home
+        if (!home || !home.character) return
+        const character = home.character
+        if (character.behaviorId !== 'work') return
+        const running = Number((this.activity && this.activity.running) || 0)
+        if (running > 0) return
+        const since = Number(character.since) || 0
+        if (now - since < 90 * 1000) return
+        // 连续工作超过 90 分钟 → 强制休息 5 分钟，期间不再被推回 work
+        const streakStart = Number(this.workStreakStart) || since
+        if (now - streakStart > 90 * 60 * 1000) {
+          this.workBreakUntil = now + 5 * 60 * 1000
+          this.workStreakStart = 0
+        }
+        this.forceBehavior('stretch')
+      },
+
       syncMealRoom(now) {
         const home = this.home
         if (!home || !home.character || !home.world) return
@@ -200,7 +223,7 @@
         const noteQuiet = now < (Number(this.noteQuietUntil) || 0)
         // 便条触发的会话：开场就标记，收工时也不记账、不给心情加成
         if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true
-        if (nowRunning > 0 && wasRunning === 0 && !noteQuiet) {
+        if (nowRunning > 0 && now >= (Number(this.workBreakUntil) || 0) && wasRunning === 0 && !noteQuiet) {
           const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS
           if (!flapping) {
             this.lastSessionStartAt = now
@@ -212,6 +235,7 @@
           }
           if (passive.includes(character.behaviorId)) {
             this.lastWorkNudgeAt = now
+            if (!this.workStreakStart) this.workStreakStart = now
             this.forceBehavior('work')
           }
         }

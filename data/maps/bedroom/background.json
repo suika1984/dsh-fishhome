@@ -58,10 +58,6 @@
         ]
       },
       "trim": {
-        "top": {
-          "color": "#7d5a3c",
-          "height": 22
-        },
         "base": {
           "color": "#e2d0b4",
           "height": 10
@@ -95,10 +91,6 @@
         ]
       },
       "trim": {
-        "top": {
-          "color": "#6a4c32",
-          "height": 22
-        },
         "base": {
           "color": "#e8d8bd",
           "height": 10

@@ -6,8 +6,8 @@
   },
   "version": 1,
   "room": {
-    "cols": 12,
-    "rows": 12,
+    "cols": 11,
+    "rows": 14,
     "wallHeight": 280,
     "canvas": [
       1000,
@@ -31,7 +31,6 @@
     "bed",
     "night_lamp",
     "telescope",
-    "plant",
     "wall_decor",
     "plant-copy",
     "door"

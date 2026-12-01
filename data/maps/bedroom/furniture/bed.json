@@ -10,33 +10,57 @@
       "id": "frame",
       "z": 85,
       "sprite": {
-        "src": "bed-frame.png",
+        "src": "bed-new.png",
         "rect": [
-          451,
-          196,
+          460.2327217868972,
+          212.06030319605304,
           410,
           319
-        ],
-        "flipX": true,
-        "skew": -0.02
+        ]
       },
       "group": "bed"
     },
     {
-      "id": "quilt",
+      "id": "quilt-empty",
       "z": 88,
+      "group": "bed",
       "sprite": {
-        "src": "quilt.png",
         "rect": [
-          453,
-          281,
-          330,
-          196
+          461.38786964482824,
+          291.35343439868416,
+          344,
+          198
         ],
-        "flipX": true,
-        "skew": -0.02
+        "src": "quilt-empty.png",
+        "skew": 0.03
       },
-      "group": "bed"
+      "visibleWhen": {
+        "characterEventNot": [
+          "sleep",
+          "nap"
+        ]
+      }
+    },
+    {
+      "id": "quilt-full",
+      "z": 88,
+      "group": "bed",
+      "sprite": {
+        "rect": [
+          461.38786964482824,
+          291.35343439868416,
+          344,
+          198
+        ],
+        "src": "quilt-full.png",
+        "skew": 0.03
+      },
+      "visibleWhen": {
+        "characterEvent": [
+          "sleep",
+          "nap"
+        ]
+      }
     }
   ],
   "click": {
@@ -91,8 +115,5 @@
       "pose": "sit",
       "renderLayer": "front"
     }
-  ],
-  "surface": {
-    "attach": "floorX"
-  }
+  ]
 }

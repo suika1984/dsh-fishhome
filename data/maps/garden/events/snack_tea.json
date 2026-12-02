@@ -32,7 +32,7 @@
       },
       {
         "when": "mealWindow",
-        "mul": 0.25
+        "mul": 0.15
       }
     ]
   },

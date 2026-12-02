@@ -27,12 +27,12 @@
         "mul": 2.6
       },
       {
-        "when": "mealWindow",
-        "mul": 0.35
-      },
-      {
         "when": "night",
         "mul": 0.5
+      },
+      {
+        "when": "mealWindow",
+        "mul": 0.15
       }
     ]
   },

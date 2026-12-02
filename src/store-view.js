@@ -167,11 +167,11 @@
         if (behavior === 'sleep' || behavior === 'nap') return
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : 'living'
         const viewing = this.currentMap ? this.currentMap() : current
-        if (satiety < 35 && current !== 'living') {
+        // 饭点 + 有点饿（<85）也去客厅：吃饭事件只存在于客厅
+        const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60
+        const nearMeal = (hourNow >= 7 && hourNow < 9.5) || (hourNow >= 11 && hourNow < 14) || (hourNow >= 17 && hourNow < 20)
+        if ((satiety < 35 || (nearMeal && satiety < 85)) && current !== 'living') {
           home.world.map = 'living'
-          this.publish && this.publish()
-        } else if (satiety > 70 && current === 'living' && viewing !== 'living') {
-          home.world.map = viewing
           this.publish && this.publish()
         }
       },
@@ -248,7 +248,20 @@
         // 你开始干活 → 她也坐到书桌前（只在她闲着/发呆/躺着的时候打断）
         // 会话是「一轮一停」的，一轮结束马上又开下一轮会让 running 反复抖；
         // 起停的日志与收工反应都用 SESSION_FLAP_MS 兜一层，抖动只算一次。
-        const passive = ['idle', 'sleep', 'nap', 'read', 'stretch', 'window']
+        // 睡觉/打盹不在这里：睡着了不会被叫起来干活
+        const passive = ['idle', 'read', 'stretch', 'window']
+        // 睡着时被会话吵到：只是偶尔嘟囔一句梦话
+        if (['sleep', 'nap'].includes(character.behaviorId) && nowRunning > 0 && wasRunning === 0) {
+          if (Math.random() < 0.45) {
+            try {
+              const t = makeTranslate(localeRef.value)
+              const text = t('say.sleepTalk')
+              if (text && text !== 'say.sleepTalk') character.say = { text, until: now + 4200 }
+            } catch { /* 取不到文案就只记日志 */ }
+            pushLog(this.home, now, 'dream', { variant: 'talk' })
+          }
+          return
+        }
         const noteQuiet = now < (Number(this.noteQuietUntil) || 0)
         // 便条触发的会话：开场就标记，收工时也不记账、不给心情加成
         if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true

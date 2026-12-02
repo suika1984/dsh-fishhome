@@ -207,7 +207,20 @@
           applyScene(scene)
           applyBackground(bg)
           applyFurniture(loaded)
-          applyEvents(loadedEvents)
+          // 行为池用「所有房间」的事件：她按生活规律行动，不跟着你看哪个房间走
+          let allEvents = loadedEvents
+          try {
+            const res = await fetchJson(`${ROUTE}/api/events`)
+            if (res && res.ok === true && Array.isArray(res.events) && res.events.length > 0) {
+              allEvents = res.events.map((item) => ({
+                ...item,
+                room: typeof item.room === 'string' && item.room !== '' ? item.room : item.map,
+              }))
+            }
+          } catch { /* Host 老版本没有这个接口：退回本场景事件 */ }
+          if (!alive()) return false
+          applyEvents(allEvents)
+          this.eventsGlobal = cloneJson(allEvents)
           // 如果加载的正好是她所在的场景，记住名字（切到别的房间时用来提示）
           if (this.home && this.home.world && scene && scene.id === this.home.world.map) {
             this.home.world.mapName = (scene.name && (scene.name.zh || scene.name.en)) || scene.id

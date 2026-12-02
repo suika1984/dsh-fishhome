@@ -495,6 +495,33 @@ function createHandler(settings) {
         }
         return
       }
+      if (rest === '/api/events' && (req.method === 'GET' || req.method === 'HEAD')) {
+        try {
+          const mapsDir = path.join(settings.config().dataDir, 'maps')
+          const maps = await fsp.readdir(mapsDir, { withFileTypes: true })
+          const events = []
+          for (const entry of maps) {
+            if (!entry.isDirectory()) continue
+            const evDir = path.join(mapsDir, entry.name, 'events')
+            let files = []
+            try { files = await fsp.readdir(evDir) } catch { continue }
+            for (const file of files) {
+              if (!file.endsWith('.json')) continue
+              try {
+                const raw = await fsp.readFile(path.join(evDir, file), 'utf8')
+                const def = JSON.parse(raw)
+                if (!def || typeof def !== 'object') continue
+                if (typeof def.id !== 'string' || def.id === '') continue
+                events.push({ ...def, map: entry.name })
+              } catch { /* 单个坏文件跳过 */ }
+            }
+          }
+          sendJson(res, 200, { ok: true, events })
+        } catch (error) {
+          sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
+        }
+        return
+      }
       if (rest === '/api/activity' && (req.method === 'GET' || req.method === 'HEAD')) {
         const activity = settings.activity ? settings.activity() : null
         if (!activity) {

@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'f3626beb'
+    const BUILD_REV = 'd007d015'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -272,6 +272,8 @@ const NOTE_MARK = '【家园】'
       'log.dream.hungry': '她梦到好吃的了，好像还流了点口水。',
       'log.dream.weather': '她梦到外面下着雨，睡得格外沉。',
       'log.dream.sad': '她梦里翻了翻身，眉头皱了一下。',
+      'log.dream.talk': '她迷迷糊糊嘟囔了一句梦话，又睡过去了。',
+      'say.sleepTalk': '唔…再睡五分钟…',
       'log.wake': '{name}睡醒啦，伸了个懒腰。',
       'log.pat': '你摸了摸{name}的头。',
       'log.deskLampOn': '台灯亮了。',
@@ -615,6 +617,8 @@ const NOTE_MARK = '【家园】'
       'log.dream.hungry': 'She dreamed of food — and drooled a little.',
       'log.dream.weather': 'She dreamed of rain outside and slept deeper.',
       'log.dream.sad': 'She stirred in her sleep and frowned a little.',
+      'log.dream.talk': 'She mumbled something in her sleep and drifted off again.',
+      'say.sleepTalk': 'Mmh… five more minutes…',
       'log.wake': 'It woke up and stretched.',
       'log.pat': 'You patted its head.',
       'log.deskLampOn': 'Desk lamp on.',
@@ -1037,7 +1041,7 @@ const NOTE_MARK = '【家园】'
       mealWindowPeckish: (c, clock) => {
         const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0)
         const inWindow = (h >= 7 && h < 9) || (h >= 11 && h < 13.5) || (h >= 17 && h < 19.5)
-        return inWindow && c.satiety < 55
+        return inWindow && c.satiety < 85
       },
       moodLow: (c) => c.mood < 60,
       moodVeryLow: (c) => c.mood < 55,
@@ -1254,19 +1258,30 @@ const NOTE_MARK = '【家园】'
       return typeof line.en === 'string' ? line.en : (typeof line.zh === 'string' ? line.zh : '')
     }
 
-    function replaceEvents(list) {
+    /**
+     * list   = 当前房间可挑选的事件（权重池）
+     * lookup = 已知的全部事件定义（含其它房间），用来让“正在进行的跨房间行为”不失效
+     */
+    function replaceEvents(list, lookup) {
       BEHAVIORS.length = 0
       for (const key of Object.keys(BEHAVIOR_BY_ID)) delete BEHAVIOR_BY_ID[key]
-      for (const event of list) {
-        BEHAVIORS.push(event)
+      for (const event of list) BEHAVIORS.push(event)
+      for (const event of (Array.isArray(lookup) && lookup.length > 0 ? lookup : list)) {
         BEHAVIOR_BY_ID[event.id] = event
       }
     }
 
     /** 载入事件表；数据为空/全坏时退回内置表 */
+    // 切换房间时保留其它房间已经加载过的事件定义（否则「睡觉」在客厅/花园会变成未知行为 → 被重置成 idle）
+    const EVENT_CARRY = Object.create(null)
+
     function applyEvents(list) {
       const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean)
-      replaceEvents(clean.length > 0 ? clean : DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean))
+      for (const item of clean) EVENT_CARRY[item.id] = item
+      const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean)
+      const merged = { ...EVENT_CARRY }
+      for (const item of fallback) if (!merged[item.id]) merged[item.id] = item
+      replaceEvents(clean.length > 0 ? clean : fallback, Object.values(merged))
       return BEHAVIORS
     }
 
@@ -1671,7 +1686,11 @@ const NOTE_MARK = '【家园】'
       character.satiety = clamp01(finiteOr(character.satiety, 66) / 100) * 100
       character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100
       character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0
-      if (!BEHAVIOR_BY_ID[character.behaviorId]) character.behaviorId = 'idle'
+      if (!BEHAVIOR_BY_ID[character.behaviorId]) {
+        // 换房间不该把人从床上“惊醒”：睡眠类行为保留，其它才回退
+        const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
+        if (!keep) character.behaviorId = 'idle'
+      }
       if (!Number.isFinite(character.since)) character.since = Date.now()
       if (!Number.isFinite(character.until)) character.until = character.since + 60000
       if (!character.cooldowns || typeof character.cooldowns !== 'object') character.cooldowns = {}
@@ -1831,6 +1850,13 @@ const NOTE_MARK = '【家园】'
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
+        // 睡眠类行为在「当前房间事件表里不包含它」时也继续睡（切场景不该把人叫醒）
+        if ((behavior.id === 'sleep' || behavior.id === 'nap') && !BEHAVIORS.some((item) => item.id === behavior.id)) {
+          character.until = now + 30 * 60 * 1000
+          clampCharacter(character)
+          home.updatedAt = now
+          return home
+        }
         // 行为收尾效果：一顿饭至少吃到 restoreSatietyTo（数据里写，比如 70）
         const restoreTo = Number(behavior.restoreSatietyTo)
         if (Number.isFinite(restoreTo) && restoreTo > 0) {
@@ -2562,7 +2588,20 @@ async function writeSave(home) {
           applyScene(scene)
           applyBackground(bg)
           applyFurniture(loaded)
-          applyEvents(loadedEvents)
+          // 行为池用「所有房间」的事件：她按生活规律行动，不跟着你看哪个房间走
+          let allEvents = loadedEvents
+          try {
+            const res = await fetchJson(`${ROUTE}/api/events`)
+            if (res && res.ok === true && Array.isArray(res.events) && res.events.length > 0) {
+              allEvents = res.events.map((item) => ({
+                ...item,
+                room: typeof item.room === 'string' && item.room !== '' ? item.room : item.map,
+              }))
+            }
+          } catch { /* Host 老版本没有这个接口：退回本场景事件 */ }
+          if (!alive()) return false
+          applyEvents(allEvents)
+          this.eventsGlobal = cloneJson(allEvents)
           // 如果加载的正好是她所在的场景，记住名字（切到别的房间时用来提示）
           if (this.home && this.home.world && scene && scene.id === this.home.world.map) {
             this.home.world.mapName = (scene.name && (scene.name.zh || scene.name.en)) || scene.id
@@ -3328,11 +3367,11 @@ async function writeSave(home) {
         if (behavior === 'sleep' || behavior === 'nap') return
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : 'living'
         const viewing = this.currentMap ? this.currentMap() : current
-        if (satiety < 35 && current !== 'living') {
+        // 饭点 + 有点饿（<85）也去客厅：吃饭事件只存在于客厅
+        const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60
+        const nearMeal = (hourNow >= 7 && hourNow < 9.5) || (hourNow >= 11 && hourNow < 14) || (hourNow >= 17 && hourNow < 20)
+        if ((satiety < 35 || (nearMeal && satiety < 85)) && current !== 'living') {
           home.world.map = 'living'
-          this.publish && this.publish()
-        } else if (satiety > 70 && current === 'living' && viewing !== 'living') {
-          home.world.map = viewing
           this.publish && this.publish()
         }
       },
@@ -3409,7 +3448,20 @@ async function writeSave(home) {
         // 你开始干活 → 她也坐到书桌前（只在她闲着/发呆/躺着的时候打断）
         // 会话是「一轮一停」的，一轮结束马上又开下一轮会让 running 反复抖；
         // 起停的日志与收工反应都用 SESSION_FLAP_MS 兜一层，抖动只算一次。
-        const passive = ['idle', 'sleep', 'nap', 'read', 'stretch', 'window']
+        // 睡觉/打盹不在这里：睡着了不会被叫起来干活
+        const passive = ['idle', 'read', 'stretch', 'window']
+        // 睡着时被会话吵到：只是偶尔嘟囔一句梦话
+        if (['sleep', 'nap'].includes(character.behaviorId) && nowRunning > 0 && wasRunning === 0) {
+          if (Math.random() < 0.45) {
+            try {
+              const t = makeTranslate(localeRef.value)
+              const text = t('say.sleepTalk')
+              if (text && text !== 'say.sleepTalk') character.say = { text, until: now + 4200 }
+            } catch { /* 取不到文案就只记日志 */ }
+            pushLog(this.home, now, 'dream', { variant: 'talk' })
+          }
+          return
+        }
         const noteQuiet = now < (Number(this.noteQuietUntil) || 0)
         // 便条触发的会话：开场就标记，收工时也不记账、不给心情加成
         if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true

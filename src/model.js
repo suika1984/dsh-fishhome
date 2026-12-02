@@ -300,7 +300,7 @@
       mealWindowPeckish: (c, clock) => {
         const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0)
         const inWindow = (h >= 7 && h < 9) || (h >= 11 && h < 13.5) || (h >= 17 && h < 19.5)
-        return inWindow && c.satiety < 55
+        return inWindow && c.satiety < 85
       },
       moodLow: (c) => c.mood < 60,
       moodVeryLow: (c) => c.mood < 55,
@@ -517,19 +517,30 @@
       return typeof line.en === 'string' ? line.en : (typeof line.zh === 'string' ? line.zh : '')
     }
 
-    function replaceEvents(list) {
+    /**
+     * list   = 当前房间可挑选的事件（权重池）
+     * lookup = 已知的全部事件定义（含其它房间），用来让“正在进行的跨房间行为”不失效
+     */
+    function replaceEvents(list, lookup) {
       BEHAVIORS.length = 0
       for (const key of Object.keys(BEHAVIOR_BY_ID)) delete BEHAVIOR_BY_ID[key]
-      for (const event of list) {
-        BEHAVIORS.push(event)
+      for (const event of list) BEHAVIORS.push(event)
+      for (const event of (Array.isArray(lookup) && lookup.length > 0 ? lookup : list)) {
         BEHAVIOR_BY_ID[event.id] = event
       }
     }
 
     /** 载入事件表；数据为空/全坏时退回内置表 */
+    // 切换房间时保留其它房间已经加载过的事件定义（否则「睡觉」在客厅/花园会变成未知行为 → 被重置成 idle）
+    const EVENT_CARRY = Object.create(null)
+
     function applyEvents(list) {
       const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean)
-      replaceEvents(clean.length > 0 ? clean : DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean))
+      for (const item of clean) EVENT_CARRY[item.id] = item
+      const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean)
+      const merged = { ...EVENT_CARRY }
+      for (const item of fallback) if (!merged[item.id]) merged[item.id] = item
+      replaceEvents(clean.length > 0 ? clean : fallback, Object.values(merged))
       return BEHAVIORS
     }
 
@@ -934,7 +945,11 @@
       character.satiety = clamp01(finiteOr(character.satiety, 66) / 100) * 100
       character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100
       character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0
-      if (!BEHAVIOR_BY_ID[character.behaviorId]) character.behaviorId = 'idle'
+      if (!BEHAVIOR_BY_ID[character.behaviorId]) {
+        // 换房间不该把人从床上“惊醒”：睡眠类行为保留，其它才回退
+        const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
+        if (!keep) character.behaviorId = 'idle'
+      }
       if (!Number.isFinite(character.since)) character.since = Date.now()
       if (!Number.isFinite(character.until)) character.until = character.since + 60000
       if (!character.cooldowns || typeof character.cooldowns !== 'object') character.cooldowns = {}
@@ -1094,6 +1109,13 @@
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
+        // 睡眠类行为在「当前房间事件表里不包含它」时也继续睡（切场景不该把人叫醒）
+        if ((behavior.id === 'sleep' || behavior.id === 'nap') && !BEHAVIORS.some((item) => item.id === behavior.id)) {
+          character.until = now + 30 * 60 * 1000
+          clampCharacter(character)
+          home.updatedAt = now
+          return home
+        }
         // 行为收尾效果：一顿饭至少吃到 restoreSatietyTo（数据里写，比如 70）
         const restoreTo = Number(behavior.restoreSatietyTo)
         if (Number.isFinite(restoreTo) && restoreTo > 0) {

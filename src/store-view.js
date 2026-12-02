@@ -80,6 +80,7 @@
         this.syncSleepRoom(now)
         this.syncMealRoom(now)
         this.releaseStaleWork(now)
+        this.syncSleepResume(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
         void this.refreshActivity()
         this.publish()
@@ -97,6 +98,31 @@
        * 会话早就结束了但她还坐在书桌前（敲键盘）→ 自己收工。
        * sessionEnd 的处理会被「抖动/便条」跳过，这个看门狗兜底。
        */
+      /**
+       * 饿醒后吃完要回去睡：等着她进入 meal，饱腹回到 60+ 且仍是夜里就接着睡。
+       */
+      syncSleepResume(now) {
+        if (!this.resumeSleepPending) return
+        const home = this.home
+        if (!home || !home.character) return
+        const c = home.character
+        if (now > (Number(this.resumeSleepDeadline) || 0)) {
+          this.resumeSleepPending = false
+          this.sawMealAfterWake = false
+          return
+        }
+        if (c.behaviorId === 'meal' || c.behaviorId === 'snack') {
+          this.sawMealAfterWake = true
+          return
+        }
+        if (!this.sawMealAfterWake) return
+        if (Number(c.satiety) < 60) return
+        const hour = new Date(now).getHours()
+        if (hour >= 22 || hour < 6) this.forceBehavior('sleep')
+        this.resumeSleepPending = false
+        this.sawMealAfterWake = false
+      },
+
       releaseStaleWork(now) {
         const home = this.home
         if (!home || !home.character) return
@@ -128,6 +154,9 @@
             home.character.since = now
             home.character.until = now + 5 * 60 * 1000
             home.character.lastEventId = null
+            // 记住「这顿是饿醒后补的」，吃完要回去接着睡
+            this.resumeSleepPending = true
+            this.resumeSleepDeadline = now + 3 * 3600 * 1000
             if (this.pushLog || true) {
               // 用现成的日志通道（没有就跳过）
               if (typeof pushLog === 'function') pushLog(home, now, 'hungryWake', null)

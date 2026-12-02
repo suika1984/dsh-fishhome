@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'd60a576c'
+    const BUILD_REV = 'ae46cac8'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -267,6 +267,11 @@ const NOTE_MARK = '【家园】'
       'log.goBedroom': '{name}回卧室睡觉了。',
       'log.backHere': '{name}睡醒了，回到你这边。',
       'door.leave': '要走啦？我送你到门口。',
+      'log.dream': '她做了个梦，嘴角翘了一下。',
+      'log.dream.sweet': '她做了个甜甜的梦，嘴角翘了一下。',
+      'log.dream.hungry': '她梦到好吃的了，好像还流了点口水。',
+      'log.dream.weather': '她梦到外面下着雨，睡得格外沉。',
+      'log.dream.sad': '她梦里翻了翻身，眉头皱了一下。',
       'log.wake': '{name}睡醒啦，伸了个懒腰。',
       'log.pat': '你摸了摸{name}的头。',
       'log.deskLampOn': '台灯亮了。',
@@ -605,6 +610,11 @@ const NOTE_MARK = '【家园】'
       'log.goBedroom': '{name} went to the bedroom to sleep.',
       'log.backHere': '{name} woke up and came back to you.',
       'door.leave': 'Leaving already? I\'ll see you to the door.',
+      'log.dream': 'She dreamed a little, smiling in her sleep.',
+      'log.dream.sweet': 'A sweet dream, smiling in her sleep.',
+      'log.dream.hungry': 'She dreamed of food — and drooled a little.',
+      'log.dream.weather': 'She dreamed of rain outside and slept deeper.',
+      'log.dream.sad': 'She stirred in her sleep and frowned a little.',
       'log.wake': 'It woke up and stretched.',
       'log.pat': 'You patted its head.',
       'log.deskLampOn': 'Desk lamp on.',
@@ -1519,6 +1529,10 @@ const NOTE_MARK = '【家园】'
       play: 45 * 60 * 1000,
       snack: 40 * 60 * 1000,
       meal: 90 * 60 * 1000,
+      sleep: 90 * 60 * 1000,
+      wake: 45 * 60 * 1000,
+      dream: 20 * 60 * 60 * 1000,
+      nap: 45 * 60 * 1000,
       stretch: 45 * 60 * 1000,
       sit: 45 * 60 * 1000,
       sofa_play: 45 * 60 * 1000,
@@ -1548,9 +1562,14 @@ const NOTE_MARK = '【家园】'
     function pushLog(home, at, code, arg) {
       // 睡醒必须真的睡过：最近 12 小时内有 sleep / nap 记录才写
       if (code === 'wake') {
-        const slept = home.log.some((entry) => (entry.code === 'sleep' || entry.code === 'nap') &&
+        // 最近一次「睡下/打盹」必须存在且已过去 ≥30 分钟（否则是翻身/被叫醒）
+        const sleptEntry = home.log.find((entry) => (entry.code === 'sleep' || entry.code === 'nap') &&
           at - entry.at >= 0 && at - entry.at <= 12 * 3600 * 1000)
-        if (!slept) return
+        if (!sleptEntry) return
+        if (at - sleptEntry.at < 30 * 60 * 1000) return
+        // 同一次睡眠只记一条：45 分钟内已有 wake 就跳过
+        const lastWake = home.log.find((entry) => entry.code === 'wake' && at - entry.at >= 0)
+        if (lastWake && at - lastWake.at < 45 * 60 * 1000) return
       }
       if (offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
         if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return
@@ -1770,9 +1789,32 @@ const NOTE_MARK = '【家园】'
         }
       }
 
+      // 偶尔做个梦：睡着时每 tick 有极小概率（平均 ~36 小时一次），日志再去重 20 小时
+      if (behavior.id === 'sleep' && dt > 0 && dt < 300) {
+        const dreamChance = dt / (36 * 3600)
+        if (Math.random() < dreamChance) {
+          // 梦境内容跟着当下状态走：饿→流口水、雨雪→雨声、心情低→委屈、否则甜梦
+          const weatherNow = home.world && home.world.weather
+          const variant = (Number(character.satiety) < 35) ? 'hungry'
+            : (weatherNow === 'rain' || weatherNow === 'snow' || weatherNow === 'drizzle') ? 'weather'
+              : (Number(character.mood) < 50) ? 'sad' : 'sweet'
+          pushLog(home, now, 'dream', { variant })
+          character.mood = Math.min(100, (Number(character.mood) || 60) + 2)
+        }
+      }
       // 睡饱了会自己起来（并让睡眠冷却一会儿，避免“刚醒又睡”）；
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
-      if (behavior.id === 'sleep' && character.energy >= 98 && clock.sleepiness < 0.5) {
+      // 起床概率：7 点后精力满 → 每 tick 有 dt/1800 的概率醒（约 30 分钟内一半概率），9 点后必定起
+      const wakeDate = new Date(now)
+      const wakeHour = wakeDate.getHours()
+      const weekday = wakeDate.getDay()            // 0=周日 6=周六
+      const isWeekend = weekday === 0 || weekday === 6
+      // 强制起床：工作日 10 点、周末 12 点（赖床程度随人）
+      const hardWakeHour = isWeekend ? 12 : 10
+      const wakeChance = dt > 0 ? dt / 1800 : 1
+      const canWake = character.energy >= 98 && clock.sleepiness < 0.5 && wakeHour >= 7
+      const willWake = canWake && (wakeHour >= hardWakeHour || Math.random() < wakeChance)
+      if (behavior.id === 'sleep' && willWake) {
         character.energy = 100
         character.cooldowns.sleep = now + 3 * 3600 * 1000
         pushLog(home, now, 'wake', null)
@@ -1807,10 +1849,86 @@ const NOTE_MARK = '【家园】'
      * 离线结算：不逐帧补，只用粗粒度步长补一段有限时间，
      * 并把期间发生的可记录事件写进日志（时间戳是模拟出来的）。
      */
+    // 离线超过 1 小时：不再逐 5 分钟模拟（会刷出一堆日志），直接结算结果状态
+    const OFFLINE_FAST_MS = 60 * 60 * 1000
+
+    /**
+     * 快速结算：只算「现在应该是什么样」，不逐段生成行为。
+     *  - 基础代谢按秒衰减
+     *  - 跨过的饭点补饱腹（并各写一条 meal 日志）
+     *  - 夜里睡觉补精力
+     *  - 最后把当前行为定成合理的一个（夜里→睡，其它→发呆）
+     */
+    function settleOfflineFast(home, now, capped) {
+      const c = home.character
+      const startAt = now - capped
+      const seconds = capped / 1000
+      // 饱腹：0.0016/s（和在线一致）
+      c.satiety = clampNumber(Number(c.satiety) - 0.0016 * seconds, 0, 100, 60)
+      // 精力：夜里（22-6 点）睡觉回复，白天缓慢消耗
+      let nightMs = 0
+      let dayMs = 0
+      const step = 15 * 60 * 1000
+      for (let t = startAt; t < now; t += step) {
+        const h = new Date(t).getHours()
+        const span = Math.min(step, now - t)
+        if (h >= 22 || h < 6) nightMs += span
+        else dayMs += span
+      }
+      const nightHours = nightMs / 3600000
+      const dayHours = dayMs / 3600000
+      c.energy = clampNumber(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70)
+      c.mood = clampNumber(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60)
+      // 饭点：跨过一个就补一次（最多 3 次，和在线一致）
+      const slots = [7, 11, 17]
+      const day = new Date(startAt)
+      day.setHours(0, 0, 0, 0)
+      let meals = 0
+      for (let d = 0; d < 3 && meals < 3; d += 1) {
+        for (const hour of slots) {
+          const at = day.getTime() + d * 86400000 + hour * 3600000
+          if (at <= startAt || at > now) continue
+          if (Number(c.satiety) >= 70) continue
+          c.satiety = Math.min(100, Number(c.satiety) + 26)
+          c.mood = Math.min(100, Number(c.mood) + 2)
+          pushLog(home, at, 'meal', null)
+          meals += 1
+          if (meals >= 3) break
+        }
+      }
+      // 当前行为：夜里睡觉，其它发呆
+      const hourNow = new Date(now).getHours()
+      const sleepDef = BEHAVIOR_BY_ID.sleep
+      const idleDef = BEHAVIOR_BY_ID.idle
+      const target = (hourNow >= 22 || hourNow < 6) && sleepDef ? sleepDef : idleDef
+      if (target) {
+        c.behaviorId = target.id
+        c.since = now
+        c.until = now + (Number(target.id === 'sleep' ? 6 * 3600000 : 20 * 60000))
+      }
+      clampCharacter(c)
+      return meals
+    }
+
     function settleOffline(home, now) {
       const gap = now - home.updatedAt
       if (!Number.isFinite(gap) || gap < OFFLINE_MIN_GAP_MS) return false
       const capped = Math.min(gap, OFFLINE_CAP_MS)
+      // 超过 1 小时：只结算结果状态，不逐段生成行为/日志
+      if (capped > OFFLINE_FAST_MS) {
+        offlineSettling = true
+        settleOfflineFast(home, now, capped)
+        offlineSettling = false
+        home.updatedAt = now
+        pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
+        if (gap >= 2 * 3600 * 1000) {
+          const hour = new Date(now).getHours()
+          const code = hour >= 5 && hour < 11 ? 'backMorning' : (hour >= 21 || hour < 5 ? 'backNight' : 'back')
+          home.character.say = { code, text: null, until: now + 4500 }
+          home.character.emote = { tag: 'stretch', until: now + 2600 }
+        }
+        return true
+      }
       let cursor = now - capped
       let steps = 0
       offlineSettling = true
@@ -6396,6 +6514,10 @@ async function writeSave(home) {
           return t('log.nap')
         case 'sleep':
           return t('log.sleep')
+        case 'dream': {
+          const variant = entry.arg && typeof entry.arg.variant === 'string' ? entry.arg.variant : 'sweet'
+          return t(`log.dream.${variant}`)
+        }
         case 'wake':
           return t('log.wake')
         case 'goBedroom':

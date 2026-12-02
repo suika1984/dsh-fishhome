@@ -632,6 +632,21 @@ assert.equal(zh('status.remain', { seconds: 30 }).includes('30'), true)
   assert.ok(mealLog.at < day, '吃饭日志的时间应早于当前时间')
 }
 
+// 离线 12 小时：走快速结算，日志条数应很少，状态仍合理
+{
+  const now = new Date(2026, 11, 2, 10, 12, 0).getTime()
+  const home = model.createHome(now - 12 * 3600 * 1000, '大肥鱼')
+  home.character.satiety = 80
+  home.character.energy = 40
+  home.updatedAt = now - 12 * 3600 * 1000
+  const before = (home.log || []).length
+  model.settleOffline(home, now)
+  const added = (home.log || []).length - before
+  assert.ok(added <= 5, `离线 12 小时只写少量日志（实际 ${added} 条）`)
+  assert.ok(home.character.satiety >= 20, '饭点应该把饱腹拉回来')
+  assert.ok(home.character.energy >= 60, '夜里睡觉应该回精力')
+}
+
 // 天气：按日期+季节稳定摇一个，冬天才可能下雪
 {
   const day = new Date(2026, 0, 15, 12, 0, 0).getTime()

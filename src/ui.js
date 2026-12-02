@@ -637,6 +637,10 @@
           return t('log.nap')
         case 'sleep':
           return t('log.sleep')
+        case 'dream': {
+          const variant = entry.arg && typeof entry.arg.variant === 'string' ? entry.arg.variant : 'sweet'
+          return t(`log.dream.${variant}`)
+        }
         case 'wake':
           return t('log.wake')
         case 'goBedroom':

@@ -96,7 +96,7 @@ assert.ok(winDay.images.some((href) => href.endsWith('/pack/curtain-closed.png')
 assert.ok(!winDay.images.some((href) => href.endsWith('/pack/curtain-open.png')), 'open curtain must be hidden')
 // 窗帘的 z 要高于窗户（叠加而不是并排）
 const curtainZ = windowDef.parts.find((part) => part.id === 'curtain-open').z
-const windowZ = windowDef.parts.find((part) => part.id === 'night').z
+const windowZ = windowDef.parts.find((part) => part.id === 'night-closed' || part.id === 'night').z
 assert.ok(curtainZ > windowZ, 'curtain must be layered above the window')
 home.world.period = savedPeriod
 home.world.props.curtainOpen = savedCurtain

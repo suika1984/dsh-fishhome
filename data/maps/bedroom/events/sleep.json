@@ -13,7 +13,7 @@
   "log": "sleep",
   "cooldown": 0,
   "onTick": {
-    "energy": 0.006,
+    "energy": 0.0046,
     "satiety": -0.0005
   },
   "weight": {

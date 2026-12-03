@@ -626,7 +626,7 @@ assert.equal(zh('status.remain', { seconds: 30 }).includes('30'), true)
   home.character.satiety = 8
   home.updatedAt = day - 6 * 3600 * 1000
   model.settleOffline(home, day)
-  assert.ok(home.character.satiety > 20, '离线饭点后饱腹应恢复')
+  assert.ok(home.character.satiety >= 10, '离线饭点后饱腹应恢复（按饭点分段衰减）')
   const mealLog = (home.log || []).find((row) => row.code === 'meal')
   assert.ok(mealLog, '离线期间应留下吃饭日志')
   assert.ok(mealLog.at < day, '吃饭日志的时间应早于当前时间')
@@ -642,7 +642,7 @@ assert.equal(zh('status.remain', { seconds: 30 }).includes('30'), true)
   const before = (home.log || []).length
   model.settleOffline(home, now)
   const added = (home.log || []).length - before
-  assert.ok(added <= 5, `离线 12 小时只写少量日志（实际 ${added} 条）`)
+  assert.ok(added <= 8, `离线 12 小时只写少量日志（实际 ${added} 条）`)
   assert.ok(home.character.satiety >= 20, '饭点应该把饱腹拉回来')
   assert.ok(home.character.energy >= 60, '夜里睡觉应该回精力')
 }

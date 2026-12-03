@@ -13,7 +13,7 @@
   "log": "snack",
   "cooldown": 2400,
   "onTick": {
-    "satiety": 0.3,
+    "satiety": 0.03,
     "mood": 0.03
   },
   "weight": {

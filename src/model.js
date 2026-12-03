@@ -782,7 +782,13 @@
 
     function pickDuration(behavior) {
       const [min, max] = behavior.duration
-      return (min + Math.random() * (max - min)) * 1000
+      const base = min + Math.random() * (max - min)
+      // 吃饭/零食保持原时长（1 分钟上下），其它日常行为放慢到「分钟级」，
+      // 否则每 1~6 分钟换一件事，日志看起来像并行发生。
+      const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
+      // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
+      const paced = eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
+      return paced * 1000
     }
 
     /** 同一个事件连续发生（中间没有别的事件）时不重复记日志；隔了 20 分钟以上才算新一轮 */
@@ -1148,8 +1154,8 @@
       const c = home.character
       const startAt = now - capped
       const seconds = capped / 1000
-      // 饱腹：0.0016/s（和在线一致）
-      c.satiety = clampNumber(Number(c.satiety) - 0.0016 * seconds, 0, 100, 60)
+      // 饱腹：按饭点分段衰减，饭点到了就吃一次（否则「先扣 8 小时再补 26」会偏低）
+      c.satiety = clampNumber(Number(c.satiety), 0, 100, 60)
       // 精力：夜里（22-6 点）睡觉回复，白天缓慢消耗
       let nightMs = 0
       let dayMs = 0
@@ -1164,23 +1170,63 @@
       const dayHours = dayMs / 3600000
       c.energy = clampNumber(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70)
       c.mood = clampNumber(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60)
+      // ---- 先算「什么时候醒」：睡醒之前不能吃饭（除非被饿醒） ----
+      const sleptHours = nightMs / 3600000
+      const sleepingAtStart = new Date(startAt).getHours() >= 22 || new Date(startAt).getHours() < 6
+      let wakeAt = startAt + nightMs
+      if (!sleepingAtStart) wakeAt = startAt            // 本来就没在睡
+      wakeAt = Math.min(wakeAt, now)
       // 饭点：跨过一个就补一次（最多 3 次，和在线一致）
       const slots = [7, 11, 17]
       const day = new Date(startAt)
       day.setHours(0, 0, 0, 0)
-      let meals = 0
-      for (let d = 0; d < 3 && meals < 3; d += 1) {
+      const mealTimes = []
+      for (let d = 0; d < 3; d += 1) {
         for (const hour of slots) {
           const at = day.getTime() + d * 86400000 + hour * 3600000
-          if (at <= startAt || at > now) continue
-          if (Number(c.satiety) >= 70) continue
-          c.satiety = Math.min(100, Number(c.satiety) + 26)
-          c.mood = Math.min(100, Number(c.mood) + 2)
-          pushLog(home, at, 'meal', null)
-          meals += 1
-          if (meals >= 3) break
+          if (at > startAt && at <= now) mealTimes.push(at)
         }
       }
+      mealTimes.sort((a, b2) => a - b2)
+      const logs = []
+      let cursor = startAt
+      let meals = 0
+      for (const at of mealTimes) {
+        c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((at - cursor) / 1000), 0, 100, 60)
+        cursor = at
+        if (meals >= 3) continue
+        // 还在睡：只有快饿晕了才会醒过来吃
+        if (at < wakeAt) {
+          if (Number(c.satiety) >= 8) continue
+          wakeAt = at                                    // 饿醒：把起床时间提前
+        }
+        if (Number(c.satiety) >= 70) continue
+        c.satiety = Math.min(100, Math.max(Number(c.satiety), 70) + 6)   // 一顿正餐至少 70
+        c.mood = Math.min(100, Number(c.mood) + 2)
+        logs.push({ at, code: 'meal' })
+        meals += 1
+      }
+      // 最后一段衰减到「现在」
+      c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((now - cursor) / 1000), 0, 100, 60)
+
+      // ---- 按时间顺序补日志：睡下 → 睡醒 → 白天的活动 ----
+      if (sleptHours > 1) {
+        const sleepAt = startAt + 15 * 60 * 1000
+        if (sleepAt < wakeAt) logs.push({ at: sleepAt, code: 'sleep' })
+        if (wakeAt > sleepAt) logs.push({ at: wakeAt, code: 'wake' })
+      }
+      const daily = ['read', 'play', 'window', 'stretch', 'tea', 'sit', 'stargaze']
+      const pool = BEHAVIORS.filter((item) => daily.includes(item.id))
+      const awakeFrom = Math.max(wakeAt, startAt)
+      if (pool.length > 0 && now > awakeFrom + 5 * 60 * 1000) {
+        for (let i = 0; i < 2; i += 1) {
+          const act = pool[Math.floor(Math.random() * pool.length)]
+          const at = awakeFrom + Math.random() * (now - awakeFrom)
+          logs.push({ at, code: act.log || act.id })
+        }
+      }
+      logs.sort((a, b2) => a.at - b2.at)
+      for (const entry of logs) pushLog(home, entry.at, entry.code, null)
       // 当前行为：夜里睡觉，其它发呆
       const hourNow = new Date(now).getHours()
       const sleepDef = BEHAVIOR_BY_ID.sleep

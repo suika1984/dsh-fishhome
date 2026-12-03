@@ -55,5 +55,13 @@
       }
     ]
   },
-  "room": "bedroom"
+  "room": "bedroom",
+  "uninterruptible": true,
+  "disturb": {
+    "chance": 0.45,
+    "say": [
+      "say.sleepDreamWork",
+      "say.sleepDreamWork2"
+    ]
+  }
 }

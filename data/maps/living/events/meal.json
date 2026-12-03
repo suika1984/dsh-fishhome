@@ -13,7 +13,7 @@
   "log": "meal",
   "cooldown": 5400,
   "onTick": {
-    "satiety": 0.55,
+    "satiety": 0.05,
     "mood": 0.03
   },
   "weight": {
@@ -54,5 +54,12 @@
     ]
   },
   "request": null,
-  "restoreSatietyTo": 70
+  "restoreSatietyTo": 70,
+  "uninterruptible": true,
+  "disturb": {
+    "chance": 1,
+    "say": [
+      "say.mealHurry"
+    ]
+  }
 }

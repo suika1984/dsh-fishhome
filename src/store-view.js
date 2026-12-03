@@ -123,6 +123,37 @@
         this.sawMealAfterWake = false
       },
 
+      /**
+       * 「被打扰」的统一反应（数据和代码分离）：
+       *   disturb: { chance, hurry, say: [文案 key...], log, arg }
+       *   - hurry：把剩余时长压到这么多秒（吃饭时「马上吃完来陪你」）
+       *   - say：随机说一句（气泡）
+       *   - log：顺便记一条日志（比如做梦）
+       */
+      applyDisturb(behavior) {
+        const d = behavior && behavior.disturb
+        if (!d || typeof d !== 'object') return
+        const home = this.home
+        if (!home || !home.character) return
+        const now = Date.now()
+        const c = home.character
+        const chance = Number.isFinite(Number(d.chance)) ? Number(d.chance) : 1
+        if (Math.random() > chance) return
+        const hurry = Number(d.hurry)
+        if (Number.isFinite(hurry) && hurry > 0 && Number.isFinite(c.until)) {
+          c.until = Math.min(c.until, now + hurry * 1000)
+        }
+        if (Array.isArray(d.say) && d.say.length > 0) {
+          try {
+            const t = makeTranslate(localeRef.value)
+            const key = d.say[Math.floor(Math.random() * d.say.length)]
+            const text = t(key)
+            if (text && text !== key) c.say = { text, until: now + 4200 }
+          } catch { /* 文案取不到就跳过 */ }
+        }
+        if (typeof d.log === 'string' && d.log !== '') pushLog(home, now, d.log, d.arg || null)
+      },
+
       releaseStaleWork(now) {
         const home = this.home
         if (!home || !home.character) return
@@ -293,6 +324,11 @@
         }
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
         // （一轮一停的抖动不重复触发：会话可能几秒后又开下一轮）
+        if (nowRunning === 0 && wasRunning > 0 && ['sleep', 'nap'].includes(character.behaviorId)) {
+          // 睡着时工作结束：不记日志、不加心情、不叫醒
+          this.noteSuppressedSession = false
+          return
+        }
         if (nowRunning === 0 && wasRunning > 0) {
           const fromNote = this.noteSuppressedSession === true
           this.noteSuppressedSession = false
@@ -551,6 +587,12 @@
       /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
       forceBehavior(id) {
         if (!this.home || !BEHAVIOR_BY_ID[id]) return false
+        // 正在做「不可打断」的事（比如吃正餐）：谁叫都不换
+        const current = BEHAVIOR_BY_ID[this.home.character && this.home.character.behaviorId]
+        if (current && current.uninterruptible === true && current.id !== id) {
+          this.applyDisturb(current)
+          return false
+        }
         const behavior = BEHAVIOR_BY_ID[id]
         const now = Date.now()
         const clock = timeSnapshot(new Date(now), localeRef.value)

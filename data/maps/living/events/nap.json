@@ -67,5 +67,12 @@
       }
     ]
   },
-  "anchor": "sofa:doze"
+  "anchor": "sofa:doze",
+  "uninterruptible": true,
+  "disturb": {
+    "chance": 0.25,
+    "say": [
+      "say.sleepDreamWork"
+    ]
+  }
 }

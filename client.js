@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'd007d015'
+    const BUILD_REV = 'fa20cb45'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -33,7 +33,7 @@ const TIRED_ENERGY = 30
 /** 有床的房间：睡觉一律回这里（床只在卧室） */
 const SLEEP_ROOM = 'bedroom'
 /** 会话「一轮一停」的抖动窗口：这段时间内的起停只算一次，避免日志出现两条一样的 */
-const SESSION_FLAP_MS = 5 * 60 * 1000
+const SESSION_FLAP_MS = 12 * 60 * 1000   // 12 分钟内的起停算同一轮，避免日志里反复「开始干活/收工」
 /** 有会话在跑时，把她推回书桌的最小间隔（防止每 5 秒轮询反复推） */
 const WORK_NUDGE_MS = 3 * 60 * 1000
 /** 你刚手动点过东西时，这段时间内不打断你（用户优先） */
@@ -273,7 +273,11 @@ const NOTE_MARK = '【家园】'
       'log.dream.weather': '她梦到外面下着雨，睡得格外沉。',
       'log.dream.sad': '她梦里翻了翻身，眉头皱了一下。',
       'log.dream.talk': '她迷迷糊糊嘟囔了一句梦话，又睡过去了。',
+      'log.dream.work': '她连梦里都在改代码。',
       'say.sleepTalk': '唔…再睡五分钟…',
+      'say.sleepDreamWork': '（梦里小声）这个函数…还没改完…',
+      'say.sleepDreamWork2': '（梦里）等我…跑完这一轮…',
+      'say.mealHurry': '马上吃完就来！',
       'log.wake': '{name}睡醒啦，伸了个懒腰。',
       'log.pat': '你摸了摸{name}的头。',
       'log.deskLampOn': '台灯亮了。',
@@ -618,7 +622,11 @@ const NOTE_MARK = '【家园】'
       'log.dream.weather': 'She dreamed of rain outside and slept deeper.',
       'log.dream.sad': 'She stirred in her sleep and frowned a little.',
       'log.dream.talk': 'She mumbled something in her sleep and drifted off again.',
+      'log.dream.work': 'She was fixing code even in her dream.',
       'say.sleepTalk': 'Mmh… five more minutes…',
+      'say.sleepDreamWork': '(dreaming) that function… not fixed yet…',
+      'say.sleepDreamWork2': '(dreaming) wait… one more run…',
+      'say.mealHurry': 'Almost done, coming!',
       'log.wake': 'It woke up and stretched.',
       'log.pat': 'You patted its head.',
       'log.deskLampOn': 'Desk lamp on.',
@@ -1523,7 +1531,13 @@ const NOTE_MARK = '【家园】'
 
     function pickDuration(behavior) {
       const [min, max] = behavior.duration
-      return (min + Math.random() * (max - min)) * 1000
+      const base = min + Math.random() * (max - min)
+      // 吃饭/零食保持原时长（1 分钟上下），其它日常行为放慢到「分钟级」，
+      // 否则每 1~6 分钟换一件事，日志看起来像并行发生。
+      const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
+      // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
+      const paced = eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
+      return paced * 1000
     }
 
     /** 同一个事件连续发生（中间没有别的事件）时不重复记日志；隔了 20 分钟以上才算新一轮 */
@@ -1889,8 +1903,8 @@ const NOTE_MARK = '【家园】'
       const c = home.character
       const startAt = now - capped
       const seconds = capped / 1000
-      // 饱腹：0.0016/s（和在线一致）
-      c.satiety = clampNumber(Number(c.satiety) - 0.0016 * seconds, 0, 100, 60)
+      // 饱腹：按饭点分段衰减，饭点到了就吃一次（否则「先扣 8 小时再补 26」会偏低）
+      c.satiety = clampNumber(Number(c.satiety), 0, 100, 60)
       // 精力：夜里（22-6 点）睡觉回复，白天缓慢消耗
       let nightMs = 0
       let dayMs = 0
@@ -1905,23 +1919,63 @@ const NOTE_MARK = '【家园】'
       const dayHours = dayMs / 3600000
       c.energy = clampNumber(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70)
       c.mood = clampNumber(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60)
+      // ---- 先算「什么时候醒」：睡醒之前不能吃饭（除非被饿醒） ----
+      const sleptHours = nightMs / 3600000
+      const sleepingAtStart = new Date(startAt).getHours() >= 22 || new Date(startAt).getHours() < 6
+      let wakeAt = startAt + nightMs
+      if (!sleepingAtStart) wakeAt = startAt            // 本来就没在睡
+      wakeAt = Math.min(wakeAt, now)
       // 饭点：跨过一个就补一次（最多 3 次，和在线一致）
       const slots = [7, 11, 17]
       const day = new Date(startAt)
       day.setHours(0, 0, 0, 0)
-      let meals = 0
-      for (let d = 0; d < 3 && meals < 3; d += 1) {
+      const mealTimes = []
+      for (let d = 0; d < 3; d += 1) {
         for (const hour of slots) {
           const at = day.getTime() + d * 86400000 + hour * 3600000
-          if (at <= startAt || at > now) continue
-          if (Number(c.satiety) >= 70) continue
-          c.satiety = Math.min(100, Number(c.satiety) + 26)
-          c.mood = Math.min(100, Number(c.mood) + 2)
-          pushLog(home, at, 'meal', null)
-          meals += 1
-          if (meals >= 3) break
+          if (at > startAt && at <= now) mealTimes.push(at)
         }
       }
+      mealTimes.sort((a, b2) => a - b2)
+      const logs = []
+      let cursor = startAt
+      let meals = 0
+      for (const at of mealTimes) {
+        c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((at - cursor) / 1000), 0, 100, 60)
+        cursor = at
+        if (meals >= 3) continue
+        // 还在睡：只有快饿晕了才会醒过来吃
+        if (at < wakeAt) {
+          if (Number(c.satiety) >= 8) continue
+          wakeAt = at                                    // 饿醒：把起床时间提前
+        }
+        if (Number(c.satiety) >= 70) continue
+        c.satiety = Math.min(100, Math.max(Number(c.satiety), 70) + 6)   // 一顿正餐至少 70
+        c.mood = Math.min(100, Number(c.mood) + 2)
+        logs.push({ at, code: 'meal' })
+        meals += 1
+      }
+      // 最后一段衰减到「现在」
+      c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((now - cursor) / 1000), 0, 100, 60)
+
+      // ---- 按时间顺序补日志：睡下 → 睡醒 → 白天的活动 ----
+      if (sleptHours > 1) {
+        const sleepAt = startAt + 15 * 60 * 1000
+        if (sleepAt < wakeAt) logs.push({ at: sleepAt, code: 'sleep' })
+        if (wakeAt > sleepAt) logs.push({ at: wakeAt, code: 'wake' })
+      }
+      const daily = ['read', 'play', 'window', 'stretch', 'tea', 'sit', 'stargaze']
+      const pool = BEHAVIORS.filter((item) => daily.includes(item.id))
+      const awakeFrom = Math.max(wakeAt, startAt)
+      if (pool.length > 0 && now > awakeFrom + 5 * 60 * 1000) {
+        for (let i = 0; i < 2; i += 1) {
+          const act = pool[Math.floor(Math.random() * pool.length)]
+          const at = awakeFrom + Math.random() * (now - awakeFrom)
+          logs.push({ at, code: act.log || act.id })
+        }
+      }
+      logs.sort((a, b2) => a.at - b2.at)
+      for (const entry of logs) pushLog(home, entry.at, entry.code, null)
       // 当前行为：夜里睡觉，其它发呆
       const hourNow = new Date(now).getHours()
       const sleepDef = BEHAVIOR_BY_ID.sleep
@@ -3323,6 +3377,37 @@ async function writeSave(home) {
         this.sawMealAfterWake = false
       },
 
+      /**
+       * 「被打扰」的统一反应（数据和代码分离）：
+       *   disturb: { chance, hurry, say: [文案 key...], log, arg }
+       *   - hurry：把剩余时长压到这么多秒（吃饭时「马上吃完来陪你」）
+       *   - say：随机说一句（气泡）
+       *   - log：顺便记一条日志（比如做梦）
+       */
+      applyDisturb(behavior) {
+        const d = behavior && behavior.disturb
+        if (!d || typeof d !== 'object') return
+        const home = this.home
+        if (!home || !home.character) return
+        const now = Date.now()
+        const c = home.character
+        const chance = Number.isFinite(Number(d.chance)) ? Number(d.chance) : 1
+        if (Math.random() > chance) return
+        const hurry = Number(d.hurry)
+        if (Number.isFinite(hurry) && hurry > 0 && Number.isFinite(c.until)) {
+          c.until = Math.min(c.until, now + hurry * 1000)
+        }
+        if (Array.isArray(d.say) && d.say.length > 0) {
+          try {
+            const t = makeTranslate(localeRef.value)
+            const key = d.say[Math.floor(Math.random() * d.say.length)]
+            const text = t(key)
+            if (text && text !== key) c.say = { text, until: now + 4200 }
+          } catch { /* 文案取不到就跳过 */ }
+        }
+        if (typeof d.log === 'string' && d.log !== '') pushLog(home, now, d.log, d.arg || null)
+      },
+
       releaseStaleWork(now) {
         const home = this.home
         if (!home || !home.character) return
@@ -3493,6 +3578,11 @@ async function writeSave(home) {
         }
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
         // （一轮一停的抖动不重复触发：会话可能几秒后又开下一轮）
+        if (nowRunning === 0 && wasRunning > 0 && ['sleep', 'nap'].includes(character.behaviorId)) {
+          // 睡着时工作结束：不记日志、不加心情、不叫醒
+          this.noteSuppressedSession = false
+          return
+        }
         if (nowRunning === 0 && wasRunning > 0) {
           const fromNote = this.noteSuppressedSession === true
           this.noteSuppressedSession = false
@@ -3751,6 +3841,12 @@ async function writeSave(home) {
       /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
       forceBehavior(id) {
         if (!this.home || !BEHAVIOR_BY_ID[id]) return false
+        // 正在做「不可打断」的事（比如吃正餐）：谁叫都不换
+        const current = BEHAVIOR_BY_ID[this.home.character && this.home.character.behaviorId]
+        if (current && current.uninterruptible === true && current.id !== id) {
+          this.applyDisturb(current)
+          return false
+        }
         const behavior = BEHAVIOR_BY_ID[id]
         const now = Date.now()
         const clock = timeSnapshot(new Date(now), localeRef.value)

@@ -55,5 +55,12 @@
       }
     ]
   },
-  "anchor": "bed:nap"
+  "anchor": "bed:nap",
+  "uninterruptible": true,
+  "disturb": {
+    "chance": 0.25,
+    "say": [
+      "say.sleepDreamWork"
+    ]
+  }
 }

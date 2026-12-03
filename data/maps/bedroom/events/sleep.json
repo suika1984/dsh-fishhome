@@ -63,5 +63,13 @@
       }
     ]
   },
-  "anchor": "bed:sleep"
+  "anchor": "bed:sleep",
+  "uninterruptible": true,
+  "disturb": {
+    "chance": 0.45,
+    "say": [
+      "say.sleepDreamWork",
+      "say.sleepDreamWork2"
+    ]
+  }
 }

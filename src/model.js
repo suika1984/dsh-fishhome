@@ -539,6 +539,7 @@
       const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean)
       for (const item of clean) EVENT_CARRY[item.id] = item
       const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean)
+      for (const item of clean) EVENT_CARRY[item.id] = item
       const merged = { ...EVENT_CARRY }
       for (const item of fallback) if (!merged[item.id]) merged[item.id] = item
       replaceEvents(clean.length > 0 ? clean : fallback, Object.values(merged))
@@ -762,10 +763,10 @@
       const activity = activityRef.current
       const running = activity && Number.isFinite(activity.running) ? activity.running : 0
       if (running <= 0) return 1
-      if (behaviorId === 'work') return 1.8 + Math.min(3, running) * 0.9
-      if (behaviorId === 'read') return 1.35
-      if (behaviorId === 'idle') return 0.4
-      if (behaviorId === 'sleep' || behaviorId === 'nap') return 0.18
+      if (String(behaviorId || '').startsWith('work')) return 1.8 + Math.min(3, running) * 0.9
+      if (String(behaviorId || '').startsWith('read')) return 1.35
+      if (String(behaviorId || '').startsWith('idle')) return 0.4
+      if (String(behaviorId || '').startsWith('sleep') || String(behaviorId || '').startsWith('nap')) return 0.18
       return 1
     }
 
@@ -975,19 +976,19 @@
       return Number.isFinite(value) ? value : fallback
     }
 
-    function clampCharacter(character) {
+    function clampCharacter(character, home) {
       character.energy = clamp01(finiteOr(character.energy, 72) / 100) * 100
       character.satiety = clamp01(finiteOr(character.satiety, 66) / 100) * 100
       character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100
       character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0
-      if (!BEHAVIOR_BY_ID[character.behaviorId]) {
-        // 兼容老存档：事件按房间拆分后，play → play_bedroom 这种映射
-        const map = home.world && typeof home.world.map === 'string' ? home.world.map : ''
-        const migrated = map ? BEHAVIOR_BY_ID[`${character.behaviorId}_${map}`] : null
-        if (migrated) {
-          character.behaviorId = migrated.id
-        } else {
-          const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
+      {
+        // 兼容老存档：事件按房间拆分后，sleep → sleep_bedroom 这种映射（优先于旧的同名事件）
+        const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
+        const suffixed = map ? BEHAVIOR_BY_ID[`${character.behaviorId}_${map}`] : null
+        if (suffixed) {
+          character.behaviorId = suffixed.id
+        } else if (!BEHAVIOR_BY_ID[character.behaviorId]) {
+          const keep = String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap')
           if (!keep) character.behaviorId = 'idle'
         }
       }
@@ -1045,7 +1046,7 @@
         props: { ...DEFAULT_PROPS, ...(world.props && typeof world.props === 'object' ? world.props : {}) },
       }
       if (raw.character && typeof raw.character === 'object') {
-        home.character = clampCharacter({ ...home.character, ...raw.character })
+        home.character = clampCharacter({ ...home.character, ...raw.character }, home)
         if (!home.character.emote) home.character.emote = null
       }
       if (Array.isArray(raw.log)) {
@@ -1158,7 +1159,7 @@
         // 睡眠类行为在「当前房间事件表里不包含它」时也继续睡（切场景不该把人叫醒）
         if ((behavior.id === 'sleep' || behavior.id === 'nap') && !BEHAVIORS.some((item) => item.id === behavior.id)) {
           character.until = now + 30 * 60 * 1000
-          clampCharacter(character)
+          clampCharacter(character, home)
           home.updatedAt = now
           return home
         }
@@ -1277,7 +1278,7 @@
         c.since = now
         c.until = now + (Number(target.id === 'sleep' ? 6 * 3600000 : 20 * 60000))
       }
-      clampCharacter(c)
+      clampCharacter(c, home)
       return meals
     }
 

@@ -81,6 +81,7 @@
         this.syncMealRoom(now)
         this.releaseStaleWork(now)
         this.syncMapName()
+        this.syncLights()
         this.syncMapName()
         this.syncSleepResume(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
@@ -177,6 +178,9 @@
       syncMealRoom(now) {
         const home = this.home
         if (!home || !home.character || !home.world) return
+        // 睡着的时候不要因为"饿了"就换房间——那会让她在客厅"睡着"，卧室里却看不到人
+        const bid = String(home.character.behaviorId || '')
+        if (bid.startsWith('sleep') || bid.startsWith('nap')) return
         const satiety = Number(home.character.satiety)
         if (!Number.isFinite(satiety)) return
         // 只在「快饿晕了还在睡」时兜底打断；日常是「先把手里的事做完再去吃」
@@ -212,7 +216,9 @@
       syncSleepRoom(now) {
         const home = this.home
         if (!home || !home.character || !home.world) return
-        const sleeping = home.character.behaviorId === 'sleep' || home.character.behaviorId === 'nap'
+        // 事件 id 拆分后是 sleep_bedroom / nap_bedroom
+        const sid = String(home.character.behaviorId || '')
+        const sleeping = sid.startsWith('sleep') || sid.startsWith('nap')
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : SLEEP_ROOM
         if (sleeping) {
           if (current !== SLEEP_ROOM) {
@@ -283,8 +289,10 @@
         // 起停的日志与收工反应都用 SESSION_FLAP_MS 兜一层，抖动只算一次。
         // 睡觉/打盹不在这里：睡着了不会被叫起来干活
         const passive = ['idle', 'read', 'stretch', 'window']
+        const sleepId = String(character.behaviorId || '')
+        const isSleeping = sleepId.startsWith('sleep') || sleepId.startsWith('nap')
         // 睡着时被会话吵到：只是偶尔嘟囔一句梦话
-        if (['sleep', 'nap'].includes(character.behaviorId) && nowRunning > 0 && wasRunning === 0) {
+        if (isSleeping && nowRunning > 0 && wasRunning === 0) {
           if (Math.random() < 0.45) {
             try {
               const t = makeTranslate(localeRef.value)
@@ -326,7 +334,7 @@
         }
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
         // （一轮一停的抖动不重复触发：会话可能几秒后又开下一轮）
-        if (nowRunning === 0 && wasRunning > 0 && ['sleep', 'nap'].includes(character.behaviorId)) {
+        if (nowRunning === 0 && wasRunning > 0 && isSleeping) {
           // 睡着时工作结束：不记日志、不加心情、不叫醒
           this.noteSuppressedSession = false
           return
@@ -339,7 +347,7 @@
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)
-            if (character.behaviorId === 'work') this.forceBehavior('stretch')
+            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior('stretch')
           }
         }
         // 出错了 → 她有点担心
@@ -525,6 +533,38 @@
         this.scheduleSave(1500)
       },
       /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+      /**
+       * 睡觉关灯：进入 sleep/nap 时把各屋的灯关掉，醒来恢复原状。
+       */
+      syncLights() {
+        const home = this.home
+        if (!home || !home.world || !home.character) return
+        const props = home.world.props
+        if (!props) return
+        const id = String(home.character.behaviorId || '')
+        const sleeping = id.startsWith('sleep') || id.startsWith('nap')
+        const KEYS = ['deskLamp', 'bedLamp', 'livingLamp']
+        // 电视：她不在客厅（尤其睡着时）就该关掉；看着电视（watch_tv*）时保持开着
+        const watching = id.startsWith('watch_tv')
+        const inLiving = home.world.map === 'living'
+        if (props.tvOn === true && !watching && (!inLiving || sleeping)) props.tvOn = false
+        if (sleeping) {
+          if (!this.lightSnapshot) {
+            const snap = {}
+            for (const key of KEYS) snap[key] = props[key] === true
+            this.lightSnapshot = snap
+          }
+          for (const key of KEYS) props[key] = false
+        } else if (this.lightSnapshot) {
+          // 白天醒来不用开灯（自然光足够）；只有夜里醒来才恢复原来的灯
+          const hour = new Date().getHours()
+          const dark = hour >= 18 || hour < 7
+          if (dark) {
+            for (const key of KEYS) props[key] = this.lightSnapshot[key] === true
+          }
+          this.lightSnapshot = null
+        }
+      },
       syncMapName() {
         const home = this.home
         if (!home || !home.world) return

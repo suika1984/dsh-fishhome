@@ -44,5 +44,7 @@
   },
   "request": null,
   "anchor": "telescope:use",
-  "furniture": "telescope"
+  "furniture": "telescope",
+  "map": "bedroom",
+  "room": "bedroom"
 }

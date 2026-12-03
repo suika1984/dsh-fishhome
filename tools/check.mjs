@@ -21,6 +21,8 @@ const ROOT = path.resolve(HERE, '..')
 const SRC = path.join(ROOT, 'src')
 const DATA = path.join(ROOT, 'data')
 
+
+
 const problems = []
 const notes = []
 
@@ -175,6 +177,7 @@ function checkSpriteSrc(src, where) {
   if (!hasFile(path.join(PACK_DIR, src))) fail('数据', `${where} 引用的图片不存在：${src}`)
 }
 
+
 for (const map of MAPS) {
   const dir = path.join(DATA, 'maps', map)
   if (!hasFile(path.join(dir, 'scene.json'))) {
@@ -292,6 +295,28 @@ for (const code of pushedCodes) {
   if (!logTextCases.has(code)) fail('日志码', `日志码 "${code}" 没有渲染分支：src/ui.js 的 logText 里缺 case '${code}'`)
 }
 
+/* ---- 事件 id 拆分后的硬编码检查 ---- */
+try {
+  const baseIds = new Set()
+  for (const map of MAPS) {
+    const evDir = path.join(DATA, 'maps', map, 'events')
+    if (!existsSync(evDir)) continue
+    for (const file of readdirSync(evDir)) {
+      if (!file.endsWith('.json')) continue
+      const def = readJson(path.join(evDir, file))
+      const m = /^(.+)_(bedroom|living|garden)$/.exec((def && def.id) || '')
+      if (m) baseIds.add(m[1])
+    }
+  }
+  for (const base of baseIds) {
+    const re = new RegExp(`behaviorId\\s*===\\s*['\"]${base}['\"]`)
+    for (const file of readdirSync(path.join(ROOT, 'src'))) {
+      if (!file.endsWith('.js')) continue
+      const text = readFileSync(path.join(ROOT, 'src', file), 'utf8')
+      if (re.test(text)) fail('代码', `${file} 写死了 behaviorId === '${base}'，但事件已拆分为 ${base}_<房间>，请改前缀匹配`)
+    }
+  }
+} catch (error) { console.warn('[拆分 id 检查] 跳过：' + (error && error.message)) }
 /* ---------------------------------------------------------------- 输出 */
 
 if (notes.length > 0) {

@@ -141,7 +141,7 @@
       const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
       const spot = SPOTS[behavior.spot] || SPOTS.center
       const emote = character.emote && character.emote.until > now ? character.emote : null
-      const sleeping = !emote && (character.behaviorId === 'sleep' || character.behaviorId === 'nap')
+      const sleeping = !emote && (String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap'))
 
       // 没有走路素材：位置变化时淡出 → 换到新位置 → 淡入。
       // 顺带解决了「穿墙」问题——反正是一次呼吸之间到位的。
@@ -441,7 +441,7 @@
       const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
       const total = Math.max(1, character.until - character.since)
       const elapsed = clamp01((now - character.since) / total)
-      const sleeping = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
+      const sleeping = String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap')
       const remain = Math.max(0, Math.ceil((character.until - now) / 1000))
       return h(
         'section',
@@ -1093,7 +1093,7 @@
                 `${item.label}${item.running ? ' · 运行中' : ''}`)))),
             h('span', { className: 'fh-muted' }, t('settings.noteTargetHint')))
           : null,
-        h('p', { className: 'fh-build-info' }, t('settings.buildInfo', { host: props.hostRev || '?', client: BUILD_REV })),
+        h('p', { className: 'fh-build-info', title: 'client / host 构建号' }, t('settings.buildInfo', { host: props.hostRev || '?', client: BUILD_REV })),
         h('div', { className: 'fh-editor-actions' },
           h('button', { type: 'button', className: 'fh-toggle', onClick: onSave }, t('settings.save')),
           h('button', { type: 'button', className: 'fh-toggle', onClick: onClose }, t('settings.close')),

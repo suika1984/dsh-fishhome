@@ -22,7 +22,7 @@
     },
     {
       "id": "quilt-empty",
-      "z": 88,
+      "z": 102,
       "group": "bed",
       "sprite": {
         "rect": [
@@ -43,7 +43,7 @@
     },
     {
       "id": "quilt-full",
-      "z": 88,
+      "z": 102,
       "group": "bed",
       "sprite": {
         "rect": [
@@ -73,7 +73,7 @@
       "animation": "sleep",
       "position": {
         "x": 0.62,
-        "y": 0.66
+        "y": 0.6
       },
       "pivot": [
         0,
@@ -81,7 +81,7 @@
       ],
       "facing": "front_left",
       "pose": "sleep",
-      "renderLayer": "on_furniture",
+      "renderLayer": "front",
       "part": "frame"
     },
     {
@@ -89,7 +89,7 @@
       "animation": "sleep",
       "position": {
         "x": 0.62,
-        "y": 0.66
+        "y": 0.6
       },
       "pivot": [
         0,
@@ -97,7 +97,7 @@
       ],
       "facing": "front_left",
       "pose": "sleep",
-      "renderLayer": "on_furniture",
+      "renderLayer": "front",
       "part": "frame"
     },
     {

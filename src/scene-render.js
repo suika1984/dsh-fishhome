@@ -6,7 +6,10 @@
       const propsState = home.world.props
       const clock = timeSnapshot(new Date(now || Date.now()), localeRef.value)
       // 当前事件如果指定了互动物锚点（"bed:sleep"），角色就落在锚点上，z 也跟着改
-      const currentBehavior = BEHAVIOR_BY_ID[home.character.behaviorId] || BEHAVIOR_BY_ID.idle
+      // 行为查找带兜底：老存档里的 sleep → 先找 sleep_<当前房间>，再退回 idle
+      const bid = home.character && home.character.behaviorId
+      const bmap = home.world && typeof home.world.map === 'string' ? home.world.map : ''
+      const currentBehavior = BEHAVIOR_BY_ID[bid] || (bmap ? BEHAVIOR_BY_ID[`${bid}_${bmap}`] : null) || BEHAVIOR_BY_ID.idle
       // 事件可以只声明 furniture：自动用这件家具的锚点（anchor 显式写了就优先）
       const anchorRef = currentBehavior
         ? (currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : ''))

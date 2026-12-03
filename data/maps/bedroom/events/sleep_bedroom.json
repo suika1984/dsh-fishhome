@@ -1,4 +1,25 @@
 {
+  "kind": "autonomous",
+  "anim": "sleep",
+  "duration": [
+    3600,
+    5400
+  ],
+  "log": "sleep",
+  "cooldown": 0,
+  "onTick": {
+    "energy": 0.0046,
+    "satiety": -0.0005
+  },
+  "weight": {
+    "base": 1,
+    "mods": [
+      {
+        "when": "fullMoon",
+        "mul": 0.55
+      }
+    ]
+  },
   "id": "sleep_bedroom",
   "template": "sleep",
   "map": "bedroom",

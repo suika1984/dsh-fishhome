@@ -65,7 +65,7 @@
   ],
   "click": {
     "type": "event",
-    "id": "nap"
+    "id": "nap_bedroom"
   },
   "animations": [
     {

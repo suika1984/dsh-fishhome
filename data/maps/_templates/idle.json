@@ -1,10 +1,5 @@
 {
-  "id": "idle",
-  "label": {
-    "zh": "发呆"
-  },
   "kind": "autonomous",
-  "spot": "center",
   "anim": "idle",
   "duration": [
     60,
@@ -15,7 +10,5 @@
   "onTick": {
     "mood": 0.003
   },
-  "weight": null,
-  "request": null,
-  "say": null
+  "weight": null
 }

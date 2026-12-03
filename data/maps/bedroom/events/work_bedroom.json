@@ -1,22 +1,12 @@
 {
-  "id": "work",
+  "id": "work_bedroom",
+  "template": "work",
+  "map": "bedroom",
+  "room": "bedroom",
   "label": {
     "zh": "写字"
   },
-  "kind": "autonomous",
   "spot": "desk",
-  "anim": "work",
-  "duration": [
-    240,
-    480
-  ],
-  "log": "work",
-  "cooldown": 180,
-  "onTick": {
-    "energy": -0.005,
-    "mood": 0.002
-  },
-  "weight": null,
   "say": {
     "chance": 0.45,
     "lines": [
@@ -34,6 +24,7 @@
       }
     ]
   },
+  "anchor": "desk:sit",
   "request": null,
-  "room": "bedroom"
+  "furniture": "desk"
 }

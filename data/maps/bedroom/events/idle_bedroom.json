@@ -1,0 +1,12 @@
+{
+  "id": "idle_bedroom",
+  "template": "idle",
+  "map": "bedroom",
+  "room": "bedroom",
+  "label": {
+    "zh": "发呆"
+  },
+  "spot": "center",
+  "request": null,
+  "say": null
+}

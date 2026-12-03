@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'fa20cb45'
+    const BUILD_REV = 'b246f498'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -348,6 +348,12 @@ const NOTE_MARK = '【家园】'
       'period.evening': '傍晚',
       'period.night': '夜里',
       'behavior.idle': '在屋子中间发呆',
+
+      'behavior.idle_garden': '在屋子中间发呆',
+
+      'behavior.idle_living': '在屋子中间发呆',
+
+      'behavior.idle_bedroom': '在屋子中间发呆',
       'behavior.meal': '吃饭',
       'log.hungryWake': '她饿醒了，去找吃的',
       'log.meal': '她去吃饭了',
@@ -359,13 +365,45 @@ const NOTE_MARK = '【家园】'
       'flavor.swing': '荡起来风好舒服～',
       'log.swing': '她跑去荡秋千了',
       'behavior.read': '在看书',
+
+      'behavior.read_living': '在看书',
+
+      'behavior.read_bedroom': '在看书',
       'behavior.work': '在敲键盘',
+
+      'behavior.work_living': '在敲键盘',
+
+      'behavior.work_bedroom': '在敲键盘',
       'behavior.window': '在看窗外',
+
+      'behavior.window_living': '在看窗外',
+
+      'behavior.window_bedroom': '在看窗外',
       'behavior.play': '在和小鲸鱼玩',
+
+      'behavior.play_garden': '在和小鲸鱼玩',
+
+      'behavior.play_living': '在和小鲸鱼玩',
+
+      'behavior.play_bedroom': '在和小鲸鱼玩',
       'behavior.stretch': '在伸懒腰',
+
+      'behavior.stretch_garden': '在伸懒腰',
+
+      'behavior.stretch_living': '在伸懒腰',
+
+      'behavior.stretch_bedroom': '在伸懒腰',
       'behavior.snack': '在翻零食',
       'behavior.nap': '在打盹',
+
+      'behavior.nap_living': '在打盹',
+
+      'behavior.nap_bedroom': '在打盹',
       'behavior.sleep': '在睡觉',
+
+      'behavior.sleep_living': '在睡觉',
+
+      'behavior.sleep_bedroom': '在睡觉',
       'flavor.idle': '什么也不做，听着窗外的声音。',
       'flavor.read': '书翻到哪一页都不重要，重要的是慢慢看。',
       'flavor.work': '键盘声很轻，偶尔停下来想一想。',
@@ -697,14 +735,52 @@ const NOTE_MARK = '【家园】'
       'period.evening': 'evening',
       'period.night': 'night',
       'behavior.idle': 'drifting in the middle of the room',
+
+      'behavior.idle_garden': 'drifting in the middle of the room',
+
+      'behavior.idle_living': 'drifting in the middle of the room',
+
+      'behavior.idle_bedroom': 'drifting in the middle of the room',
       'behavior.read': 'reading',
+
+      'behavior.read_living': 'reading',
+
+      'behavior.read_bedroom': 'reading',
       'behavior.work': 'typing away',
+
+      'behavior.work_living': 'typing away',
+
+      'behavior.work_bedroom': 'typing away',
       'behavior.window': 'looking outside',
+
+      'behavior.window_living': 'looking outside',
+
+      'behavior.window_bedroom': 'looking outside',
       'behavior.play': 'playing with the whale plush',
+
+      'behavior.play_garden': 'playing with the whale plush',
+
+      'behavior.play_living': 'playing with the whale plush',
+
+      'behavior.play_bedroom': 'playing with the whale plush',
       'behavior.stretch': 'stretching',
+
+      'behavior.stretch_garden': 'stretching',
+
+      'behavior.stretch_living': 'stretching',
+
+      'behavior.stretch_bedroom': 'stretching',
       'behavior.snack': 'hunting for snacks',
       'behavior.nap': 'napping',
+
+      'behavior.nap_living': 'napping',
+
+      'behavior.nap_bedroom': 'napping',
       'behavior.sleep': 'sleeping',
+
+      'behavior.sleep_living': 'sleeping',
+
+      'behavior.sleep_bedroom': 'sleeping',
       'flavor.idle': 'Doing nothing, listening to the room.',
       'flavor.read': 'The page does not matter; reading slowly does.',
       'flavor.work': 'Soft keystrokes, with pauses to think.',
@@ -887,7 +963,8 @@ const NOTE_MARK = '【家园】'
 
     function swingPhaseOf(home, nowMs) {
       const character = home && home.character
-      if (!character || character.behaviorId !== 'swing') return 'center'
+      // 事件 id 拆分后可能是 swing_garden；只要以 swing 开头都算“在荡秋千”
+      if (!character || !String(character.behaviorId || '').startsWith('swing')) return 'center'
       const since = Number(character.since)
       const now = Number.isFinite(nowMs) ? nowMs : Date.now()
       if (!Number.isFinite(since) || now < since) return 'empty'
@@ -1482,6 +1559,30 @@ const NOTE_MARK = '【家园】'
     }
 
     /** 会话活动对行为权重的修正：有人干活 → 偏向「工作」，别睡别发呆 */
+    /**
+     * 睡眠的“困意门槛”：不困（sleepiness 低）且精力不差时，睡觉权重几乎为 0，
+     * 避免中午吃完午饭就一觉睡到晚上。
+     */
+    function sleepGate(behavior, clock, character) {
+      if (!behavior) return 1
+      if (behavior.id !== 'sleep' && behavior.id !== 'nap') return 1
+      const sleepy = Number(clock && clock.sleepiness) || 0
+      const energy = Number(character && character.energy) || 0
+      const hour = Number(clock && clock.hour) || 0
+      const isNight = hour >= 21 || hour < 6
+      if (behavior.id === 'sleep') {
+        // 长睡只属于夜里（或困到不行 / 精力极低时的补觉）
+        if (isNight) return 1
+        if (energy <= 18) return 0.8
+        return 0.02
+      }
+      // 打盹：白天为主；夜里让位给长睡
+      if (isNight) return sleepy >= 0.6 ? 0.5 : 0.2
+      if (sleepy >= 0.35) return 1
+      if (energy <= 45) return 0.8
+      return 0.3
+    }
+
     function activityWeightMul(behaviorId) {
       const activity = activityRef.current
       const running = activity && Number.isFinite(activity.running) ? activity.running : 0
@@ -1514,6 +1615,7 @@ const NOTE_MARK = '【家园】'
         let weight = behaviorWeight(behavior, character, clock, props)
         // 有会话在跑 → 她也会坐去书桌前忙
         weight *= activityWeightMul(behavior.id)
+      weight *= sleepGate(behavior, clock, character)
         if (character.behaviorId === behavior.id) weight *= 0.35
         weight *= 0.72 + Math.random() * 0.56
         if (weight > 0) candidates.push({ behavior, weight })
@@ -1536,7 +1638,10 @@ const NOTE_MARK = '【家园】'
       // 否则每 1~6 分钟换一件事，日志看起来像并行发生。
       const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
       // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
-      const paced = eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
+      const shortcut = behavior.id === 'nap'
+      const paced = shortcut
+        ? Math.min(Math.max(base, 10 * 60), 45 * 60)          // 打盹 10~45 分钟
+        : eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
       return paced * 1000
     }
 
@@ -1701,9 +1806,15 @@ const NOTE_MARK = '【家园】'
       character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100
       character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0
       if (!BEHAVIOR_BY_ID[character.behaviorId]) {
-        // 换房间不该把人从床上“惊醒”：睡眠类行为保留，其它才回退
-        const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
-        if (!keep) character.behaviorId = 'idle'
+        // 兼容老存档：事件按房间拆分后，play → play_bedroom 这种映射
+        const map = home.world && typeof home.world.map === 'string' ? home.world.map : ''
+        const migrated = map ? BEHAVIOR_BY_ID[`${character.behaviorId}_${map}`] : null
+        if (migrated) {
+          character.behaviorId = migrated.id
+        } else {
+          const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
+          if (!keep) character.behaviorId = 'idle'
+        }
       }
       if (!Number.isFinite(character.since)) character.since = Date.now()
       if (!Number.isFinite(character.until)) character.until = character.since + 60000
@@ -1837,6 +1948,11 @@ const NOTE_MARK = '【家园】'
       }
       // 睡饱了会自己起来（并让睡眠冷却一会儿，避免“刚醒又睡”）；
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
+      // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
+      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55) {
+        pushLog(home, now, 'wake', null)
+        enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
+      }
       // 起床概率：7 点后精力满 → 每 tick 有 dt/1800 的概率醒（约 30 分钟内一半概率），9 点后必定起
       const wakeDate = new Date(now)
       const wakeHour = wakeDate.getHours()
@@ -3334,6 +3450,8 @@ async function writeSave(home) {
         this.syncSleepRoom(now)
         this.syncMealRoom(now)
         this.releaseStaleWork(now)
+        this.syncMapName()
+        this.syncMapName()
         this.syncSleepResume(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
         void this.refreshActivity()
@@ -3776,7 +3894,61 @@ async function writeSave(home) {
         this.publish()
         this.scheduleSave(1500)
       },
+      /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+      syncMapName() {
+        const home = this.home
+        if (!home || !home.world) return
+        const map = home.world.map
+        if (!map) return
+        let name = ''
+        try {
+          const t = makeTranslate(localeRef.value)
+          const text = t(`map.${map}`)
+          name = text && text !== `map.${map}` ? text : ''
+        } catch { /* 忽略 */ }
+        const next = name || map
+        if (home.world.mapName !== next) home.world.mapName = next
+      },
+
+      /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+      syncMapName() {
+        const home = this.home
+        if (!home || !home.world) return
+        const map = home.world.map
+        if (!map) return
+        let name = ''
+        try {
+          const t = makeTranslate(localeRef.value)
+          const text = t(`map.${map}`)
+          name = text && text !== `map.${map}` ? text : ''
+        } catch { /* 忽略 */ }
+        const next = name || map
+        if (home.world.mapName !== next) home.world.mapName = next
+      },
+
+      /**
+       * 同一个事件 id 在多个房间各有一份定义（比如 play）。
+       * 用户在当前房间点东西时，应当用「这个房间」的那一份，否则她会被带到别的房间去演。
+       */
+      preferLocalEvent(id) {
+        // 事件已按房间拆成独立 id（play_bedroom / play_living …），
+        // 这里不能再拿「场景原始 JSON」覆盖全局定义——那份没有合并模板，
+        // 会导致 anim / duration / weight 全丢（表现就是：人到了但不动）。
+        return false
+      },
+
+      pullToViewedRoom() {
+        const view = typeof this.viewScene === 'function' ? this.viewScene() : ''
+        if (!view || !this.home || !this.home.world) return false
+        if (this.home.world.map === view) return false
+        this.home.world.map = view
+        const name = sceneRef.value && sceneRef.value.name
+        this.home.world.mapName = (name && (name.zh || name.en)) || view
+        return true
+      },
+
       interact(target, furnitureId) {
+        this.pullToViewedRoom()
         if (!this.home) return
         // 你在这个房间点了东西 → 她过来（手动切场景不会触发）
         const moved = this.bringPetHere()
@@ -3797,17 +3969,18 @@ async function writeSave(home) {
           const next = cycle[index % cycle.length]
           this.cycleIndex = this.cycleIndex || {}
           this.cycleIndex[key] = (index + 1) % cycle.length
-          return this.forceBehavior(next.event)
+          this.preferLocalEvent(next.event)
+      return this.forceBehavior(next.event, { pull: true })
         }
         const props = this.home.world.props
-        if (target === 'desk' || target === 'work') return this.forceBehavior('work')
+        if (target === 'desk' || target === 'work') return this.forceBehavior('work', { pull: true })
         if (target === 'bed') {
           const sleepy = this.home.character.energy < 42
-          return this.forceBehavior(sleepy ? 'sleep' : 'nap')
+          return this.forceBehavior(sleepy ? 'sleep' : 'nap', { pull: true })
         }
-        if (target === 'window') return this.forceBehavior('window')
-        if (target === 'bookshelf' || target === 'read') return this.forceBehavior('read')
-        if (target === 'whale' || target === 'play') return this.forceBehavior('play')
+        if (target === 'window') { this.preferLocalEvent('window'); return this.forceBehavior('window', { pull: true }) }
+        if (target === 'bookshelf' || target === 'read') { this.preferLocalEvent('read'); return this.forceBehavior('read', { pull: true }) }
+        if (target === 'whale' || target === 'play') { this.preferLocalEvent('play'); return this.forceBehavior('play', { pull: true }) }
         if (target === 'deskLamp') return this.toggleProp('deskLamp')
         if (target === 'bedLamp') return this.toggleProp('bedLamp')
         if (target === 'curtain') return this.toggleProp('curtainOpen')
@@ -3828,19 +4001,21 @@ async function writeSave(home) {
         }
         // 任意事件 id 都能直接点（客厅的 watch_tv / cook / eat 走这里）
         if (typeof target === 'string' && BEHAVIOR_BY_ID[target]) {
-          return this.forceBehavior(target)
+          this.preferLocalEvent(target)
+          return this.forceBehavior(target, { pull: true })
         }
         // 任意开关（沙发旁的落地灯之类）：键名在 DEFAULT_PROPS 里就直接切换
         if (typeof target === 'string' && Object.prototype.hasOwnProperty.call(DEFAULT_PROPS, target)) {
           return this.toggleProp(target)
         }
         if (target === 'reset') {
-          this.forceBehavior('idle')
+          this.forceBehavior('idle', { pull: true })
         }
       },
       /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
-      forceBehavior(id) {
+      forceBehavior(id, opts) {
         if (!this.home || !BEHAVIOR_BY_ID[id]) return false
+        if (opts && opts.pull === true) this.pullToViewedRoom()
         // 正在做「不可打断」的事（比如吃正餐）：谁叫都不换
         const current = BEHAVIOR_BY_ID[this.home.character && this.home.character.behaviorId]
         if (current && current.uninterruptible === true && current.id !== id) {
@@ -5477,11 +5652,16 @@ async function writeSave(home) {
       if (Array.isArray(when.any)) {
         return when.any.some((one) => one && partVisible({ visibleWhen: one }, home))
       }
-      if (Array.isArray(when.characterEvent) && !when.characterEvent.includes(home.character.behaviorId)) {
+      const matchEvent = (id, list) => list.some((item) => item === id || String(id).startsWith(`${item}_`))
+      if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
         return false
       }
       // 反向条件：角色「不在」这些事件里才画（比如没人睡的被子）
-      if (Array.isArray(when.characterEventNot) && when.characterEventNot.includes(home.character.behaviorId)) {
+      if (Array.isArray(when.characterEventNot) && matchEvent(home.character.behaviorId, when.characterEventNot)) {
+        return false
+      }
+      // 房间条件：她当前所在的 map 必须在列表里（用于「只有她在本房间时才隐藏地上的玩具」这类判断）
+      if (Array.isArray(when.room) && home.world && !when.room.includes(home.world.map)) {
         return false
       }
       if (Array.isArray(when.period) && !when.period.includes(home.world.period)) {
@@ -5928,7 +6108,11 @@ async function writeSave(home) {
       const clock = timeSnapshot(new Date(now || Date.now()), localeRef.value)
       // 当前事件如果指定了互动物锚点（"bed:sleep"），角色就落在锚点上，z 也跟着改
       const currentBehavior = BEHAVIOR_BY_ID[home.character.behaviorId] || BEHAVIOR_BY_ID.idle
-      const characterAnchor = currentBehavior && currentBehavior.anchor ? resolveAnchor(currentBehavior.anchor) : null
+      // 事件可以只声明 furniture：自动用这件家具的锚点（anchor 显式写了就优先）
+      const anchorRef = currentBehavior
+        ? (currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : ''))
+        : ''
+      const characterAnchor = anchorRef ? resolveAnchor(anchorRef) : null
       const sceneLightConf = sceneRef.value && sceneRef.value.light ? sceneRef.value.light : null
       // 屏幕光：家具自己声明 screenGlow，可以有多台，各自绑自己的开关/行为
       const screenGlows = (furnitureRef.value || [])

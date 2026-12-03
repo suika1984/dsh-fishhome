@@ -1,0 +1,23 @@
+{
+  "kind": "autonomous",
+  "anim": "sleep",
+  "duration": [
+    900,
+    1500
+  ],
+  "log": "nap",
+  "cooldown": 900,
+  "onTick": {
+    "energy": 0.02,
+    "satiety": -0.0003
+  },
+  "weight": {
+    "base": 1,
+    "mods": [
+      {
+        "when": "fullMoon",
+        "mul": 0.55
+      }
+    ]
+  }
+}

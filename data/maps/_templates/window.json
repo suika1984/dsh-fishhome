@@ -1,0 +1,14 @@
+{
+  "kind": "autonomous",
+  "anim": "idle",
+  "duration": [
+    90,
+    180
+  ],
+  "log": "window",
+  "cooldown": 200,
+  "onTick": {
+    "mood": 0.012
+  },
+  "weight": null
+}

@@ -686,11 +686,16 @@
       if (Array.isArray(when.any)) {
         return when.any.some((one) => one && partVisible({ visibleWhen: one }, home))
       }
-      if (Array.isArray(when.characterEvent) && !when.characterEvent.includes(home.character.behaviorId)) {
+      const matchEvent = (id, list) => list.some((item) => item === id || String(id).startsWith(`${item}_`))
+      if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
         return false
       }
       // 反向条件：角色「不在」这些事件里才画（比如没人睡的被子）
-      if (Array.isArray(when.characterEventNot) && when.characterEventNot.includes(home.character.behaviorId)) {
+      if (Array.isArray(when.characterEventNot) && matchEvent(home.character.behaviorId, when.characterEventNot)) {
+        return false
+      }
+      // 房间条件：她当前所在的 map 必须在列表里（用于「只有她在本房间时才隐藏地上的玩具」这类判断）
+      if (Array.isArray(when.room) && home.world && !when.room.includes(home.world.map)) {
         return false
       }
       if (Array.isArray(when.period) && !when.period.includes(home.world.period)) {

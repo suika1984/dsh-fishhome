@@ -19,14 +19,27 @@
         ]
       },
       "visibleWhen": {
-        "characterEventNot": [
-          "play"
+        "any": [
+          {
+            "characterEventNot": [
+              "play"
+            ]
+          },
+          {
+            "characterEvent": [
+              "play"
+            ],
+            "room": [
+              "living",
+              "garden"
+            ]
+          }
         ]
       }
     }
   ],
   "click": {
     "type": "event",
-    "id": "play"
+    "id": "play_bedroom"
   }
 }

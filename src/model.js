@@ -138,7 +138,8 @@
 
     function swingPhaseOf(home, nowMs) {
       const character = home && home.character
-      if (!character || character.behaviorId !== 'swing') return 'center'
+      // 事件 id 拆分后可能是 swing_garden；只要以 swing 开头都算“在荡秋千”
+      if (!character || !String(character.behaviorId || '').startsWith('swing')) return 'center'
       const since = Number(character.since)
       const now = Number.isFinite(nowMs) ? nowMs : Date.now()
       if (!Number.isFinite(since) || now < since) return 'empty'
@@ -733,6 +734,30 @@
     }
 
     /** 会话活动对行为权重的修正：有人干活 → 偏向「工作」，别睡别发呆 */
+    /**
+     * 睡眠的“困意门槛”：不困（sleepiness 低）且精力不差时，睡觉权重几乎为 0，
+     * 避免中午吃完午饭就一觉睡到晚上。
+     */
+    function sleepGate(behavior, clock, character) {
+      if (!behavior) return 1
+      if (behavior.id !== 'sleep' && behavior.id !== 'nap') return 1
+      const sleepy = Number(clock && clock.sleepiness) || 0
+      const energy = Number(character && character.energy) || 0
+      const hour = Number(clock && clock.hour) || 0
+      const isNight = hour >= 21 || hour < 6
+      if (behavior.id === 'sleep') {
+        // 长睡只属于夜里（或困到不行 / 精力极低时的补觉）
+        if (isNight) return 1
+        if (energy <= 18) return 0.8
+        return 0.02
+      }
+      // 打盹：白天为主；夜里让位给长睡
+      if (isNight) return sleepy >= 0.6 ? 0.5 : 0.2
+      if (sleepy >= 0.35) return 1
+      if (energy <= 45) return 0.8
+      return 0.3
+    }
+
     function activityWeightMul(behaviorId) {
       const activity = activityRef.current
       const running = activity && Number.isFinite(activity.running) ? activity.running : 0
@@ -765,6 +790,7 @@
         let weight = behaviorWeight(behavior, character, clock, props)
         // 有会话在跑 → 她也会坐去书桌前忙
         weight *= activityWeightMul(behavior.id)
+      weight *= sleepGate(behavior, clock, character)
         if (character.behaviorId === behavior.id) weight *= 0.35
         weight *= 0.72 + Math.random() * 0.56
         if (weight > 0) candidates.push({ behavior, weight })
@@ -787,7 +813,10 @@
       // 否则每 1~6 分钟换一件事，日志看起来像并行发生。
       const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
       // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
-      const paced = eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
+      const shortcut = behavior.id === 'nap'
+      const paced = shortcut
+        ? Math.min(Math.max(base, 10 * 60), 45 * 60)          // 打盹 10~45 分钟
+        : eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
       return paced * 1000
     }
 
@@ -952,9 +981,15 @@
       character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100
       character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0
       if (!BEHAVIOR_BY_ID[character.behaviorId]) {
-        // 换房间不该把人从床上“惊醒”：睡眠类行为保留，其它才回退
-        const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
-        if (!keep) character.behaviorId = 'idle'
+        // 兼容老存档：事件按房间拆分后，play → play_bedroom 这种映射
+        const map = home.world && typeof home.world.map === 'string' ? home.world.map : ''
+        const migrated = map ? BEHAVIOR_BY_ID[`${character.behaviorId}_${map}`] : null
+        if (migrated) {
+          character.behaviorId = migrated.id
+        } else {
+          const keep = character.behaviorId === 'sleep' || character.behaviorId === 'nap'
+          if (!keep) character.behaviorId = 'idle'
+        }
       }
       if (!Number.isFinite(character.since)) character.since = Date.now()
       if (!Number.isFinite(character.until)) character.until = character.since + 60000
@@ -1088,6 +1123,11 @@
       }
       // 睡饱了会自己起来（并让睡眠冷却一会儿，避免“刚醒又睡”）；
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
+      // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
+      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55) {
+        pushLog(home, now, 'wake', null)
+        enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
+      }
       // 起床概率：7 点后精力满 → 每 tick 有 dt/1800 的概率醒（约 30 分钟内一半概率），9 点后必定起
       const wakeDate = new Date(now)
       const wakeHour = wakeDate.getHours()

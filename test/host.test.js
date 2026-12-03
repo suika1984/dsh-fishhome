@@ -573,7 +573,7 @@ for (const id of sceneJson.furniture) {
 assert.ok(packList.every((name) => /\.(png|webp|jpe?g|gif)$/i.test(name)), 'only images should be listed')
 
 // 事件表：一件一个文件
-for (const id of ['idle', 'sleep', 'nap']) {
+for (const id of ['idle_bedroom', 'sleep_bedroom', 'nap_bedroom']) {
   const ev = await call(`/fishhome/data/maps/bedroom/events/${id}.json`)
   assert.equal(ev.statusCode, 200)
   assert.equal(JSON.parse(ev.body).id, id)

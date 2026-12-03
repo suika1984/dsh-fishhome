@@ -7,7 +7,11 @@
       const clock = timeSnapshot(new Date(now || Date.now()), localeRef.value)
       // 当前事件如果指定了互动物锚点（"bed:sleep"），角色就落在锚点上，z 也跟着改
       const currentBehavior = BEHAVIOR_BY_ID[home.character.behaviorId] || BEHAVIOR_BY_ID.idle
-      const characterAnchor = currentBehavior && currentBehavior.anchor ? resolveAnchor(currentBehavior.anchor) : null
+      // 事件可以只声明 furniture：自动用这件家具的锚点（anchor 显式写了就优先）
+      const anchorRef = currentBehavior
+        ? (currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : ''))
+        : ''
+      const characterAnchor = anchorRef ? resolveAnchor(anchorRef) : null
       const sceneLightConf = sceneRef.value && sceneRef.value.light ? sceneRef.value.light : null
       // 屏幕光：家具自己声明 screenGlow，可以有多台，各自绑自己的开关/行为
       const screenGlows = (furnitureRef.value || [])

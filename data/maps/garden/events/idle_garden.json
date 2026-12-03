@@ -1,0 +1,12 @@
+{
+  "id": "idle_garden",
+  "template": "idle",
+  "map": "garden",
+  "room": "garden",
+  "label": {
+    "zh": "发呆"
+  },
+  "spot": "center",
+  "request": null,
+  "say": null
+}

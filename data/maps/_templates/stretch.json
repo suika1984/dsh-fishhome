@@ -1,10 +1,5 @@
 {
-  "id": "stretch",
-  "label": {
-    "zh": "伸懒腰"
-  },
   "kind": "autonomous",
-  "spot": "center",
   "anim": "stretch",
   "duration": [
     14,
@@ -16,7 +11,5 @@
     "energy": 0.3,
     "mood": 0.02
   },
-  "weight": null,
-  "request": null,
-  "say": null
+  "weight": null
 }

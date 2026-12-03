@@ -305,6 +305,12 @@
       'period.evening': '傍晚',
       'period.night': '夜里',
       'behavior.idle': '在屋子中间发呆',
+
+      'behavior.idle_garden': '在屋子中间发呆',
+
+      'behavior.idle_living': '在屋子中间发呆',
+
+      'behavior.idle_bedroom': '在屋子中间发呆',
       'behavior.meal': '吃饭',
       'log.hungryWake': '她饿醒了，去找吃的',
       'log.meal': '她去吃饭了',
@@ -316,13 +322,45 @@
       'flavor.swing': '荡起来风好舒服～',
       'log.swing': '她跑去荡秋千了',
       'behavior.read': '在看书',
+
+      'behavior.read_living': '在看书',
+
+      'behavior.read_bedroom': '在看书',
       'behavior.work': '在敲键盘',
+
+      'behavior.work_living': '在敲键盘',
+
+      'behavior.work_bedroom': '在敲键盘',
       'behavior.window': '在看窗外',
+
+      'behavior.window_living': '在看窗外',
+
+      'behavior.window_bedroom': '在看窗外',
       'behavior.play': '在和小鲸鱼玩',
+
+      'behavior.play_garden': '在和小鲸鱼玩',
+
+      'behavior.play_living': '在和小鲸鱼玩',
+
+      'behavior.play_bedroom': '在和小鲸鱼玩',
       'behavior.stretch': '在伸懒腰',
+
+      'behavior.stretch_garden': '在伸懒腰',
+
+      'behavior.stretch_living': '在伸懒腰',
+
+      'behavior.stretch_bedroom': '在伸懒腰',
       'behavior.snack': '在翻零食',
       'behavior.nap': '在打盹',
+
+      'behavior.nap_living': '在打盹',
+
+      'behavior.nap_bedroom': '在打盹',
       'behavior.sleep': '在睡觉',
+
+      'behavior.sleep_living': '在睡觉',
+
+      'behavior.sleep_bedroom': '在睡觉',
       'flavor.idle': '什么也不做，听着窗外的声音。',
       'flavor.read': '书翻到哪一页都不重要，重要的是慢慢看。',
       'flavor.work': '键盘声很轻，偶尔停下来想一想。',
@@ -654,14 +692,52 @@
       'period.evening': 'evening',
       'period.night': 'night',
       'behavior.idle': 'drifting in the middle of the room',
+
+      'behavior.idle_garden': 'drifting in the middle of the room',
+
+      'behavior.idle_living': 'drifting in the middle of the room',
+
+      'behavior.idle_bedroom': 'drifting in the middle of the room',
       'behavior.read': 'reading',
+
+      'behavior.read_living': 'reading',
+
+      'behavior.read_bedroom': 'reading',
       'behavior.work': 'typing away',
+
+      'behavior.work_living': 'typing away',
+
+      'behavior.work_bedroom': 'typing away',
       'behavior.window': 'looking outside',
+
+      'behavior.window_living': 'looking outside',
+
+      'behavior.window_bedroom': 'looking outside',
       'behavior.play': 'playing with the whale plush',
+
+      'behavior.play_garden': 'playing with the whale plush',
+
+      'behavior.play_living': 'playing with the whale plush',
+
+      'behavior.play_bedroom': 'playing with the whale plush',
       'behavior.stretch': 'stretching',
+
+      'behavior.stretch_garden': 'stretching',
+
+      'behavior.stretch_living': 'stretching',
+
+      'behavior.stretch_bedroom': 'stretching',
       'behavior.snack': 'hunting for snacks',
       'behavior.nap': 'napping',
+
+      'behavior.nap_living': 'napping',
+
+      'behavior.nap_bedroom': 'napping',
       'behavior.sleep': 'sleeping',
+
+      'behavior.sleep_living': 'sleeping',
+
+      'behavior.sleep_bedroom': 'sleeping',
       'flavor.idle': 'Doing nothing, listening to the room.',
       'flavor.read': 'The page does not matter; reading slowly does.',
       'flavor.work': 'Soft keystrokes, with pauses to think.',

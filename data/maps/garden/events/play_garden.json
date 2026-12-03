@@ -1,23 +1,12 @@
 {
-  "id": "play",
+  "id": "play_garden",
+  "template": "play",
+  "map": "garden",
+  "room": "garden",
   "label": {
     "zh": "玩鲸鱼"
   },
-  "kind": "autonomous",
-  "spot": "rug",
-  "anim": "play",
-  "duration": [
-    60,
-    120
-  ],
-  "log": "play",
-  "cooldown": 300,
-  "onTick": {
-    "energy": -0.02,
-    "satiety": -0.0015,
-    "mood": 0.035
-  },
-  "weight": null,
+  "spot": "lawn",
   "say": {
     "chance": 0.5,
     "lines": [

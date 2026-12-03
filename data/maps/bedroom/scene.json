@@ -36,14 +36,14 @@
     "door"
   ],
   "events": [
-    "idle",
-    "read",
-    "work",
-    "window",
-    "play",
-    "stretch",
-    "nap",
-    "sleep",
+    "idle_bedroom",
+    "read_bedroom",
+    "work_bedroom",
+    "window_bedroom",
+    "play_bedroom",
+    "stretch_bedroom",
+    "nap_bedroom",
+    "sleep_bedroom",
     "doze",
     "stargaze"
   ],
@@ -120,7 +120,7 @@
     },
     {
       "kind": "event",
-      "id": "read",
+      "id": "read_bedroom",
       "label": {
         "zh": "看书",
         "en": "Read"
@@ -128,7 +128,7 @@
     },
     {
       "kind": "event",
-      "id": "nap",
+      "id": "nap_bedroom",
       "label": {
         "zh": "躺一会儿",
         "en": "Lie down"

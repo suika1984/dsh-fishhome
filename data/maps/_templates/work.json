@@ -1,0 +1,15 @@
+{
+  "kind": "autonomous",
+  "anim": "work45",
+  "duration": [
+    240,
+    480
+  ],
+  "log": "work",
+  "cooldown": 180,
+  "onTick": {
+    "energy": -0.005,
+    "mood": 0.002
+  },
+  "weight": null
+}

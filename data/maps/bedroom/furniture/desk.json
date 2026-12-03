@@ -102,7 +102,7 @@
   ],
   "click": {
     "type": "event",
-    "id": "work"
+    "id": "work_bedroom"
   },
   "interactionAnchors": [
     {

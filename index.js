@@ -499,6 +499,18 @@ function createHandler(settings) {
         try {
           const mapsDir = path.join(settings.config().dataDir, 'maps')
           const maps = await fsp.readdir(mapsDir, { withFileTypes: true })
+          // 事件模板：data/maps/_templates/<name>.json，事件里用 template 引用
+          const templates = {}
+          try {
+            const tplDir = path.join(mapsDir, '_templates')
+            for (const file of await fsp.readdir(tplDir)) {
+              if (!file.endsWith('.json')) continue
+              try {
+                const raw = await fsp.readFile(path.join(tplDir, file), 'utf8')
+                templates[file.replace(/\.json$/, '')] = JSON.parse(raw)
+              } catch { /* 单个坏模板跳过 */ }
+            }
+          } catch { /* 没有模板目录也能跑 */ }
           const events = []
           for (const entry of maps) {
             if (!entry.isDirectory()) continue
@@ -512,7 +524,8 @@ function createHandler(settings) {
                 const def = JSON.parse(raw)
                 if (!def || typeof def !== 'object') continue
                 if (typeof def.id !== 'string' || def.id === '') continue
-                events.push({ ...def, map: entry.name })
+                const tpl = typeof def.template === 'string' ? templates[def.template] : null
+                events.push({ ...(tpl || {}), ...def, map: entry.name })
               } catch { /* 单个坏文件跳过 */ }
             }
           }

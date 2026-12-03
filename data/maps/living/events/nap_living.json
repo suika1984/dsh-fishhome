@@ -1,42 +1,12 @@
 {
-  "id": "nap",
+  "id": "nap_living",
+  "template": "nap",
+  "map": "living",
+  "room": "living",
   "label": {
     "zh": "打盹"
   },
-  "kind": "autonomous",
   "spot": "sofa",
-  "anim": "doze45",
-  "duration": [
-    900,
-    1500
-  ],
-  "log": "nap",
-  "cooldown": 900,
-  "onTick": {
-    "energy": 0.02,
-    "satiety": -0.0003
-  },
-  "weight": {
-    "base": 0.35,
-    "mods": [
-      {
-        "when": "energyUnder35",
-        "mul": 3.2
-      },
-      {
-        "when": "energyVeryLow",
-        "mul": 2.2
-      },
-      {
-        "when": "energyHigh",
-        "mul": 0.1
-      },
-      {
-        "when": "night",
-        "mul": 1.5
-      }
-    ]
-  },
   "request": {
     "accept": [
       "energyLow",

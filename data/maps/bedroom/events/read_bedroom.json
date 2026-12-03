@@ -1,0 +1,26 @@
+{
+  "id": "read_bedroom",
+  "template": "read",
+  "map": "bedroom",
+  "room": "bedroom",
+  "label": {
+    "zh": "看书"
+  },
+  "spot": "bed",
+  "say": {
+    "chance": 0.5,
+    "lines": [
+      {
+        "zh": "这页好好笑",
+        "en": "This page is funny"
+      },
+      {
+        "zh": "看到精彩的地方了",
+        "en": "It's getting good!"
+      }
+    ]
+  },
+  "anchor": "bed:read",
+  "request": null,
+  "furniture": "bed"
+}

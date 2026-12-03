@@ -184,6 +184,18 @@ for (const map of MAPS) {
   const scene = readJson(path.join(dir, 'scene.json'))
   const eventIds = new Set()
   for (const id of scene.events || []) {
+    {
+      const evPath = path.join(dir, 'events', id + '.json')
+      if (existsSync(evPath)) {
+        try {
+          const ev = readJson(evPath)
+          if (ev && typeof ev.furniture === 'string' && ev.furniture !== '' &&
+            !(scene.furniture || []).includes(ev.furniture)) {
+            fail('数据', `事件 ${id} 绑定的家具 ${ev.furniture} 不在 scene.furniture 里`)
+          }
+        } catch { /* 坏文件交给其它检查 */ }
+      }
+    }
     const file = path.join(dir, 'events', `${id}.json`)
     if (!hasFile(file)) {
       fail('数据', `${map}/scene.json 引用的事件文件不存在：events/${id}.json`)

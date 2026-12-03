@@ -1,23 +1,12 @@
 {
-  "id": "play",
+  "id": "play_bedroom",
+  "template": "play",
+  "map": "bedroom",
+  "room": "bedroom",
   "label": {
     "zh": "玩鲸鱼"
   },
-  "kind": "autonomous",
-  "spot": "table",
-  "anim": "play",
-  "duration": [
-    60,
-    120
-  ],
-  "log": "play",
-  "cooldown": 300,
-  "onTick": {
-    "energy": -0.02,
-    "satiety": -0.0015,
-    "mood": 0.035
-  },
-  "weight": null,
+  "spot": "rug",
   "say": {
     "chance": 0.5,
     "lines": [
@@ -31,5 +20,6 @@
       }
     ]
   },
-  "request": null
+  "request": null,
+  "furniture": "whale_toy"
 }

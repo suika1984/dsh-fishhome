@@ -80,6 +80,8 @@
         this.syncSleepRoom(now)
         this.syncMealRoom(now)
         this.releaseStaleWork(now)
+        this.syncMapName()
+        this.syncMapName()
         this.syncSleepResume(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
         void this.refreshActivity()
@@ -522,7 +524,61 @@
         this.publish()
         this.scheduleSave(1500)
       },
+      /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+      syncMapName() {
+        const home = this.home
+        if (!home || !home.world) return
+        const map = home.world.map
+        if (!map) return
+        let name = ''
+        try {
+          const t = makeTranslate(localeRef.value)
+          const text = t(`map.${map}`)
+          name = text && text !== `map.${map}` ? text : ''
+        } catch { /* 忽略 */ }
+        const next = name || map
+        if (home.world.mapName !== next) home.world.mapName = next
+      },
+
+      /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+      syncMapName() {
+        const home = this.home
+        if (!home || !home.world) return
+        const map = home.world.map
+        if (!map) return
+        let name = ''
+        try {
+          const t = makeTranslate(localeRef.value)
+          const text = t(`map.${map}`)
+          name = text && text !== `map.${map}` ? text : ''
+        } catch { /* 忽略 */ }
+        const next = name || map
+        if (home.world.mapName !== next) home.world.mapName = next
+      },
+
+      /**
+       * 同一个事件 id 在多个房间各有一份定义（比如 play）。
+       * 用户在当前房间点东西时，应当用「这个房间」的那一份，否则她会被带到别的房间去演。
+       */
+      preferLocalEvent(id) {
+        // 事件已按房间拆成独立 id（play_bedroom / play_living …），
+        // 这里不能再拿「场景原始 JSON」覆盖全局定义——那份没有合并模板，
+        // 会导致 anim / duration / weight 全丢（表现就是：人到了但不动）。
+        return false
+      },
+
+      pullToViewedRoom() {
+        const view = typeof this.viewScene === 'function' ? this.viewScene() : ''
+        if (!view || !this.home || !this.home.world) return false
+        if (this.home.world.map === view) return false
+        this.home.world.map = view
+        const name = sceneRef.value && sceneRef.value.name
+        this.home.world.mapName = (name && (name.zh || name.en)) || view
+        return true
+      },
+
       interact(target, furnitureId) {
+        this.pullToViewedRoom()
         if (!this.home) return
         // 你在这个房间点了东西 → 她过来（手动切场景不会触发）
         const moved = this.bringPetHere()
@@ -543,17 +599,18 @@
           const next = cycle[index % cycle.length]
           this.cycleIndex = this.cycleIndex || {}
           this.cycleIndex[key] = (index + 1) % cycle.length
-          return this.forceBehavior(next.event)
+          this.preferLocalEvent(next.event)
+      return this.forceBehavior(next.event, { pull: true })
         }
         const props = this.home.world.props
-        if (target === 'desk' || target === 'work') return this.forceBehavior('work')
+        if (target === 'desk' || target === 'work') return this.forceBehavior('work', { pull: true })
         if (target === 'bed') {
           const sleepy = this.home.character.energy < 42
-          return this.forceBehavior(sleepy ? 'sleep' : 'nap')
+          return this.forceBehavior(sleepy ? 'sleep' : 'nap', { pull: true })
         }
-        if (target === 'window') return this.forceBehavior('window')
-        if (target === 'bookshelf' || target === 'read') return this.forceBehavior('read')
-        if (target === 'whale' || target === 'play') return this.forceBehavior('play')
+        if (target === 'window') { this.preferLocalEvent('window'); return this.forceBehavior('window', { pull: true }) }
+        if (target === 'bookshelf' || target === 'read') { this.preferLocalEvent('read'); return this.forceBehavior('read', { pull: true }) }
+        if (target === 'whale' || target === 'play') { this.preferLocalEvent('play'); return this.forceBehavior('play', { pull: true }) }
         if (target === 'deskLamp') return this.toggleProp('deskLamp')
         if (target === 'bedLamp') return this.toggleProp('bedLamp')
         if (target === 'curtain') return this.toggleProp('curtainOpen')
@@ -574,19 +631,21 @@
         }
         // 任意事件 id 都能直接点（客厅的 watch_tv / cook / eat 走这里）
         if (typeof target === 'string' && BEHAVIOR_BY_ID[target]) {
-          return this.forceBehavior(target)
+          this.preferLocalEvent(target)
+          return this.forceBehavior(target, { pull: true })
         }
         // 任意开关（沙发旁的落地灯之类）：键名在 DEFAULT_PROPS 里就直接切换
         if (typeof target === 'string' && Object.prototype.hasOwnProperty.call(DEFAULT_PROPS, target)) {
           return this.toggleProp(target)
         }
         if (target === 'reset') {
-          this.forceBehavior('idle')
+          this.forceBehavior('idle', { pull: true })
         }
       },
       /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
-      forceBehavior(id) {
+      forceBehavior(id, opts) {
         if (!this.home || !BEHAVIOR_BY_ID[id]) return false
+        if (opts && opts.pull === true) this.pullToViewedRoom()
         // 正在做「不可打断」的事（比如吃正餐）：谁叫都不换
         const current = BEHAVIOR_BY_ID[this.home.character && this.home.character.behaviorId]
         if (current && current.uninterruptible === true && current.id !== id) {

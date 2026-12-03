@@ -43,5 +43,6 @@
     ]
   },
   "request": null,
-  "anchor": "telescope:use"
+  "anchor": "telescope:use",
+  "furniture": "telescope"
 }

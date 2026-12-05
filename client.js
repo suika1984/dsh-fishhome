@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = '4a26dee8'
+    const BUILD_REV = '711990cc'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -278,6 +278,8 @@ const NOTE_MARK = '【家园】'
       'say.sleepDreamWork': '（梦里小声）这个函数…还没改完…',
       'say.sleepDreamWork2': '（梦里）等我…跑完这一轮…',
       'say.mealHurry': '马上吃完就来！',
+      'log.alarm': '闹钟响了，她揉着眼睛爬起来。',
+      'log.alarm.snooze': '她翻了个身按停闹钟，接着睡。',
       'log.wake': '{name}睡醒啦，伸了个懒腰。',
       'log.pat': '你摸了摸{name}的头。',
       'log.deskLampOn': '台灯亮了。',
@@ -349,11 +351,11 @@ const NOTE_MARK = '【家园】'
       'period.night': '夜里',
       'behavior.idle': '在屋子中间发呆',
 
-      'behavior.idle_garden': '在屋子中间发呆',
+      'behavior.idle_garden': '在房间发呆',
 
-      'behavior.idle_living': '在屋子中间发呆',
+      'behavior.idle_living': '在房间发呆',
 
-      'behavior.idle_bedroom': '在屋子中间发呆',
+      'behavior.idle_bedroom': '在房间发呆',
       'behavior.meal': '吃饭',
       'log.hungryWake': '她饿醒了，去找吃的',
       'log.meal': '她去吃饭了',
@@ -405,6 +407,9 @@ const NOTE_MARK = '【家园】'
 
       'behavior.sleep_bedroom': '在睡觉',
       'flavor.idle': '什么也不做，听着窗外的声音。',
+      'flavor.idle_bedroom': '什么也不做，听着窗外的声音。',
+      'flavor.idle_living': '什么也不做，听着窗外的声音。',
+      'flavor.idle_garden': '什么也不做，听着窗外的声音。',
       'flavor.read': '书翻到哪一页都不重要，重要的是慢慢看。',
       'flavor.work': '键盘声很轻，偶尔停下来想一想。',
       'flavor.window': '外面的光一点点变了颜色。',
@@ -665,6 +670,8 @@ const NOTE_MARK = '【家园】'
       'say.sleepDreamWork': '(dreaming) that function… not fixed yet…',
       'say.sleepDreamWork2': '(dreaming) wait… one more run…',
       'say.mealHurry': 'Almost done, coming!',
+      'log.alarm': 'The alarm rang — she rubbed her eyes and got up.',
+      'log.alarm.snooze': 'She rolled over, hit the alarm, and slept on.',
       'log.wake': 'It woke up and stretched.',
       'log.pat': 'You patted its head.',
       'log.deskLampOn': 'Desk lamp on.',
@@ -736,11 +743,11 @@ const NOTE_MARK = '【家园】'
       'period.night': 'night',
       'behavior.idle': 'drifting in the middle of the room',
 
-      'behavior.idle_garden': 'drifting in the middle of the room',
+      'behavior.idle_garden': 'drifting in the room',
 
-      'behavior.idle_living': 'drifting in the middle of the room',
+      'behavior.idle_living': 'drifting in the room',
 
-      'behavior.idle_bedroom': 'drifting in the middle of the room',
+      'behavior.idle_bedroom': 'drifting in the room',
       'behavior.read': 'reading',
 
       'behavior.read_living': 'reading',
@@ -782,6 +789,9 @@ const NOTE_MARK = '【家园】'
 
       'behavior.sleep_bedroom': 'sleeping',
       'flavor.idle': 'Doing nothing, listening to the room.',
+      'flavor.idle_bedroom': 'Doing nothing, listening to the room.',
+      'flavor.idle_living': 'Doing nothing, listening to the room.',
+      'flavor.idle_garden': 'Doing nothing, listening to the room.',
       'flavor.read': 'The page does not matter; reading slowly does.',
       'flavor.work': 'Soft keystrokes, with pauses to think.',
       'flavor.window': 'The light outside changes color slowly.',
@@ -1248,6 +1258,16 @@ const NOTE_MARK = '【家园】'
     }
 
     /** 事件定义归一化：坏字段给安全默认值，缺 id / duration 的直接丢掉 */
+    /** 闹钟：工作日 7:00、周末 9:00。响了有概率起，没起就继续睡（按掉赖床） */
+    const ALARM_HOUR = { weekday: 7 }   // 周末不设闹钟
+
+    function alarmTargetHour(now) {
+      const d = new Date(now)
+      const day = d.getDay()
+      // 周末不闹（返回 null 表示今天没有闹钟）
+      return (day === 0 || day === 6) ? null : ALARM_HOUR.weekday
+    }
+
     function normalizeEvent(raw) {
       if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id === '') return null
       const duration = Array.isArray(raw.duration) ? raw.duration.map(Number) : []
@@ -1607,7 +1627,11 @@ const NOTE_MARK = '【家园】'
       const character = home.character
       const at = Number.isFinite(now) ? now : Date.now()
       const candidates = []
+      const here = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
       for (const behavior of BEHAVIORS) {
+        // 只挑「她当前所在房间」的事件：跨房间的事件不该被选到，
+        // 否则会出现「人在卧室、行为却是 sleep_living」这种看不到人的状态。
+        if (here && typeof behavior.room === 'string' && behavior.room !== '' && behavior.room !== here) continue
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
@@ -1706,10 +1730,12 @@ const NOTE_MARK = '【家园】'
         const lastWake = home.log.find((entry) => entry.code === 'wake' && at - entry.at >= 0)
         if (lastWake && at - lastWake.at < 45 * 60 * 1000) return
       }
-      if (offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
+      // 离线期间补的「吃饭」一定要写进去：它既不能被节流，也不能被 90 分钟去重吃掉
+      const forceWrite = offlineSettling && (code === 'meal' || code === 'alarm')
+      if (!forceWrite && offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
         if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return
       }
-      const window = LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT
+      const window = forceWrite ? 0 : (LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT)
       if (window > 0) {
         // log 是倒序的，遇到比自己更早的记录就可以停
         for (const entry of home.log) {
@@ -1950,7 +1976,42 @@ const NOTE_MARK = '【家园】'
       // 睡饱了会自己起来（并让睡眠冷却一会儿，避免“刚醒又睡”）；
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
       // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
-      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55) {
+      // 睡眠时长到点但还没到「最早起床时间」→ 继续睡（否则 6 点就醒）
+      if (behavior.id === 'sleep' && now >= character.until) {
+        const d = new Date(now)
+        const weekend = d.getDay() === 0 || d.getDay() === 6
+        const earliest = weekend ? 8 : 7
+        if (d.getHours() < earliest) {
+          character.until = now + 30 * 60 * 1000
+          clampCharacter(character, home)
+          home.updatedAt = now
+          return home
+        }
+      }
+      // 闹钟：到点响一次，70% 概率起、30% 按掉继续赖着
+      if (behavior.id === 'sleep') {
+        const hourNow = new Date(now).getHours()
+        const minuteNow = new Date(now).getMinutes()
+        const target = alarmTargetHour(now)
+        if (target !== null) {
+        const dayKey = `${new Date(now).toDateString()}-${target}`
+        if (character.lastAlarmKey !== dayKey && (hourNow > target || (hourNow === target && minuteNow >= 0))) {
+          character.lastAlarmKey = dayKey
+          character.energy = Math.max(Number(character.energy) || 0, 70)
+          if (Math.random() < 0.7) {
+            pushLog(home, now, 'alarm', { snoozed: false })
+            character.cooldowns.sleep = now + 3 * 3600 * 1000
+            enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
+          } else {
+            pushLog(home, now, 'alarm', { snoozed: true })
+            character.until = Math.min(Number(character.until) || now, now + 30 * 60 * 1000)
+          }
+        }
+        }
+      }
+      // 注意：也要受「最早 7 点」约束，否则凌晨不困时会被这条提前叫醒
+      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
+        new Date(now).getHours() >= 7) {
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
       }
@@ -2049,7 +2110,9 @@ const NOTE_MARK = '【家园】'
       const mealTimes = []
       for (let d = 0; d < 3; d += 1) {
         for (const hour of slots) {
-          const at = day.getTime() + d * 86400000 + hour * 3600000
+          // 每顿加 0~55 分钟随机，避免历史里永远整点吃饭
+          const mealJitter = Math.floor(Math.random() * 55) * 60000
+          const at = day.getTime() + d * 86400000 + hour * 3600000 + mealJitter
           if (at > startAt && at <= now) mealTimes.push(at)
         }
       }
@@ -3453,6 +3516,7 @@ async function writeSave(home) {
         this.releaseStaleWork(now)
         this.syncMapName()
         this.syncLights()
+        this.syncBehaviorRoom()
         this.syncMapName()
         this.syncSleepResume(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
@@ -3592,8 +3656,19 @@ async function writeSave(home) {
         const sleeping = sid.startsWith('sleep') || sid.startsWith('nap')
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : SLEEP_ROOM
         if (sleeping) {
+          // 自愈：行为所属房间必须和她所在房间一致（sleep_living 在卧室 → sleep_bedroom）
+          const bidNow = String(home.character.behaviorId || '')
+          const baseNow = bidNow.replace(/_(bedroom|living|garden)$/, '')
+          const wantHere = BEHAVIOR_BY_ID[`${baseNow}_${current}`]
+          if (wantHere && wantHere.id !== bidNow) home.character.behaviorId = wantHere.id
           if (current !== SLEEP_ROOM) {
             home.world.map = SLEEP_ROOM
+            // 行为也换成「目标房间的同一事件」（sleep_living → sleep_bedroom），
+            // 否则会出现「人在卧室、行为却属于客厅」→ 锚点对不上、看不到人
+            const bid = String(home.character.behaviorId || '')
+            const base = bid.replace(/_(bedroom|living|garden)$/, '')
+            const swapped = BEHAVIOR_BY_ID[`${base}_${SLEEP_ROOM}`]
+            if (swapped) home.character.behaviorId = swapped.id
             pushLog(home, now, 'goBedroom', null)
             this.lastSleeping = true
           }
@@ -3907,6 +3982,23 @@ async function writeSave(home) {
       /**
        * 睡觉关灯：进入 sleep/nap 时把各屋的灯关掉，醒来恢复原状。
        */
+      /**
+       * 行为所属房间必须和她所在房间一致。
+       * 她可能因为吃饭/睡觉等逻辑被搬到别的房间，但行为还留在旧房间 —
+       * 那样锚点（比如 idle_bedroom 的“窗边”）会在新房间里错误解析，看起来像站在奇怪的地方。
+       */
+      syncBehaviorRoom() {
+        const home = this.home
+        if (!home || !home.character || !home.world) return
+        const bid = String(home.character.behaviorId || '')
+        const map = typeof home.world.map === 'string' ? home.world.map : ''
+        if (!bid || !map) return
+        const base = bid.replace(/_(bedroom|living|garden)$/, '')
+        if (base === bid) return                 // 没有房间后缀的行为（doze 等）不处理
+        const want = BEHAVIOR_BY_ID[`${base}_${map}`]
+        if (want && want.id !== bid) home.character.behaviorId = want.id
+      },
+
       syncLights() {
         const home = this.home
         if (!home || !home.world || !home.character) return
@@ -6923,6 +7015,10 @@ async function writeSave(home) {
         case 'dream': {
           const variant = entry.arg && typeof entry.arg.variant === 'string' ? entry.arg.variant : 'sweet'
           return t(`log.dream.${variant}`)
+        }
+        case 'alarm': {
+          const snoozed = entry.arg && entry.arg.snoozed === true
+          return t(snoozed ? 'log.alarm.snooze' : 'log.alarm')
         }
         case 'wake':
           return t('log.wake')

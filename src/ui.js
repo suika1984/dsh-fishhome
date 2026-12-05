@@ -641,6 +641,10 @@
           const variant = entry.arg && typeof entry.arg.variant === 'string' ? entry.arg.variant : 'sweet'
           return t(`log.dream.${variant}`)
         }
+        case 'alarm': {
+          const snoozed = entry.arg && entry.arg.snoozed === true
+          return t(snoozed ? 'log.alarm.snooze' : 'log.alarm')
+        }
         case 'wake':
           return t('log.wake')
         case 'goBedroom':

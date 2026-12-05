@@ -6,7 +6,9 @@
   "label": {
     "zh": "发呆"
   },
-  "spot": "center",
+  "spot": "sofa",
   "request": null,
-  "say": null
+  "say": null,
+  "anchor": "sofa:sit",
+  "anim": "lounge45_quiet"
 }

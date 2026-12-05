@@ -423,6 +423,16 @@
     }
 
     /** 事件定义归一化：坏字段给安全默认值，缺 id / duration 的直接丢掉 */
+    /** 闹钟：工作日 7:00、周末 9:00。响了有概率起，没起就继续睡（按掉赖床） */
+    const ALARM_HOUR = { weekday: 7 }   // 周末不设闹钟
+
+    function alarmTargetHour(now) {
+      const d = new Date(now)
+      const day = d.getDay()
+      // 周末不闹（返回 null 表示今天没有闹钟）
+      return (day === 0 || day === 6) ? null : ALARM_HOUR.weekday
+    }
+
     function normalizeEvent(raw) {
       if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id === '') return null
       const duration = Array.isArray(raw.duration) ? raw.duration.map(Number) : []
@@ -782,7 +792,11 @@
       const character = home.character
       const at = Number.isFinite(now) ? now : Date.now()
       const candidates = []
+      const here = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
       for (const behavior of BEHAVIORS) {
+        // 只挑「她当前所在房间」的事件：跨房间的事件不该被选到，
+        // 否则会出现「人在卧室、行为却是 sleep_living」这种看不到人的状态。
+        if (here && typeof behavior.room === 'string' && behavior.room !== '' && behavior.room !== here) continue
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
@@ -881,10 +895,12 @@
         const lastWake = home.log.find((entry) => entry.code === 'wake' && at - entry.at >= 0)
         if (lastWake && at - lastWake.at < 45 * 60 * 1000) return
       }
-      if (offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
+      // 离线期间补的「吃饭」一定要写进去：它既不能被节流，也不能被 90 分钟去重吃掉
+      const forceWrite = offlineSettling && (code === 'meal' || code === 'alarm')
+      if (!forceWrite && offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
         if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return
       }
-      const window = LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT
+      const window = forceWrite ? 0 : (LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT)
       if (window > 0) {
         // log 是倒序的，遇到比自己更早的记录就可以停
         for (const entry of home.log) {
@@ -1125,7 +1141,42 @@
       // 睡饱了会自己起来（并让睡眠冷却一会儿，避免“刚醒又睡”）；
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
       // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
-      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55) {
+      // 睡眠时长到点但还没到「最早起床时间」→ 继续睡（否则 6 点就醒）
+      if (behavior.id === 'sleep' && now >= character.until) {
+        const d = new Date(now)
+        const weekend = d.getDay() === 0 || d.getDay() === 6
+        const earliest = weekend ? 8 : 7
+        if (d.getHours() < earliest) {
+          character.until = now + 30 * 60 * 1000
+          clampCharacter(character, home)
+          home.updatedAt = now
+          return home
+        }
+      }
+      // 闹钟：到点响一次，70% 概率起、30% 按掉继续赖着
+      if (behavior.id === 'sleep') {
+        const hourNow = new Date(now).getHours()
+        const minuteNow = new Date(now).getMinutes()
+        const target = alarmTargetHour(now)
+        if (target !== null) {
+        const dayKey = `${new Date(now).toDateString()}-${target}`
+        if (character.lastAlarmKey !== dayKey && (hourNow > target || (hourNow === target && minuteNow >= 0))) {
+          character.lastAlarmKey = dayKey
+          character.energy = Math.max(Number(character.energy) || 0, 70)
+          if (Math.random() < 0.7) {
+            pushLog(home, now, 'alarm', { snoozed: false })
+            character.cooldowns.sleep = now + 3 * 3600 * 1000
+            enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
+          } else {
+            pushLog(home, now, 'alarm', { snoozed: true })
+            character.until = Math.min(Number(character.until) || now, now + 30 * 60 * 1000)
+          }
+        }
+        }
+      }
+      // 注意：也要受「最早 7 点」约束，否则凌晨不困时会被这条提前叫醒
+      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
+        new Date(now).getHours() >= 7) {
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
       }
@@ -1224,7 +1275,9 @@
       const mealTimes = []
       for (let d = 0; d < 3; d += 1) {
         for (const hour of slots) {
-          const at = day.getTime() + d * 86400000 + hour * 3600000
+          // 每顿加 0~55 分钟随机，避免历史里永远整点吃饭
+          const mealJitter = Math.floor(Math.random() * 55) * 60000
+          const at = day.getTime() + d * 86400000 + hour * 3600000 + mealJitter
           if (at > startAt && at <= now) mealTimes.push(at)
         }
       }

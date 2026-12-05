@@ -317,6 +317,17 @@ try {
     }
   }
 } catch (error) { console.warn('[拆分 id 检查] 跳过：' + (error && error.message)) }
+/* ---- 事件文件放错目录检查 ---- */
+for (const map of MAPS) {
+  const evDir = path.join(DATA, 'maps', map, 'events')
+  if (!existsSync(evDir)) continue
+  for (const file of readdirSync(evDir)) {
+    if (!file.endsWith('.json')) continue
+    const base = file.replace(/\.json$/, '')
+    const m = /_(bedroom|living|garden)$/.exec(base)
+    if (m && m[1] !== map) fail('数据', `${map}/events/${file} 事件文件放错目录（后缀是 ${m[1]}）`)
+  }
+}
 /* ---------------------------------------------------------------- 输出 */
 
 if (notes.length > 0) {

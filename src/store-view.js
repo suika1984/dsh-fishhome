@@ -82,6 +82,7 @@
         this.releaseStaleWork(now)
         this.syncMapName()
         this.syncLights()
+        this.syncBehaviorRoom()
         this.syncMapName()
         this.syncSleepResume(now)
         // 顺带问一下 DSH 会话在干什么（异步，不阻塞时钟）
@@ -221,8 +222,19 @@
         const sleeping = sid.startsWith('sleep') || sid.startsWith('nap')
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : SLEEP_ROOM
         if (sleeping) {
+          // 自愈：行为所属房间必须和她所在房间一致（sleep_living 在卧室 → sleep_bedroom）
+          const bidNow = String(home.character.behaviorId || '')
+          const baseNow = bidNow.replace(/_(bedroom|living|garden)$/, '')
+          const wantHere = BEHAVIOR_BY_ID[`${baseNow}_${current}`]
+          if (wantHere && wantHere.id !== bidNow) home.character.behaviorId = wantHere.id
           if (current !== SLEEP_ROOM) {
             home.world.map = SLEEP_ROOM
+            // 行为也换成「目标房间的同一事件」（sleep_living → sleep_bedroom），
+            // 否则会出现「人在卧室、行为却属于客厅」→ 锚点对不上、看不到人
+            const bid = String(home.character.behaviorId || '')
+            const base = bid.replace(/_(bedroom|living|garden)$/, '')
+            const swapped = BEHAVIOR_BY_ID[`${base}_${SLEEP_ROOM}`]
+            if (swapped) home.character.behaviorId = swapped.id
             pushLog(home, now, 'goBedroom', null)
             this.lastSleeping = true
           }
@@ -536,6 +548,23 @@
       /**
        * 睡觉关灯：进入 sleep/nap 时把各屋的灯关掉，醒来恢复原状。
        */
+      /**
+       * 行为所属房间必须和她所在房间一致。
+       * 她可能因为吃饭/睡觉等逻辑被搬到别的房间，但行为还留在旧房间 —
+       * 那样锚点（比如 idle_bedroom 的“窗边”）会在新房间里错误解析，看起来像站在奇怪的地方。
+       */
+      syncBehaviorRoom() {
+        const home = this.home
+        if (!home || !home.character || !home.world) return
+        const bid = String(home.character.behaviorId || '')
+        const map = typeof home.world.map === 'string' ? home.world.map : ''
+        if (!bid || !map) return
+        const base = bid.replace(/_(bedroom|living|garden)$/, '')
+        if (base === bid) return                 // 没有房间后缀的行为（doze 等）不处理
+        const want = BEHAVIOR_BY_ID[`${base}_${map}`]
+        if (want && want.id !== bid) home.character.behaviorId = want.id
+      },
+
       syncLights() {
         const home = this.home
         if (!home || !home.world || !home.character) return

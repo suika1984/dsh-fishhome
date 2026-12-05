@@ -235,6 +235,8 @@
       'say.sleepDreamWork': '（梦里小声）这个函数…还没改完…',
       'say.sleepDreamWork2': '（梦里）等我…跑完这一轮…',
       'say.mealHurry': '马上吃完就来！',
+      'log.alarm': '闹钟响了，她揉着眼睛爬起来。',
+      'log.alarm.snooze': '她翻了个身按停闹钟，接着睡。',
       'log.wake': '{name}睡醒啦，伸了个懒腰。',
       'log.pat': '你摸了摸{name}的头。',
       'log.deskLampOn': '台灯亮了。',
@@ -306,11 +308,11 @@
       'period.night': '夜里',
       'behavior.idle': '在屋子中间发呆',
 
-      'behavior.idle_garden': '在屋子中间发呆',
+      'behavior.idle_garden': '在房间发呆',
 
-      'behavior.idle_living': '在屋子中间发呆',
+      'behavior.idle_living': '在房间发呆',
 
-      'behavior.idle_bedroom': '在屋子中间发呆',
+      'behavior.idle_bedroom': '在房间发呆',
       'behavior.meal': '吃饭',
       'log.hungryWake': '她饿醒了，去找吃的',
       'log.meal': '她去吃饭了',
@@ -362,6 +364,9 @@
 
       'behavior.sleep_bedroom': '在睡觉',
       'flavor.idle': '什么也不做，听着窗外的声音。',
+      'flavor.idle_bedroom': '什么也不做，听着窗外的声音。',
+      'flavor.idle_living': '什么也不做，听着窗外的声音。',
+      'flavor.idle_garden': '什么也不做，听着窗外的声音。',
       'flavor.read': '书翻到哪一页都不重要，重要的是慢慢看。',
       'flavor.work': '键盘声很轻，偶尔停下来想一想。',
       'flavor.window': '外面的光一点点变了颜色。',
@@ -622,6 +627,8 @@
       'say.sleepDreamWork': '(dreaming) that function… not fixed yet…',
       'say.sleepDreamWork2': '(dreaming) wait… one more run…',
       'say.mealHurry': 'Almost done, coming!',
+      'log.alarm': 'The alarm rang — she rubbed her eyes and got up.',
+      'log.alarm.snooze': 'She rolled over, hit the alarm, and slept on.',
       'log.wake': 'It woke up and stretched.',
       'log.pat': 'You patted its head.',
       'log.deskLampOn': 'Desk lamp on.',
@@ -693,11 +700,11 @@
       'period.night': 'night',
       'behavior.idle': 'drifting in the middle of the room',
 
-      'behavior.idle_garden': 'drifting in the middle of the room',
+      'behavior.idle_garden': 'drifting in the room',
 
-      'behavior.idle_living': 'drifting in the middle of the room',
+      'behavior.idle_living': 'drifting in the room',
 
-      'behavior.idle_bedroom': 'drifting in the middle of the room',
+      'behavior.idle_bedroom': 'drifting in the room',
       'behavior.read': 'reading',
 
       'behavior.read_living': 'reading',
@@ -739,6 +746,9 @@
 
       'behavior.sleep_bedroom': 'sleeping',
       'flavor.idle': 'Doing nothing, listening to the room.',
+      'flavor.idle_bedroom': 'Doing nothing, listening to the room.',
+      'flavor.idle_living': 'Doing nothing, listening to the room.',
+      'flavor.idle_garden': 'Doing nothing, listening to the room.',
       'flavor.read': 'The page does not matter; reading slowly does.',
       'flavor.work': 'Soft keystrokes, with pauses to think.',
       'flavor.window': 'The light outside changes color slowly.',

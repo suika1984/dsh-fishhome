@@ -512,6 +512,7 @@ function createHandler(settings) {
             }
           } catch { /* 没有模板目录也能跑 */ }
           const events = []
+          const skipped = []
           for (const entry of maps) {
             if (!entry.isDirectory()) continue
             const evDir = path.join(mapsDir, entry.name, 'events')
@@ -524,12 +525,21 @@ function createHandler(settings) {
                 const def = JSON.parse(raw)
                 if (!def || typeof def !== 'object') continue
                 if (typeof def.id !== 'string' || def.id === '') continue
+                // 自检：<id>_<map> 的后缀必须和目录一致（防止错放/拷贝导致同名事件覆盖）
+                const suffix = /_(bedroom|living|garden)$/.exec(def.id)
+                if (suffix && suffix[1] !== entry.name) {
+                  skipped.push(`${entry.name}/events/${file}（id 后缀是 ${suffix[1]}）`)
+                  continue
+                }
                 const tpl = typeof def.template === 'string' ? templates[def.template] : null
                 events.push({ ...(tpl || {}), ...def, map: entry.name })
               } catch { /* 单个坏文件跳过 */ }
             }
           }
-          sendJson(res, 200, { ok: true, events })
+          if (skipped.length > 0) {
+            console.warn('[fishhome] 跳过错放的事件文件：' + skipped.join('、'))
+          }
+          sendJson(res, 200, { ok: true, events, skipped })
         } catch (error) {
           sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) })
         }

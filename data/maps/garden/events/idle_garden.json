@@ -8,5 +8,7 @@
   },
   "spot": "center",
   "request": null,
-  "say": null
+  "say": null,
+  "anchor": "garden_tea:sit",
+  "anim": "sit_tea"
 }

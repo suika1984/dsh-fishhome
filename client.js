@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = '638814a3'
+    const BUILD_REV = '1b218d11'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -1632,6 +1632,9 @@ const NOTE_MARK = '【家园】'
         // 只挑「她当前所在房间」的事件：跨房间的事件不该被选到，
         // 否则会出现「人在卧室、行为却是 sleep_living」这种看不到人的状态。
         if (here && typeof behavior.room === 'string' && behavior.room !== '' && behavior.room !== here) continue
+        // 内置兜底事件（idle/play/work…）没有房间归属；当前房间有对应版本时就不要它们，
+        // 否则会出现"在客厅凭空敲键盘"这种无锚点行为。
+        if (here && BEHAVIOR_BY_ID[`${behavior.id}_${here}`]) continue
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
@@ -1663,10 +1666,16 @@ const NOTE_MARK = '【家园】'
       // 否则每 1~6 分钟换一件事，日志看起来像并行发生。
       const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
       // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
-      const shortcut = behavior.id === 'nap'
+      const id = String(behavior.id || '')
+      const isIdle = id.startsWith('idle')
+      const shortcut = id.startsWith('nap')
+      // 发呆短一些（4~8 分钟），否则日志里看起来“一直在发呆”
+      const floorSec = isIdle ? 4 * 60 : 8 * 60
       const paced = shortcut
-        ? Math.min(Math.max(base, 10 * 60), 45 * 60)          // 打盹 10~45 分钟
-        : eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
+        ? Math.min(Math.max(base, 10 * 60), 45 * 60)
+        : eating ? Math.max(base * 10, 8 * 60)
+          : isIdle ? Math.min(Math.max(base * 3, floorSec), 8 * 60)
+            : Math.max(base * 6, floorSec)
       return paced * 1000
     }
 
@@ -1678,7 +1687,7 @@ const NOTE_MARK = '【家园】'
      * 不然「工作 → 看书 → 工作」这种节奏会把日志刷满，把真正有意义的事挤掉。
      */
     const LOG_WINDOWS = {
-      work: 30 * 60 * 1000,
+      work: 60 * 60 * 1000,
       idle: 20 * 60 * 1000,
       cook: 40 * 60 * 1000,
       watch_tv: 40 * 60 * 1000,
@@ -3676,7 +3685,7 @@ async function writeSave(home) {
           this.workBreakUntil = now + 5 * 60 * 1000
           this.workStreakStart = 0
         }
-        this.forceBehavior('stretch')
+        this.forceBehavior(this.behaviorForRoom('stretch'))
       },
 
       syncMealRoom(now) {
@@ -3834,7 +3843,7 @@ async function writeSave(home) {
           if (passive.includes(character.behaviorId)) {
             this.lastWorkNudgeAt = now
             if (!this.workStreakStart) this.workStreakStart = now
-            this.forceBehavior('work')
+            this.forceBehavior(this.behaviorForRoom('work'))
           }
         }
         // 会话「一直在跑」时也盯着：连续第二次工作时，中间的空档可能短到被 5 秒轮询漏掉，
@@ -3844,7 +3853,7 @@ async function writeSave(home) {
           const sinceUserAction = now - (Number(this.lastUserActionAt) || 0)
           if (sinceNudge > WORK_NUDGE_MS && sinceUserAction > USER_PRIORITY_MS) {
             this.lastWorkNudgeAt = now
-            this.forceBehavior('work')
+            this.forceBehavior(this.behaviorForRoom('work'))
           }
         }
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
@@ -3862,7 +3871,7 @@ async function writeSave(home) {
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)
-            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior('stretch')
+            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior(this.behaviorForRoom('stretch'))
           }
         }
         // 出错了 → 她有点担心
@@ -4068,6 +4077,17 @@ async function writeSave(home) {
         if (want && want.id !== bid) home.character.behaviorId = want.id
       },
 
+      /**
+       * 取「她当前房间」里的同名事件（work → work_living），没有就退回原名。
+       * 会话开始/结束强制切行为时必须用它，否则会在客厅"凭空敲键盘"。
+       */
+      behaviorForRoom(base) {
+        const home = this.home
+        const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
+        if (map && BEHAVIOR_BY_ID[`${base}_${map}`]) return `${base}_${map}`
+        return base
+      },
+
       syncLights() {
         const home = this.home
         if (!home || !home.world || !home.character) return
@@ -4225,6 +4245,11 @@ async function writeSave(home) {
           return false
         }
         const behavior = BEHAVIOR_BY_ID[id]
+        // 事件自带 room：强制切到它时必须先把人送到那个房间，否则会在错误房间"凭空工作"
+        if (behavior && typeof behavior.room === 'string' && behavior.room !== ''
+          && this.home.world && this.home.world.map !== behavior.room) {
+          this.home.world.map = behavior.room
+        }
         const now = Date.now()
         const clock = timeSnapshot(new Date(now), localeRef.value)
         const character = this.home.character

@@ -843,23 +843,19 @@
      * 不然「工作 → 看书 → 工作」这种节奏会把日志刷满，把真正有意义的事挤掉。
      */
     const LOG_WINDOWS = {
-      work: 60 * 60 * 1000,
-      idle: 60 * 60 * 1000,
-      nap: 60 * 60 * 1000,
-      cook: 60 * 60 * 1000,
-      watch_tv: 60 * 60 * 1000,
-      read: 45 * 60 * 1000,
-      window: 45 * 60 * 1000,
-      play: 45 * 60 * 1000,
-      snack: 40 * 60 * 1000,
-      meal: 90 * 60 * 1000,
-      sleep: 90 * 60 * 1000,
-      wake: 45 * 60 * 1000,
+      work: 30 * 60 * 1000,
+      idle: 20 * 60 * 1000,
+      cook: 40 * 60 * 1000,
+      watch_tv: 40 * 60 * 1000,
+      read: 20 * 60 * 1000,
+      window: 25 * 60 * 1000,
+      play: 20 * 60 * 1000,
+      snack: 30 * 60 * 1000,
+      meal: 45 * 60 * 1000,
       dream: 20 * 60 * 60 * 1000,
-      nap: 45 * 60 * 1000,
-      stretch: 45 * 60 * 1000,
-      sit: 45 * 60 * 1000,
-      sofa_play: 45 * 60 * 1000,
+      stretch: 25 * 60 * 1000,
+      sit: 25 * 60 * 1000,
+      sofa_play: 30 * 60 * 1000,
       // 这几类必须每次都记：睡眠、醒来、便条、会话起停、出错
       sleep: 0,
       wake: 0,
@@ -875,9 +871,9 @@
       noteDelivered: 0,
       agentReply: 0,
     }
-    const LOG_DEDUPE_DEFAULT = 20 * 60 * 1000
+    const LOG_DEDUPE_DEFAULT = 10 * 60 * 1000
     // 离线补算期间额外节流：不同 code 之间也至少间隔这么久，避免历史被刷屏
-    const OFFLINE_LOG_MIN_GAP_MS = 25 * 60 * 1000
+    const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1000
     const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
       'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
       'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
@@ -918,6 +914,11 @@
 
     function enterBehavior(home, behavior, now) {
       const character = home.character
+      // 上一条日志补上结束时间：在线也记录起止，方便排查；UI 仍然只显示开始时间
+      const prev = home.log && home.log[0]
+      if (prev && prev.end === undefined && Number.isFinite(prev.at) && now > prev.at) {
+        prev.end = now
+      }
       // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
       const hourNow = new Date(now).getHours()
       if (behavior && behavior.id === 'nap' && (hourNow >= 22 || hourNow < 6)) {
@@ -1263,10 +1264,23 @@
       c.energy = clampNumber(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70)
       c.mood = clampNumber(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60)
       // ---- 先算「什么时候醒」：睡醒之前不能吃饭（除非被饿醒） ----
-      const sleptHours = nightMs / 3600000
-      const sleepingAtStart = new Date(startAt).getHours() >= 22 || new Date(startAt).getHours() < 6
-      let wakeAt = startAt + nightMs
-      if (!sleepingAtStart) wakeAt = startAt            // 本来就没在睡
+      // 独立再算一次「区间里跨了多少小时夜间」（不依赖上面的累加，避免变量被改坏）
+      let nightHoursCount = 0
+      for (let t = startAt; t < now; t += 30 * 60 * 1000) {
+        const hh = new Date(t).getHours()
+        if (hh >= 22 || hh < 6) nightHoursCount += 0.5
+      }
+      const sleptHours = nightHoursCount
+      // 起床时刻：离线区间里如果跨了夜里，取「过了夜之后的第一个早上」
+      let wakeAt = startAt
+      if (nightMs > 60 * 60 * 1000) {
+        let t = startAt
+        wakeAt = now
+        while (t < now) {
+          if (new Date(t).getHours() >= 6) { wakeAt = t; break }
+          t += 15 * 60 * 1000
+        }
+      }
       wakeAt = Math.min(wakeAt, now)
       // 饭点：跨过一个就补一次（最多 3 次，和在线一致）
       const slots = [7, 11, 17]
@@ -1297,30 +1311,85 @@
         if (Number(c.satiety) >= 70) continue
         c.satiety = Math.min(100, Math.max(Number(c.satiety), 70) + 6)   // 一顿正餐至少 70
         c.mood = Math.min(100, Number(c.mood) + 2)
-        logs.push({ at, code: 'meal' })
+        logs.push({ at, end: at + 15 * 60 * 1000, code: 'meal' })
         meals += 1
       }
       // 最后一段衰减到「现在」
       c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((now - cursor) / 1000), 0, 100, 60)
 
       // ---- 按时间顺序补日志：睡下 → 睡醒 → 白天的活动 ----
+      // 睡下/睡醒：单独直写，绕过节流与去重（这两条必须出现）
+      let sleepAt = 0
       if (sleptHours > 1) {
-        const sleepAt = startAt + 15 * 60 * 1000
-        if (sleepAt < wakeAt) logs.push({ at: sleepAt, code: 'sleep' })
-        if (wakeAt > sleepAt) logs.push({ at: wakeAt, code: 'wake' })
+        // 找区间里第一个「夜里」的时刻作为入睡点（22 点后或 6 点前）
+        for (let t = startAt; t < now; t += 15 * 60 * 1000) {
+          const hh = new Date(t).getHours()
+          if (hh >= 22 || hh < 6) { sleepAt = t; break }
+        }
+        // 睡到「6:30 之后」为止
+        if (sleepAt > 0) {
+          let t2 = sleepAt
+          while (t2 < now) {
+            const d2 = new Date(t2)
+            const h2 = d2.getHours()
+            // 早上 6:30 之后才算睡醒（22 点也是 h2>6，不能直接拿 h2>6 判断）
+            if (h2 >= 6 && h2 < 12 && (h2 > 6 || d2.getMinutes() >= 30)) break
+            t2 += 15 * 60 * 1000
+          }
+          wakeAt = Math.min(now, t2)
+        }
+      }
+      // ---- 区间排程：睡眠与吃饭占用时间，活动只能塞进空档（排他）----
+      // 日志只写开始时间；段与段之间不重叠，所以历史读起来是顺序的。
+      const busy = []
+      if (sleepAt > 0 && wakeAt > sleepAt) busy.push([sleepAt, wakeAt])
+      for (const entry of logs) {
+        if (entry.code === 'meal') busy.push([entry.at, entry.at + 15 * 60 * 1000])
+      }
+      const freeSlots = (from, to, minLen) => {
+        const gaps = []
+        const sorted = busy.filter(([s0, e0]) => e0 > from && s0 < to).sort((a0, b0) => a0[0] - b0[0])
+        let cursor2 = from
+        for (const [s0, e0] of sorted) {
+          if (s0 > cursor2) gaps.push([cursor2, Math.min(s0, to)])
+          cursor2 = Math.max(cursor2, e0)
+          if (cursor2 >= to) break
+        }
+        if (cursor2 < to) gaps.push([cursor2, to])
+        return gaps.filter(([s0, e0]) => e0 - s0 >= minLen)
       }
       const daily = ['read', 'play', 'window', 'stretch', 'tea', 'sit', 'stargaze']
       const pool = BEHAVIORS.filter((item) => daily.includes(item.id))
       const awakeFrom = Math.max(wakeAt, startAt)
-      if (pool.length > 0 && now > awakeFrom + 5 * 60 * 1000) {
-        for (let i = 0; i < 2; i += 1) {
-          const act = pool[Math.floor(Math.random() * pool.length)]
-          const at = awakeFrom + Math.random() * (now - awakeFrom)
-          logs.push({ at, code: act.log || act.id })
-        }
+      for (let i = 0; i < 3 && pool.length > 0; i += 1) {
+        const act = pool[Math.floor(Math.random() * pool.length)]
+        const gaps = freeSlots(awakeFrom, now, 20 * 60 * 1000)
+        if (gaps.length === 0) break
+        const [gs, ge] = gaps[Math.floor(Math.random() * gaps.length)]
+        const dur = (20 + Math.random() * 25) * 60 * 1000
+        const start = gs + Math.random() * Math.max(0, ge - gs - dur)
+        busy.push([start, start + dur])
+        logs.push({ at: start, end: start + dur, code: act.log || act.id })
       }
       logs.sort((a, b2) => a.at - b2.at)
-      for (const entry of logs) pushLog(home, entry.at, entry.code, null)
+      for (const entry of logs) {
+        pushLog(home, entry.at, entry.code, null)
+        if (entry.end) {
+          const row = home.log.find((item) => item.code === entry.code && item.at === entry.at)
+          if (row) row.end = entry.end
+        }
+      }
+      if (sleepAt > 0) {
+        // 起床时间兜底：至少睡 6 小时，且不超过现在
+        if (!Number.isFinite(wakeAt) || wakeAt <= sleepAt) {
+          wakeAt = Math.min(now, sleepAt + 6 * 3600 * 1000)
+        }
+        // 直接写入（不受节流/去重/守卫影响）：离线历史里「睡下 / 睡醒」必须成对出现
+        home.log.unshift({ at: Math.max(sleepAt, wakeAt), end: now, code: 'wake', arg: null })
+        home.log.unshift({ at: sleepAt, end: Math.max(sleepAt, wakeAt), code: 'sleep', arg: null })
+        home.log.sort((a, b2) => b2.at - a.at)
+        if (home.log.length > MAX_LOG) home.log.length = MAX_LOG
+      }
       // 当前行为：夜里睡觉，其它发呆
       const hourNow = new Date(now).getHours()
       const sleepDef = BEHAVIOR_BY_ID.sleep

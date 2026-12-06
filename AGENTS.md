@@ -366,6 +366,21 @@ Client 每次 tick（5 秒）拉一次，然后：
 
 ---
 
+24. **事件按房间拆成了独立 id**：`play` → `play_bedroom` / `play_living`，公共字段放 `data/maps/_templates/<name>.json`，事件里写 `template` 引用（Host 的 `/api/events` 负责合并）。**代码里绝不能再写 `behaviorId === 'sleep'` 这种判断**，一律 `String(id).startsWith('sleep')`——踩过 6 次（权重、灯光、收工、UI 睡眠态…）。`check.mjs` 现在会扫 `src/*.js` 里写死的旧 id 直接报错。
+25. **行为与房间必须一致**：她有 `world.map`（所在房间）和 `behaviorId`（带房间后缀）两个状态。任何“因为她饿了/困了就把她搬到别的房间”的逻辑，搬完必须把行为也换成目标房间那份（`sleep_living` → `sleep_bedroom`），否则锚点按旧房间解析 → 人直接消失。已加三层：`pickBehavior` 只挑当前房间的事件、`syncSleepRoom` 搬完换行为、`syncBehaviorRoom` 每 tick 兜底校正。
+26. **目标宿主是多份同名事件时，后加载的会覆盖前一个**：Host 的 `/api/events` 现在会跳过「`<id>_<map>` 后缀和所在目录不一致」的文件并在响应里返回 `skipped`；`check.mjs` 也有同样的目录检查。曾因为 `bedroom/events/idle_living.json` 这类错放副本，让她在客厅却用卧室的 `spot: window` 发呆。
+27. **`clampCharacter(character)` 需要同时传 `home`**：它的迁移分支要读 `home.world.map`。只在函数体里引用自由变量 `home` 会直接 ReferenceError，而且**只在老存档走到那条分支时才炸**（表现为整个人不渲染、存档时间不再更新）。这类“函数体引用了调用方没传的变量”只有运行时才暴露，改签名时一定要把 4 个调用点一起改。
+28. **局部变量千万别叫 `h`**：整个插件共享作用域，`h` 是创建 SVG 元素的超脚本函数；某个 preset 里写 `const h = rect[3] - ...` 会把它遮蔽，之后所有 `h('g', ...)` 都变成「调用数字」→ 报错 `h is not a function`，面板整个白掉。`node --check` 查不出来，只能靠命名习惯（用 `gh` / `hh`）。
+29. **锚点比例允许超出 0~1**：`anchorPointOnPart()` 早期用 `clampNumber(fx, 0, 1)`，导致“想让她站到家具外面一点”永远做不到（参数到 0.99 就顶住）。现在不再夹取，`x: 1.06` / `y: -0.1` 都按字面生效——家具坐标系只是参考系，不是边界。
+30. **离线结算（>1 小时）走「区间排程」**：先占睡眠区间（区间里第一段夜间 → 次日 6:30 后）、再占吃饭（+15 分钟），剩下的空档里按 20~45 分钟塞最多 3 条日常活动，**互不重叠**。日志只显示开始时间，但条目里存 `end`（在线切行为时由 `enterBehavior` 回填），排查“行为持续多久/有没有空档”时直接算 `end - at`。离线补的 `meal` / `alarm` 强制写入（绕过节流和去重），否则历史里会“吃了饭却没记录”。
+31. **事件可以只写 `furniture` 自动取锚点**：`{ "furniture": "bed" }` 等价于 `anchor: "bed:default"`；显式 `anchor` 优先。`check.mjs` 会校验 `furniture` 必须出现在该场景的 `scene.furniture` 里（曾把 `read_bedroom` 绑到 `bookshelf`，而卧室根本没有这件家具）。
+32. **家具部件里引用事件的地方要带房间条件**：鲸鱼玩具的 `visibleWhen: { characterEventNot: ["play"] }` 在事件拆 id 后靠前缀匹配能命中，但她**在别的房间玩**时也会被隐藏。正确写法是 `any: [{ characterEventNot: ["play"] }, { characterEvent: ["play"], room: ["其他房间"] }]`——`partVisible()` 已支持 `when.room`。
+33. **夜间亮度由「吸顶灯」决定，不是台灯**：`roomLightOn()` 判断她在睡觉就直接关灯（`id.startsWith('sleep')`），环境光 `--fh-ambient-alpha` 随之变浓。只关 `deskLamp/bedLamp/livingLamp` 是不够的。另外 `syncLights` 睡觉会关灯、**白天醒来不会开灯**（自然光够），只有夜里醒来才恢复；电视在她不看/不在客厅时自动关。
+34. **截图默认写到数据目录**：`<dataDir>/shots`（仓库目录在某些环境会被沙箱虚拟化，写了外部看不到）。提示里显示完整路径，另可用 `GET /fishhome/api/shots/<file>` 直接读图。面板里看不到构建号是正常的——`client xxx · host xxx` 只画在截图 PNG 上，另外「设置」底部也有一份。
+
+35. **切不规则素材图集：连通块 → 邻近合并 → 宽块再拆**。一张图里云/石头/姿势尺寸各不相同，按 2×2 或等分格切一定会带进邻居。可复用流程：① alpha 掩码降采样 2 倍做 BFS 连通块（整图逐像素太慢）；② 相距 < 26px 的块合并（云旁的小云团、石头上的草）；③ 合并后宽度 > 320px 的块，在块内部找「整列透明 ≥6px」的缝隙再切开；④ 裁剪时用该连通块的掩码把其它块的像素涂成全透明，再取 bbox——只按 bbox 裁会把斜着摆放的相邻物件一角带进来（表现为场景里出现孤零零的小三角，被子那次就是）。
+36. **房间几何参数的来源与联动**：room.cols/rows 决定地板长宽比（12×12 是正方形，观感“太方正”；11×14 更深、14×11 更宽），room.wallHeight 决定墙高（卧室贴图按 280 调，压到 260 会显矮），characterScale 是全局角色缩放（卧室 1、花园 0.6）。**改 cols/rows/wallHeight 必须重新投影全部家具**：家具存的是绝对像素，用 project(fx,fy) 的反函数把每件家具的「底边中心」换算回地板坐标，再用新几何投影回去；否则床会飘、墙会歪。同理，动 characterScale 或换床/沙发贴图后，锚点 position 都要重算。
+
 ## 8. 提交前检查清单
 
 **提交粒度**：不要每改一步就 `git commit`。把一组「一个功能 / 一个修复」的改动攒齐、自检和四套测试都通过之后，再提交**一次**；或者干脆把改动留在工作区，交给用户在 Fork 里自己提交。诊断脚本、临时文件、逐轮试错都不要进提交历史。

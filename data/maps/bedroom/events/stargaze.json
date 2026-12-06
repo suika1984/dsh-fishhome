@@ -22,6 +22,10 @@
       {
         "when": "daylight",
         "mul": 0
+      },
+      {
+        "when": "night",
+        "mul": 0.08
       }
     ]
   },

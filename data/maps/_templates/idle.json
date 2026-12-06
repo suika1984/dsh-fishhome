@@ -3,12 +3,15 @@
   "anim": "idle",
   "duration": [
     60,
-    140
+    120
   ],
   "log": null,
   "cooldown": 0,
   "onTick": {
     "mood": 0.003
   },
-  "weight": null
+  "weight": {
+    "base": 0.8,
+    "mods": []
+  }
 }

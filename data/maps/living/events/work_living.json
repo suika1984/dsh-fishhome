@@ -24,5 +24,8 @@
       }
     ]
   },
-  "request": null
+  "request": null,
+  "anchor": "desk:sit",
+  "anim": "work",
+  "furniture": "desk"
 }

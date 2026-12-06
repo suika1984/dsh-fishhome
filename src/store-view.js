@@ -173,7 +173,7 @@
           this.workBreakUntil = now + 5 * 60 * 1000
           this.workStreakStart = 0
         }
-        this.forceBehavior('stretch')
+        this.forceBehavior(this.behaviorForRoom('stretch'))
       },
 
       syncMealRoom(now) {
@@ -331,7 +331,7 @@
           if (passive.includes(character.behaviorId)) {
             this.lastWorkNudgeAt = now
             if (!this.workStreakStart) this.workStreakStart = now
-            this.forceBehavior('work')
+            this.forceBehavior(this.behaviorForRoom('work'))
           }
         }
         // 会话「一直在跑」时也盯着：连续第二次工作时，中间的空档可能短到被 5 秒轮询漏掉，
@@ -341,7 +341,7 @@
           const sinceUserAction = now - (Number(this.lastUserActionAt) || 0)
           if (sinceNudge > WORK_NUDGE_MS && sinceUserAction > USER_PRIORITY_MS) {
             this.lastWorkNudgeAt = now
-            this.forceBehavior('work')
+            this.forceBehavior(this.behaviorForRoom('work'))
           }
         }
         // 会话跑完 → 她收工：心情好一点，从「工作」里松下来
@@ -359,7 +359,7 @@
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)
-            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior('stretch')
+            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior(this.behaviorForRoom('stretch'))
           }
         }
         // 出错了 → 她有点担心
@@ -565,6 +565,17 @@
         if (want && want.id !== bid) home.character.behaviorId = want.id
       },
 
+      /**
+       * 取「她当前房间」里的同名事件（work → work_living），没有就退回原名。
+       * 会话开始/结束强制切行为时必须用它，否则会在客厅"凭空敲键盘"。
+       */
+      behaviorForRoom(base) {
+        const home = this.home
+        const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
+        if (map && BEHAVIOR_BY_ID[`${base}_${map}`]) return `${base}_${map}`
+        return base
+      },
+
       syncLights() {
         const home = this.home
         if (!home || !home.world || !home.character) return
@@ -722,6 +733,11 @@
           return false
         }
         const behavior = BEHAVIOR_BY_ID[id]
+        // 事件自带 room：强制切到它时必须先把人送到那个房间，否则会在错误房间"凭空工作"
+        if (behavior && typeof behavior.room === 'string' && behavior.room !== ''
+          && this.home.world && this.home.world.map !== behavior.room) {
+          this.home.world.map = behavior.room
+        }
         const now = Date.now()
         const clock = timeSnapshot(new Date(now), localeRef.value)
         const character = this.home.character

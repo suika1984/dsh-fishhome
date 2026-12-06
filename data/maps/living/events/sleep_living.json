@@ -52,5 +52,7 @@
       "say.sleepDreamWork",
       "say.sleepDreamWork2"
     ]
-  }
+  },
+  "anchor": "bed:sleep",
+  "furniture": "bed"
 }

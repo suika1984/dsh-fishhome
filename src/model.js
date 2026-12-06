@@ -797,6 +797,9 @@
         // 只挑「她当前所在房间」的事件：跨房间的事件不该被选到，
         // 否则会出现「人在卧室、行为却是 sleep_living」这种看不到人的状态。
         if (here && typeof behavior.room === 'string' && behavior.room !== '' && behavior.room !== here) continue
+        // 内置兜底事件（idle/play/work…）没有房间归属；当前房间有对应版本时就不要它们，
+        // 否则会出现"在客厅凭空敲键盘"这种无锚点行为。
+        if (here && BEHAVIOR_BY_ID[`${behavior.id}_${here}`]) continue
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
@@ -828,10 +831,16 @@
       // 否则每 1~6 分钟换一件事，日志看起来像并行发生。
       const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
       // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
-      const shortcut = behavior.id === 'nap'
+      const id = String(behavior.id || '')
+      const isIdle = id.startsWith('idle')
+      const shortcut = id.startsWith('nap')
+      // 发呆短一些（4~8 分钟），否则日志里看起来“一直在发呆”
+      const floorSec = isIdle ? 4 * 60 : 8 * 60
       const paced = shortcut
-        ? Math.min(Math.max(base, 10 * 60), 45 * 60)          // 打盹 10~45 分钟
-        : eating ? Math.max(base * 10, 8 * 60) : Math.max(base * 6, 8 * 60)
+        ? Math.min(Math.max(base, 10 * 60), 45 * 60)
+        : eating ? Math.max(base * 10, 8 * 60)
+          : isIdle ? Math.min(Math.max(base * 3, floorSec), 8 * 60)
+            : Math.max(base * 6, floorSec)
       return paced * 1000
     }
 
@@ -843,7 +852,7 @@
      * 不然「工作 → 看书 → 工作」这种节奏会把日志刷满，把真正有意义的事挤掉。
      */
     const LOG_WINDOWS = {
-      work: 30 * 60 * 1000,
+      work: 60 * 60 * 1000,
       idle: 20 * 60 * 1000,
       cook: 40 * 60 * 1000,
       watch_tv: 40 * 60 * 1000,

@@ -194,7 +194,10 @@ for (const map of MAPS) {
           const ev = readJson(evPath)
           if (ev && typeof ev.furniture === 'string' && ev.furniture !== '' &&
             !(scene.furniture || []).includes(ev.furniture)) {
-            fail('数据', `事件 ${id} 绑定的家具 ${ev.furniture} 不在 scene.furniture 里`)
+            const roomScene = ev.room && MAPS.includes(ev.room)
+              ? readJson(path.join(DATA, 'maps', ev.room, 'scene.json'))
+              : scene
+            if (!(roomScene.furniture || []).includes(ev.furniture)) fail('数据', `事件 ${id} 绑定的家具 ${ev.furniture} 不在 ${ev.room || '当前'} 场景里`)
           }
         } catch { /* 坏文件交给其它检查 */ }
       }
@@ -253,7 +256,11 @@ for (const map of MAPS) {
     const event = readJson(path.join(dir, 'events', `${id}.json`))
     if (typeof event.anchor !== 'string' || !event.anchor.includes(':')) continue
     const [defId, anchorId] = event.anchor.split(':')
-    const file = path.join(dir, 'furniture', `${defId}.json`)
+    // 事件可能住在 A 目录、room 指向 B 房间（work_living.room = bedroom），按 room 找家具
+    const roomDir = typeof event.room === 'string' && event.room !== '' && MAPS.includes(event.room)
+      ? path.join(DATA, 'maps', event.room)
+      : dir
+    const file = path.join(roomDir, 'furniture', `${defId}.json`)
     if (!hasFile(file)) {
       fail('数据', `${map}/events/${id}.json 的 anchor "${event.anchor}" 指向不存在的家具 ${defId}`)
       continue

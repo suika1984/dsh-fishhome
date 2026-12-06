@@ -433,6 +433,12 @@
       return (day === 0 || day === 6) ? null : ALARM_HOUR.weekday
     }
 
+    /** 是否处在睡眠类行为（事件 id 带房间后缀：sleep_bedroom / nap_living） */
+    function isSleepingBehavior(behavior) {
+      const id = String((behavior && behavior.id) || '')
+      return id.startsWith('sleep') || id.startsWith('nap')
+    }
+
     function normalizeEvent(raw) {
       if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id === '') return null
       const duration = Array.isArray(raw.duration) ? raw.duration.map(Number) : []
@@ -751,12 +757,13 @@
      */
     function sleepGate(behavior, clock, character) {
       if (!behavior) return 1
-      if (behavior.id !== 'sleep' && behavior.id !== 'nap') return 1
+      // 注意：事件 id 带房间后缀（sleep_bedroom / nap_living），不能写成 !== 'sleep'
+      if (!isSleepingBehavior(behavior)) return 1
       const sleepy = Number(clock && clock.sleepiness) || 0
       const energy = Number(character && character.energy) || 0
       const hour = Number(clock && clock.hour) || 0
       const isNight = hour >= 21 || hour < 6
-      if (behavior.id === 'sleep') {
+      if (String(behavior.id || '').startsWith('sleep')) {
         // 长睡只属于夜里（或困到不行 / 精力极低时的补觉）
         if (isNight) return 1
         if (energy <= 18) return 0.8
@@ -803,7 +810,7 @@
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
-        const deepNightSleep = behavior.id === 'sleep' && clock.sleepiness >= 0.85
+        const deepNightSleep = String(behavior.id || '').startsWith('sleep') && clock.sleepiness >= 0.85
         if (cooldownUntil > at && !deepNightSleep) continue
         let weight = behaviorWeight(behavior, character, clock, props)
         // 有会话在跑 → 她也会坐去书桌前忙
@@ -930,10 +937,10 @@
       }
       // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
       const hourNow = new Date(now).getHours()
-      if (behavior && behavior.id === 'nap' && (hourNow >= 22 || hourNow < 6)) {
+      if (behavior && String(behavior.id || '').startsWith('nap') && (hourNow >= 22 || hourNow < 6)) {
         const sleepDef = BEHAVIOR_BY_ID.sleep
         if (sleepDef) behavior = sleepDef   // napToSleep
-      } else if (behavior && behavior.id === 'nap') {
+      } else if (behavior && String(behavior.id || '').startsWith('nap')) {
         // 白天的午睡随机：60% 眯一会儿，40% 干脆不睡（换成发呆）
         if (Math.random() < 0.4) {
           behavior = BEHAVIOR_BY_ID.idle || behavior
@@ -1117,7 +1124,7 @@
 
       // 连续衰减与行为效果
       character.satiety -= 0.0016 * dt
-      if (behavior.id !== 'sleep' && behavior.id !== 'nap') character.energy -= 0.0016 * dt
+      if (!isSleepingBehavior(behavior)) character.energy -= 0.0016 * dt
       for (const key of ['energy', 'satiety', 'mood']) {
         const delta = behavior.onTick && behavior.onTick[key]
         if (typeof delta === 'number') character[key] += delta * dt
@@ -1125,8 +1132,8 @@
       character.mood += (60 - character.mood) * 0.00035 * dt
       if (character.emote && character.emote.until <= now) character.emote = null
       // 小动静：发呆时偶尔伸个懒腰 / 晃两下，不影响当前事件
-      if (!character.emote && behavior.id !== 'sleep' && behavior.id !== 'nap' && dt > 0 && dt < 120) {
-        const rhythm = behavior.id === 'idle' ? 42 : 110
+      if (!character.emote && !isSleepingBehavior(behavior) && dt > 0 && dt < 120) {
+        const rhythm = String(behavior.id || '').startsWith('idle') ? 42 : 110
         if (Math.random() < dt / rhythm) {
           character.emote = {
             tag: Math.random() < 0.65 ? 'stretch' : 'play',
@@ -1136,7 +1143,7 @@
       }
 
       // 偶尔做个梦：睡着时每 tick 有极小概率（平均 ~36 小时一次），日志再去重 20 小时
-      if (behavior.id === 'sleep' && dt > 0 && dt < 300) {
+      if (String(behavior.id || '').startsWith('sleep') && dt > 0 && dt < 300) {
         const dreamChance = dt / (36 * 3600)
         if (Math.random() < dreamChance) {
           // 梦境内容跟着当下状态走：饿→流口水、雨雪→雨声、心情低→委屈、否则甜梦
@@ -1152,7 +1159,7 @@
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
       // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
       // 睡眠时长到点但还没到「最早起床时间」→ 继续睡（否则 6 点就醒）
-      if (behavior.id === 'sleep' && now >= character.until) {
+      if (String(behavior.id || '').startsWith('sleep') && now >= character.until) {
         const d = new Date(now)
         const weekend = d.getDay() === 0 || d.getDay() === 6
         const earliest = weekend ? 8 : 7
@@ -1164,7 +1171,7 @@
         }
       }
       // 闹钟：到点响一次，70% 概率起、30% 按掉继续赖着
-      if (behavior.id === 'sleep') {
+      if (String(behavior.id || '').startsWith('sleep')) {
         const hourNow = new Date(now).getHours()
         const minuteNow = new Date(now).getMinutes()
         const target = alarmTargetHour(now)
@@ -1185,7 +1192,7 @@
         }
       }
       // 注意：也要受「最早 7 点」约束，否则凌晨不困时会被这条提前叫醒
-      if (behavior.id === 'sleep' && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
+      if (String(behavior.id || '').startsWith('sleep') && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
         new Date(now).getHours() >= 7) {
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
@@ -1200,25 +1207,25 @@
       const wakeChance = dt > 0 ? dt / 1800 : 1
       const canWake = character.energy >= 98 && clock.sleepiness < 0.5 && wakeHour >= 7
       const willWake = canWake && (wakeHour >= hardWakeHour || Math.random() < wakeChance)
-      if (behavior.id === 'sleep' && willWake) {
+      if (String(behavior.id || '').startsWith('sleep') && willWake) {
         character.energy = 100
         character.cooldowns.sleep = now + 3 * 3600 * 1000
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
-      } else if (behavior.id === 'sleep' && character.energy >= 98) {
+      } else if (String(behavior.id || '').startsWith('sleep') && character.energy >= 98) {
         // 夜里（含清晨 5-7 点）睡饱了也接着睡，等困意真正退了才起
         character.energy = 100
         character.until = now + 1800 * 1000
-      } else if (behavior.id === 'nap' && character.energy >= 92) {
+      } else if (String(behavior.id || '').startsWith('nap') && character.energy >= 92) {
         character.cooldowns.nap = now + 45 * 60 * 1000
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
-      } else if (behavior.id === 'sleep' && now >= character.until && character.energy < 96 &&
+      } else if (String(behavior.id || '').startsWith('sleep') && now >= character.until && character.energy < 96 &&
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
         // 睡眠类行为在「当前房间事件表里不包含它」时也继续睡（切场景不该把人叫醒）
-        if ((behavior.id === 'sleep' || behavior.id === 'nap') && !BEHAVIORS.some((item) => item.id === behavior.id)) {
+        if ((String(behavior.id || '').startsWith('sleep') || String(behavior.id || '').startsWith('nap')) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
           character.until = now + 30 * 60 * 1000
           clampCharacter(character, home)
           home.updatedAt = now

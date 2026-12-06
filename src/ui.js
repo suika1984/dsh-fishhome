@@ -355,13 +355,17 @@
       const curtainFactor = curtainLightFactor(worldProps)
       const daylightEff = clock.daylight * curtainFactor
       // 只算一个 0~1 的浓度交给 CSS；颜色和混合方式都在样式里
-      const ambientAlpha = (0.06 + (1 - daylightEff) * 0.34) * (roomLit ? 0.4 : 1)
+      // 白天几乎不压暗；黄昏才开始明显变暗（原来 0.34 的斜率让冬天下午就发灰）
+    const ambientAlpha = (0.01 + (1 - daylightEff) * 0.14) * (roomLit ? 0.4 : 1)
 
       return h(
         'div',
         {
           className: 'fh-stage',
           'data-period': home.world.period,
+          'data-season': home.world.season || '',
+          // 注意：要看的是「当前正在看的房间」，不是她所在的房间，否则切到花园看也不会变色
+          'data-map': (sceneRef.value && sceneRef.value.id) || home.world.map || '',
           'data-room-light': roomLit ? 'on' : 'off',
           'data-edit': edit && edit.on ? 'on' : 'off',
           style: {

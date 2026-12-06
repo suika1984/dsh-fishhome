@@ -99,7 +99,8 @@
       const scy = sy + sh / 2
       const night = 1 - clampNumber(day, 0, 1, 1)
       const baseAlpha = clampNumber(spec.alpha, 0, 1, 0.55)
-      const alpha = baseAlpha * (0.2 + night * 0.8) * (roomLit ? 0.4 : 1)
+      // 白天几乎不压暗（原来固定 0.2 的底噪会让白天发灰）；夜里仍然按 night 变浓
+    const alpha = baseAlpha * (0.05 + night * 0.95) * (roomLit ? 0.45 : 1)
       if (alpha <= 0.01) return null
       // 地面光池：从家具落脚点往房间里铺，宽度按屏幕宽度换算成地板格子
       const bx = rect[0] + rect[2] / 2

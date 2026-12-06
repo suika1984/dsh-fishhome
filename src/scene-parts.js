@@ -462,13 +462,26 @@
         const W = geom.canvasW || 1200
         const H = geom.canvasH || 677
         const veil = weather === 'overcast'
-          ? { color: '#8d95a4', opacity: 0.45 }
-          : weather === 'drizzle' ? { color: '#7f899b', opacity: 0.5 }
+          ? { color: '#93a3b8', opacity: 0.24 }
+          : weather === 'drizzle' ? { color: '#8593a8', opacity: 0.3 }
             : weather === 'rain' ? { color: '#6b7689', opacity: 0.58 }
-              : weather === 'snow' ? { color: '#c6d2e2', opacity: 0.38 }
+              : weather === 'snow' ? { color: '#d3dcea', opacity: 0.22 }
                 : null
+        // 冬日白天：整块天空偏冷白，压一层暖色让它看起来像"冬天的太阳"而不是阴天
+        const world = props && props.home && props.home.world ? props.home.world : null
+        const season = world && typeof world.season === 'string' ? world.season : ''
+        // 存档里没有 daylight 字段，按 period 判断白天（morning/noon/afternoon）
+        const daytime = period === 'morning' || period === 'noon' || period === 'afternoon' || period === 'evening'
+        const warmStrength = { morning: 0.12, noon: 0.18, afternoon: 0.20, evening: 0.10 }
+        const warm = season === 'winter' && daytime
+          ? { color: '#ffc98a', opacity: warmStrength[period] || 0.14 }
+          : null
         return h('g', null,
           h('rect', { x: 0, y: 0, width: W, height: H, fill: `url(#fh-sky-${period || 'noon'})` }),
+          // 冬天的阳光偏黄：只染地平线附近，天空本身仍保持蓝色
+          season === 'winter' && daytime
+            ? h('rect', { x: 0, y: H * 0.55, width: W, height: H * 0.45, fill: '#ffcf9a', opacity: warmStrength[period] || 0.14, className: 'fh-sky-warm-band' })
+            : null,
           veil ? h('rect', { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }) : null,
         )
       },
@@ -480,12 +493,36 @@
           : 30.57
         const body = gardenBody('sun', undefined, props && props.part ? props.part.band : 0, lat)
         if (!body) return null
-        return h('g', { className: 'fh-garden-sun', 'data-band': typeof lat === 'number' ? (props.part && props.part.band) || 'auto' : 'auto', opacity: body.alpha },
-          h('circle', { cx: body.x, cy: body.y, r: body.r * 4.2, fill: 'url(#fh-sun-light)' }),
-          h('circle', { cx: body.x, cy: body.y, r: body.r, fill: '#fff4c9' }),
+        const seasonNow = props && props.home && props.home.world ? props.home.world.season : ''
+        return h('g', {
+          className: 'fh-garden-sun',
+          'data-band': typeof lat === 'number' ? (props.part && props.part.band) || 'auto' : 'auto',
+          opacity: body.alpha,
+          // 冬天太阳偏黄：sepia + 略微提亮，白色光晕会变成暖金色
+          // canvas 的 globalCompositeOperation='lighter' 等价于 CSS mix-blend-mode: plus-lighter
+          style: {
+            mixBlendMode: 'screen',
+            ...(seasonNow === 'winter' ? { filter: 'sepia(0.35) saturate(1.25) brightness(1.04)' } : {}),
+          },
+        },
+          // 晴天太阳：预制眩光贴图（黑底）+ screen 混合 —— 纯黑处完全透明，亮部与天空相加
+          h('image', {
+            className: 'fh-garden-sun-flare',
+            href: `${ROUTE}/pack/${encodeURIComponent('sun-flare.png')}?v=3`,   // 带版本号，避免浏览器缓存旧贴图
+            x: body.x - body.r * 4.6,
+            y: body.y - body.r * 4.6,
+            width: body.r * 9.2,
+            height: body.r * 9.2,
+            preserveAspectRatio: 'xMidYMid meet',
+            style: { mixBlendMode: 'screen', transformOrigin: `${body.x}px ${body.y}px` },
+          }),
         )
       },
       garden_moon: (props) => {
+        // 白天看不到月亮（那团"光晕"其实就是月亮，16 点挂在天上很违和）
+        const periodNow = props && props.home && props.home.world ? props.home.world.period : ''
+        // 只有真正入夜（night / deepNight）才画月亮；傍晚 16 点也属于白天
+        if (periodNow !== 'night' && periodNow !== 'deepNight') return null
         // 有云/下雨/下雪时月亮也看不见
         if (currentWeather(props && props.home) !== 'clear') return null
         const body = gardenBody('moon', undefined, props && props.part ? props.part.band : 0)

@@ -172,6 +172,25 @@
 .fh-stage[data-room-light="on"][data-period="deepNight"] {
   --fh-ambient-tint: #6a4a3e;
 }
+
+/* 太阳星芒：低速旋转（真实镜头里的光芒也在动） */
+/* 太阳眩光贴图：极慢自转（星芒在动，但不抢注意力） */
+.fh-garden-sun-flare {
+  animation: fh-sun-spin 160s linear infinite;
+  transform-box: view-box;
+  will-change: transform;
+}
+
+.fh-garden-sun-rays {
+  animation: fh-sun-spin 72s linear infinite;
+  transform-box: view-box;
+  transform-origin: center;
+}
+@keyframes fh-sun-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
 .fh-ambient {
   fill: var(--fh-ambient-tint, #2c1f2b);
   opacity: var(--fh-ambient-alpha, 0);

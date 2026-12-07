@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'b5dc53c3'
+    const BUILD_REV = 'ebb4239a'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -1240,9 +1240,9 @@ const NOTE_MARK = '【家园】'
       teaUmbrella: true,
       // 真实天气（Open-Meteo）：开关 + 位置 + 最近一次结果
       weatherEnabled: false,
-      weatherPlace: '成都',
-      weatherLat: 30.5728,
-      weatherLon: 104.0668,
+      weatherPlace: '',
+      weatherLat: 0,
+      weatherLon: 0,
       liveWeatherTemp: null,
       liveWeatherCode: null,
       liveWeatherAt: 0,
@@ -5311,7 +5311,7 @@ async function writeSave(home) {
 
     /**
      * 太阳高度角（度）：用赤纬 + 时角算，纬度和日期都进公式。
-     * 这样 11 月的成都早上 9 点多太阳只在天边 20° 出头，不会顶在天花板上。
+     * 这样深秋早上 9 点多太阳只在天边 20° 出头，不会顶在天花板上。
      */
     function sunAltitude(hour, latDeg) {
       const rad = Math.PI / 180
@@ -5320,7 +5320,7 @@ async function writeSave(home) {
       const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 86400000)
       const declination = -23.44 * Math.cos((2 * Math.PI * (dayOfYear + 10)) / 365)
       const hourAngle = (hour - 12) * 15 * rad
-      const phi = (Number.isFinite(Number(latDeg)) ? Number(latDeg) : 30.57) * rad
+      const phi = (Number.isFinite(Number(latDeg)) ? Number(latDeg) : 35) * rad
       const decl = declination * rad
       const sinAlt = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(hourAngle)
       return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / rad
@@ -5333,36 +5333,29 @@ async function writeSave(home) {
      */
 
     /**
-     * 按经纬度算「太阳/月亮什么时候在天上」（近似天文算法）。
-     * 太阳：赤纬 + 时角公式，考虑经度与时区偏移。
-     * 月亮：用朔望月龄（相对 2000-01-06 的新月）推算每天推迟约 50 分钟。
+     * 太阳/月亮的「在天上」窗口，单位为**本机当地小时**。
+     * 只依赖纬度（决定昼长），正午固定取当地 12:00 —— 因此任何时区都成立，
+     * 也不再需要把城市/时区硬编码进代码。
      */
-    function sunMoonWindow(kind, nowMs, lat, lon) {
+    function sunMoonWindow(kind, nowMs, lat) {
       const date = new Date(nowMs)
       const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000)
-      const latRad = (Number(lat) || 30.57) * Math.PI / 180
-      // 太阳赤纬（近似）
+      const latRad = (Number(lat) || 35) * Math.PI / 180
       const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365)
-      // 日出/日落时角
       const cosH = -Math.tan(latRad) * Math.tan(decl)
-      const H = Math.acos(Math.max(-1, Math.min(1, cosH)))   // 弧度
-      // 经度修正：以时区 120°E 为基准（中国标准时间），每 15° 差 1 小时
-      const tzOffsetHours = -date.getTimezoneOffset() / 60
-      const lonCorrection = (Number(lon) || 104.07 - 120) * 0
-      // 地方太阳正午：经度与时区中心经线之差（成都 104°E、UTC+8 → 约 13:04）
-      const solarNoon = 12 + (tzOffsetHours * 15 - (Number(lon) || 104.07)) / 15
+      const H = Math.acos(Math.max(-1, Math.min(1, cosH)))
       const half = H * 180 / Math.PI / 15
-      let rise = solarNoon - half
-      let set = solarNoon + half
+      let rise = 12 - half
+      let set = 12 + half
       if (kind === 'moon') {
-        // 月龄 → 每天推迟约 0.8 小时
+        // 朔望月龄：新月与太阳同升落，满月推迟约 12 小时
         const SYNODIC = 29.530588853
         const refNewMoon = Date.UTC(2000, 0, 6, 18, 14) / 1000
         const days = (nowMs / 1000 - refNewMoon) / 86400
         const age = ((days % SYNODIC) + SYNODIC) % SYNODIC
         const shift = age * 0.8
-        rise += shift - 12
-        set += shift - 12
+        rise += shift
+        set += shift
       }
       return { rise, set, dayOfYear }
     }
@@ -5376,15 +5369,18 @@ async function writeSave(home) {
       const isSun = kind === 'sun'
       let t
       const props2 = null
-      const win = sunMoonWindow(isSun ? 'sun' : 'moon', ms, latitude, undefined)
+      const win = sunMoonWindow(isSun ? 'sun' : 'moon', ms, latitude)
       if (isSun) {
-        if (hour <= win.rise || hour >= win.set) return null
-        t = (hour - win.rise) / Math.max(0.2, win.set - win.rise)
+        const pad = 2.5
+        const rise = win.rise - pad
+        const set = win.set + pad
+        if (hour <= rise || hour >= set) return null
+        t = (hour - rise) / Math.max(0.4, set - rise)
       } else {
         // 月亮：按当天月相把「上中天」往后推，新月贴着太阳、满月整夜挂着
         const monthPhase = moonPhase(ms)
         const moonHour = hour
-        const moonWin = sunMoonWindow('moon', ms, latitude, undefined)
+        const moonWin = sunMoonWindow('moon', ms, latitude)
         const mRise = ((moonWin.rise % 24) + 24) % 24
         let mSet = ((moonWin.set % 24) + 24) % 24
         if (mSet <= mRise) mSet += 24
@@ -5735,7 +5731,7 @@ async function writeSave(home) {
         if (currentWeather(props && props.home) !== 'clear') return null
         const lat = props && props.home && props.home.world && props.home.world.props
           ? props.home.world.props.weatherLat
-          : 30.57
+          : 35
         const body = gardenBody('sun', undefined, props && props.part ? props.part.band : 0, lat)
         if (!body) return null
         const seasonNow = props && props.home && props.home.world ? props.home.world.season : ''
@@ -5764,6 +5760,8 @@ async function writeSave(home) {
         )
       },
       garden_moon: (props) => {
+        // 新月几乎全暗：直接不画（否则半夜会出现一个看不见却挡住星星的黑圆）
+        if (moonPhase().illumination < 0.05) return null
         // 白天看不到月亮（那团"光晕"其实就是月亮，16 点挂在天上很违和）
         const periodNow = props && props.home && props.home.world ? props.home.world.period : ''
         // 只有真正入夜（night / deepNight）才画月亮；傍晚 16 点也属于白天

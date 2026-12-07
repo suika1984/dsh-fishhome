@@ -405,9 +405,9 @@
       teaUmbrella: true,
       // 真实天气（Open-Meteo）：开关 + 位置 + 最近一次结果
       weatherEnabled: false,
-      weatherPlace: '成都',
-      weatherLat: 30.5728,
-      weatherLon: 104.0668,
+      weatherPlace: '',
+      weatherLat: 0,
+      weatherLon: 0,
       liveWeatherTemp: null,
       liveWeatherCode: null,
       liveWeatherAt: 0,

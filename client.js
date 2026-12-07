@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = '2dfda3e2'
+    const BUILD_REV = 'b5dc53c3'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -5331,6 +5331,42 @@ async function writeSave(home) {
      * 太阳 5:30 升起、19:30 落下；月亮 18:30 升起、次日 6:30 落下。
      * 返回 { x, y, r, alpha }，不在这个时段返回 null（测试直接调这个函数）。
      */
+
+    /**
+     * 按经纬度算「太阳/月亮什么时候在天上」（近似天文算法）。
+     * 太阳：赤纬 + 时角公式，考虑经度与时区偏移。
+     * 月亮：用朔望月龄（相对 2000-01-06 的新月）推算每天推迟约 50 分钟。
+     */
+    function sunMoonWindow(kind, nowMs, lat, lon) {
+      const date = new Date(nowMs)
+      const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000)
+      const latRad = (Number(lat) || 30.57) * Math.PI / 180
+      // 太阳赤纬（近似）
+      const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365)
+      // 日出/日落时角
+      const cosH = -Math.tan(latRad) * Math.tan(decl)
+      const H = Math.acos(Math.max(-1, Math.min(1, cosH)))   // 弧度
+      // 经度修正：以时区 120°E 为基准（中国标准时间），每 15° 差 1 小时
+      const tzOffsetHours = -date.getTimezoneOffset() / 60
+      const lonCorrection = (Number(lon) || 104.07 - 120) * 0
+      // 地方太阳正午：经度与时区中心经线之差（成都 104°E、UTC+8 → 约 13:04）
+      const solarNoon = 12 + (tzOffsetHours * 15 - (Number(lon) || 104.07)) / 15
+      const half = H * 180 / Math.PI / 15
+      let rise = solarNoon - half
+      let set = solarNoon + half
+      if (kind === 'moon') {
+        // 月龄 → 每天推迟约 0.8 小时
+        const SYNODIC = 29.530588853
+        const refNewMoon = Date.UTC(2000, 0, 6, 18, 14) / 1000
+        const days = (nowMs / 1000 - refNewMoon) / 86400
+        const age = ((days % SYNODIC) + SYNODIC) % SYNODIC
+        const shift = age * 0.8
+        rise += shift - 12
+        set += shift - 12
+      }
+      return { rise, set, dayOfYear }
+    }
+
     function gardenBody(kind, nowMs, band, latitude) {
       const ms = Number.isFinite(nowMs) ? nowMs : Date.now()
       const date = new Date(ms)
@@ -5339,15 +5375,22 @@ async function writeSave(home) {
       const H = geom.canvasH || 677
       const isSun = kind === 'sun'
       let t
+      const props2 = null
+      const win = sunMoonWindow(isSun ? 'sun' : 'moon', ms, latitude, undefined)
       if (isSun) {
-        if (hour <= 5.5 || hour >= 19.5) return null
-        t = (hour - 5.5) / 14
+        if (hour <= win.rise || hour >= win.set) return null
+        t = (hour - win.rise) / Math.max(0.2, win.set - win.rise)
       } else {
         // 月亮：按当天月相把「上中天」往后推，新月贴着太阳、满月整夜挂着
         const monthPhase = moonPhase(ms)
-        const moonHour = ((hour - monthPhase.phase * 24) % 24 + 24) % 24
-        if (moonHour <= 5.5 || moonHour >= 19.5) return null
-        t = (moonHour - 5.5) / 14
+        const moonHour = hour
+        const moonWin = sunMoonWindow('moon', ms, latitude, undefined)
+        const mRise = ((moonWin.rise % 24) + 24) % 24
+        let mSet = ((moonWin.set % 24) + 24) % 24
+        if (mSet <= mRise) mSet += 24
+        const hh = moonHour < mRise ? moonHour + 24 : moonHour
+        if (hh <= mRise || hh >= mSet) return null
+        t = (hh - mRise) / Math.max(0.2, mSet - mRise)
       }
       // band：顶部留给天空的高度（像素）。日月都在这条带子里走，不会钻到房子后面
       const strip = Number.isFinite(Number(band)) && Number(band) > 0 ? Number(band) : Math.round(H * 0.16)
@@ -5724,7 +5767,7 @@ async function writeSave(home) {
         // 白天看不到月亮（那团"光晕"其实就是月亮，16 点挂在天上很违和）
         const periodNow = props && props.home && props.home.world ? props.home.world.period : ''
         // 只有真正入夜（night / deepNight）才画月亮；傍晚 16 点也属于白天
-        if (periodNow !== 'night' && periodNow !== 'deepNight') return null
+        if (periodNow !== 'evening' && periodNow !== 'night' && periodNow !== 'deepNight') return null
         // 有云/下雨/下雪时月亮也看不见
         if (currentWeather(props && props.home) !== 'clear') return null
         const body = gardenBody('moon', undefined, props && props.part ? props.part.band : 0)

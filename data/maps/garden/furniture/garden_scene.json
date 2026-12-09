@@ -13,9 +13,9 @@
         "src": "garden-spring.png",
         "rect": [
           0,
-          223,
+          224,
           1200,
-          677
+          676
         ]
       },
       "visibleWhen": {
@@ -31,9 +31,9 @@
         "src": "garden-summer.png",
         "rect": [
           0,
-          244,
+          224,
           1200,
-          656
+          676
         ]
       },
       "visibleWhen": {
@@ -49,9 +49,9 @@
         "src": "garden-autumn.png",
         "rect": [
           0,
-          239,
+          224,
           1200,
-          661
+          676
         ]
       },
       "visibleWhen": {
@@ -67,9 +67,9 @@
         "src": "garden-winter.png",
         "rect": [
           0,
-          240,
+          224,
           1200,
-          660
+          676
         ]
       },
       "visibleWhen": {
@@ -88,9 +88,9 @@
         "src": "garden-winter-nosnow.png",
         "rect": [
           0,
-          240,
+          224,
           1200,
-          660
+          676
         ]
       },
       "visibleWhen": {

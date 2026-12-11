@@ -536,8 +536,12 @@
         if (!this.home || !(key in DEFAULT_PROPS)) return
         const props = this.home.world.props
         props[key] = !props[key]
-        const code = `${key}${props[key] ? 'On' : 'Off'}`
-        pushLog(this.home, Date.now(), code, null)
+        // 场景外观开关（积雪、遮阳伞）只改画面，不记日志：否则会刷出「大肥鱼。」这种无主语的条目
+        const SILENT = new Set(['gardenSnow', 'teaUmbrella'])
+        if (!SILENT.has(key)) {
+          const code = `${key}${props[key] ? 'On' : 'Off'}`
+          pushLog(this.home, Date.now(), code, null)
+        }
         if (key === 'curtainOpen') {
           this.home.log[0].code = props[key] ? 'curtainOpen' : 'curtainClose'
         }

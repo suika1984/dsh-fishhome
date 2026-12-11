@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = 'ebb4239a'
+    const BUILD_REV = '9313ebfb'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
@@ -199,6 +199,8 @@ const NOTE_MARK = '【家园】'
       'head.pending': '等待存档',
       'state.on': '开',
       'state.off': '关',
+      'prop.gardenSnow': '积雪',
+      'prop.teaUmbrella': '遮阳伞',
       'prop.deskLamp': '台灯',
       'prop.bedLamp': '床头灯',
       'prop.curtainOpen': '拉开窗帘',
@@ -591,6 +593,8 @@ const NOTE_MARK = '【家园】'
       'head.pending': 'Pending save',
       'state.on': 'on',
       'state.off': 'off',
+      'prop.gardenSnow': 'Snow',
+      'prop.teaUmbrella': 'Parasol',
       'prop.deskLamp': 'Desk lamp',
       'prop.bedLamp': 'Bedside lamp',
       'prop.curtainOpen': 'Open curtain',
@@ -3089,6 +3093,16 @@ async function writeSave(home) {
         return true
       },
       /** 屏幕像素位移 → 素材图直接改 rect；preset 换算成地板 offset */
+      /** 拖拽过程中的实时移动：不写历史（进入拖拽时只记一次） */
+      movePartLive(defId, partId, dxPx, dyPx) {
+        const prev = this._suppressHistory
+        this._suppressHistory = true
+        try {
+          return this.movePart(defId, partId, dxPx, dyPx)
+        } finally {
+          this._suppressHistory = prev
+        }
+      },
       movePart(defId, partId, dxPx, dyPx) {
         if (!Number.isFinite(dxPx) || !Number.isFinite(dyPx)) return false
         return this.applyToVariantGroup(defId, partId, (part) => {
@@ -3125,7 +3139,11 @@ async function writeSave(home) {
         }))
       },
       /** 改之前先拍一张快照；同一个物件 600ms 内的连续改动合并成一步（拖拽/长按方向键不会塞满历史） */
-      pushHistory(key = '') {
+      pushHistory(...args) {
+        if (this._suppressHistory) return
+        return this.pushHistoryInner(...args)
+      },
+      pushHistoryInner(key = '') {
         const now = Date.now()
         if (key && key === this.historyKey && now - this.historyAt < 600) {
           this.historyAt = now
@@ -4055,8 +4073,12 @@ async function writeSave(home) {
         if (!this.home || !(key in DEFAULT_PROPS)) return
         const props = this.home.world.props
         props[key] = !props[key]
-        const code = `${key}${props[key] ? 'On' : 'Off'}`
-        pushLog(this.home, Date.now(), code, null)
+        // 场景外观开关（积雪、遮阳伞）只改画面，不记日志：否则会刷出「大肥鱼。」这种无主语的条目
+        const SILENT = new Set(['gardenSnow', 'teaUmbrella'])
+        if (!SILENT.has(key)) {
+          const code = `${key}${props[key] ? 'On' : 'Off'}`
+          pushLog(this.home, Date.now(), code, null)
+        }
         if (key === 'curtainOpen') {
           this.home.log[0].code = props[key] ? 'curtainOpen' : 'curtainClose'
         }
@@ -8356,6 +8378,8 @@ async function writeSave(home) {
         if (!ctm) return
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse())
         dragRef.current = { defId, partId, svg, start: { x: point.x, y: point.y }, applied: { x: 0, y: 0 } }
+        // 整段拖拽只记一次历史，避免每一步都压栈（也会让拖动更顺）
+        if (typeof store.pushHistory === 'function') store.pushHistory(`${defId}:drag`)
         selectPart(defId, partId)
         setDragging(true)
         if (typeof event.preventDefault === 'function') event.preventDefault()
@@ -8374,7 +8398,22 @@ async function writeSave(home) {
           if (Math.abs(stepX) < 0.01 && Math.abs(stepY) < 0.01) return
           drag.applied.x += stepX
           drag.applied.y += stepY
-          store.movePart(drag.defId, drag.partId, stepX, stepY)
+          // 合并到下一帧再移动：pointermove 事件比屏幕刷新快很多，
+          // 每次都重建一遍家具列表会掉帧、看起来像拖影
+          drag.pending = drag.pending || { x: 0, y: 0 }
+          drag.pending.x += stepX
+          drag.pending.y += stepY
+          if (!drag.scheduled) {
+            drag.scheduled = true
+            requestAnimationFrame(() => {
+              drag.scheduled = false
+              const p = drag.pending
+              drag.pending = { x: 0, y: 0 }
+              if (p && (Math.abs(p.x) > 0.01 || Math.abs(p.y) > 0.01)) {
+                store.movePartLive(drag.defId, drag.partId, p.x, p.y)
+              }
+            })
+          }
         }
         const onUp = () => {
           dragRef.current = null

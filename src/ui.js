@@ -1800,6 +1800,8 @@
         if (!ctm) return
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse())
         dragRef.current = { defId, partId, svg, start: { x: point.x, y: point.y }, applied: { x: 0, y: 0 } }
+        // 整段拖拽只记一次历史，避免每一步都压栈（也会让拖动更顺）
+        if (typeof store.pushHistory === 'function') store.pushHistory(`${defId}:drag`)
         selectPart(defId, partId)
         setDragging(true)
         if (typeof event.preventDefault === 'function') event.preventDefault()
@@ -1818,7 +1820,22 @@
           if (Math.abs(stepX) < 0.01 && Math.abs(stepY) < 0.01) return
           drag.applied.x += stepX
           drag.applied.y += stepY
-          store.movePart(drag.defId, drag.partId, stepX, stepY)
+          // 合并到下一帧再移动：pointermove 事件比屏幕刷新快很多，
+          // 每次都重建一遍家具列表会掉帧、看起来像拖影
+          drag.pending = drag.pending || { x: 0, y: 0 }
+          drag.pending.x += stepX
+          drag.pending.y += stepY
+          if (!drag.scheduled) {
+            drag.scheduled = true
+            requestAnimationFrame(() => {
+              drag.scheduled = false
+              const p = drag.pending
+              drag.pending = { x: 0, y: 0 }
+              if (p && (Math.abs(p.x) > 0.01 || Math.abs(p.y) > 0.01)) {
+                store.movePartLive(drag.defId, drag.partId, p.x, p.y)
+              }
+            })
+          }
         }
         const onUp = () => {
           dragRef.current = null

@@ -73,6 +73,16 @@
         return true
       },
       /** 屏幕像素位移 → 素材图直接改 rect；preset 换算成地板 offset */
+      /** 拖拽过程中的实时移动：不写历史（进入拖拽时只记一次） */
+      movePartLive(defId, partId, dxPx, dyPx) {
+        const prev = this._suppressHistory
+        this._suppressHistory = true
+        try {
+          return this.movePart(defId, partId, dxPx, dyPx)
+        } finally {
+          this._suppressHistory = prev
+        }
+      },
       movePart(defId, partId, dxPx, dyPx) {
         if (!Number.isFinite(dxPx) || !Number.isFinite(dyPx)) return false
         return this.applyToVariantGroup(defId, partId, (part) => {
@@ -109,7 +119,11 @@
         }))
       },
       /** 改之前先拍一张快照；同一个物件 600ms 内的连续改动合并成一步（拖拽/长按方向键不会塞满历史） */
-      pushHistory(key = '') {
+      pushHistory(...args) {
+        if (this._suppressHistory) return
+        return this.pushHistoryInner(...args)
+      },
+      pushHistoryInner(key = '') {
         const now = Date.now()
         if (key && key === this.historyKey && now - this.historyAt < 600) {
           this.historyAt = now

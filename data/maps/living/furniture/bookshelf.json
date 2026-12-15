@@ -22,7 +22,7 @@
   ],
   "click": {
     "type": "event",
-    "id": "idle_living"
+    "id": "idle"
   },
   "__scene": "living"
 }

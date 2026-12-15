@@ -158,13 +158,13 @@
       }
       // 当前行为：夜里睡觉，其它发呆
       const hourNow = new Date(now).getHours()
-      const sleepDef = BEHAVIOR_BY_ID.sleep
-      const idleDef = BEHAVIOR_BY_ID.idle
+      const sleepDef = behaviorByKey('sleep', home.world && home.world.map) || BEHAVIORS.find((b) => b.base === 'sleep')
+      const idleDef = defaultBehavior(home.world && home.world.map)
       const target = (hourNow >= 22 || hourNow < 6) && sleepDef ? sleepDef : idleDef
       if (target) {
-        c.behaviorId = target.id
+        c.behaviorId = behaviorKey(target)
         c.since = now
-        c.until = now + (Number(target.id === 'sleep' ? 6 * 3600000 : 20 * 60000))
+        c.until = now + (Number(behaviorKind(target) === 'sleep' ? 6 * 3600000 : 20 * 60000))
       }
       clampCharacter(c, home)
       return meals

@@ -764,7 +764,8 @@
       if (Array.isArray(when.any)) {
         return when.any.some((one) => one && partVisible({ visibleWhen: one }, home))
       }
-      const matchEvent = (id, list) => list.some((item) => item === id || String(id).startsWith(`${item}_`))
+      // 事件身份现在由 base 字段决定（id 不再带房间后缀），统一走 eventIdMatches
+      const matchEvent = (id, list) => list.some((item) => eventIdMatches(item, id))
       if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
         return false
       }

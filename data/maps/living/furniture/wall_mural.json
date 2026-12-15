@@ -25,7 +25,7 @@
   ],
   "click": {
     "type": "event",
-    "id": "window_living"
+    "id": "window"
   },
   "__scene": "living"
 }

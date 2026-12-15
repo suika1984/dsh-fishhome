@@ -138,7 +138,7 @@
     function CharacterNode(props) {
       const { home, views, now, t, anchor } = props
       const character = home.character
-      const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
+      const behavior = behaviorByKey(character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map)
       const spot = SPOTS[behavior.spot] || SPOTS.center
       const emote = character.emote && character.emote.until > now ? character.emote : null
       const sleeping = !emote && (eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || ''))
@@ -188,8 +188,11 @@
       // 空白动作（比如荡秋千里由合成图代替她）时连影子一起藏起来
       // 荡秋千：走路阶段她还是可见的普通立绘，坐定之后才交给合成图
       const swingElapsed = home && home.character ? Date.now() - Number(home.character.since) : 0
-      const seatedForSwing = !!(home && home.character && home.character.behaviorId === 'swing' &&
-        Number.isFinite(swingElapsed) && swingElapsed >= SWING_SEAT_DELAY_MS)
+      // 「聚合图」类别：事件 composite=true 时角色本体隐藏，改由家具（如秋千聚合帧）表现
+      const __curBeh = home && home.character ? behaviorByKey(home.character.behaviorId, home.world && home.world.map) : null
+      const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS
+      const seatedForSwing = !!(home && home.character && __curBeh && __curBeh.composite === true &&
+        Number.isFinite(swingElapsed) && swingElapsed >= __compDelay)
       const blankCharacter = String(view && view.key || '') === 'blank' || seatedForSwing
       const characterNode = view && !blankCharacter
         ? h(CharacterSprite, { view })
@@ -442,7 +445,7 @@
     function StatusCard(props) {
       const { home, now, t } = props
       const character = home.character
-      const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
+      const behavior = behaviorByKey(character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map)
       const total = Math.max(1, character.until - character.since)
       const elapsed = clamp01((now - character.since) / total)
       const sleeping = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
@@ -1586,7 +1589,7 @@
           const character = home.character || {}
           const clockNow = timeSnapshot(new Date(snapshot.now || Date.now()), localeRef.value)
           const map = meta.map || 'room'
-          const behaviorLabel = t(`behavior.${character.behaviorId || 'idle'}`)
+          const behaviorLabel = t(`behavior.${behaviorKind(character.behaviorId) || 'idle'}`)
           const lines = [
             `${map} · ${clockNow.dateText} ${clockNow.clock} · ${t(`season.${world.season || 'autumn'}`)} ${t(`period.${clockNow.period || 'day'}`)} · ${world.temperature ?? '?'}°C`,
             `行为 ${behaviorLabel} · 精力 ${Math.round(character.energy || 0)} · 饱腹 ${Math.round(character.satiety || 0)} · 心情 ${Math.round(character.mood || 0)}`,
@@ -2157,13 +2160,13 @@
                 spots: Object.keys(SPOTS),
                 anims: Object.keys(ANIM_TAGS),
                 vocabs: Object.keys(WEIGHT_VOCAB),
-                onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID[id])),
+                onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID[id] || behaviorByKey(id, mapId))),
                 onChange: (patch) => setDraft((prev) => (prev ? { ...prev, ...patch } : prev)),
                 onApply: () => {
                   if (!draft) return
                   const ok = store.updateEvent(draft.id, draft)
                   // 应用后读回归一化过的定义，表单显示的才是真正生效的值
-                  setDraft(cloneEvent(BEHAVIOR_BY_ID[draft.id]))
+                  setDraft(cloneEvent(BEHAVIOR_BY_ID[draft.id] || behaviorByKey(draft.id, mapId)))
                   setEdit((prev) => ({
                     ...prev,
                     status: ok ? `${draft.id} 已应用（还没写盘）` : '应用失败：事件 id 不匹配',

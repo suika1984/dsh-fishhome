@@ -1,25 +1,12 @@
 {
-  "kind": "autonomous",
-  "anim": "read",
-  "duration": [
-    180,
-    360
-  ],
-  "log": "read",
-  "cooldown": 240,
-  "onTick": {
-    "energy": -0.003,
-    "mood": 0.01
-  },
-  "weight": null,
-  "id": "read_bedroom",
+  "id": "read",
   "template": "read",
-  "map": "bedroom",
-  "room": "bedroom",
+  "map": "living",
+  "room": "living",
   "label": {
     "zh": "看书"
   },
-  "spot": "bed",
+  "spot": "sofa",
   "say": {
     "chance": 0.5,
     "lines": [
@@ -33,8 +20,8 @@
       }
     ]
   },
-  "anchor": "bed:read",
+  "anchor": "sofa:sit",
   "request": null,
-  "furniture": "bed",
+  "furniture": "sofa",
   "base": "read"
 }

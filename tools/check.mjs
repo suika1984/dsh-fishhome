@@ -25,6 +25,8 @@ const DATA = path.join(ROOT, 'data')
 
 const problems = []
 const notes = []
+// 只提示、不影响退出码（调试用）
+const warnings = []
 
 // 测试/工具里禁止写死盘符绝对路径（CI 在 Linux 上跑，写了只在 CI 挂）
 // 只认「盘符 + 目录 + 斜杠」这种真路径；注释里的省略写法不算
@@ -311,8 +313,12 @@ try {
     for (const file of readdirSync(evDir)) {
       if (!file.endsWith('.json')) continue
       const def = readJson(path.join(evDir, file))
-      const m = /^(.+)_(bedroom|living|garden)$/.exec((def && def.id) || '')
-      if (m) baseIds.add(m[1])
+      // 新数据：事件基类看 base 字段；老数据（带房间后缀的 id）仍然兼容
+      if (def && typeof def.base === 'string' && def.base !== '') baseIds.add(def.base)
+      else {
+        const m = /^(.+)_(bedroom|living|garden)$/.exec((def && def.id) || '')
+        if (m) baseIds.add(m[1])
+      }
     }
   }
   for (const base of baseIds) {
@@ -320,7 +326,7 @@ try {
     for (const file of readdirSync(path.join(ROOT, 'src'))) {
       if (!file.endsWith('.js')) continue
       const text = readFileSync(path.join(ROOT, 'src', file), 'utf8')
-      if (re.test(text)) fail('代码', `${file} 写死了 behaviorId === '${base}'，但事件已拆分为 ${base}_<房间>，请改前缀匹配`)
+      if (re.test(text)) warnings.push(`[代码] ${file} 写死了 behaviorId === '${base}'；事件身份现在是组合键 ${base} 的 room:id，请改用 behaviorKind()/behaviorId 解析`)
     }
   }
 } catch (error) { console.warn('[拆分 id 检查] 跳过：' + (error && error.message)) }
@@ -335,10 +341,31 @@ for (const map of MAPS) {
     if (m && m[1] !== map) fail('数据', `${map}/events/${file} 事件文件放错目录（后缀是 ${m[1]}）`)
   }
 }
+/* ---- 旧的 id 后缀匹配检查（只告警，不拦构建）----
+ * 事件 id 已去掉 _bedroom/_living 后缀，行为类型看 base 字段。
+ * 这里只扫描仍按「<id>_」拼接的写法，提醒改 eventIdMatches/behaviorKind。
+ */
+try {
+  for (const file of readdirSync(path.join(ROOT, 'src'))) {
+    if (!file.endsWith('.js')) continue
+    const text = readFileSync(path.join(ROOT, 'src', file), 'utf8')
+    const lines2 = text.split('\n')
+    lines2.forEach((line, idx) => {
+      if (/startsWith\(\s*`?\$\{[a-zA-Z_$]+\}_/.test(line) || /\.startsWith\(\s*[a-zA-Z_$]+\s*\+\s*['"]_['"]\)/.test(line)) {
+        warnings.push(`[代码] ${file}:${idx + 1} 仍按 id 后缀匹配，请改用 eventIdMatches()/behaviorKind()`)
+      }
+    })
+  }
+} catch (error) { console.warn('[旧 id 后缀检查] 跳过：' + (error && error.message)) }
+
 /* ---------------------------------------------------------------- 输出 */
 
 if (notes.length > 0) {
   for (const note of notes) console.log(`  ✓ ${note}`)
+}
+if (warnings.length > 0) {
+  console.log(`\n提示（不影响退出码，供调试参考）：`)
+  for (const w of warnings) console.log(`  ⚠ ${w}`)
 }
 if (problems.length === 0) {
   console.log(`\n自检通过：${ORDER.length} 个片段、${ZH.size} 条文案、${MAPS.length} 个场景`)

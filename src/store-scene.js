@@ -271,7 +271,7 @@
       },
       /** 角色当前站在画面的 x */
       characterScreenX() {
-        const behavior = BEHAVIOR_BY_ID[this.home.character.behaviorId] || BEHAVIOR_BY_ID.idle
+        const behavior = behaviorByKey(this.home.character.behaviorId, this.home.world && this.home.world.map) || defaultBehavior(this.home.world && this.home.world.map)
         const spot = SPOTS[behavior.spot] || SPOTS.center
         return project(spot.fx, spot.fy)[0]
       },

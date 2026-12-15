@@ -382,6 +382,10 @@ Client 每次 tick（5 秒）拉一次，然后：
 36. **房间几何参数的来源与联动**：room.cols/rows 决定地板长宽比（12×12 是正方形，观感“太方正”；11×14 更深、14×11 更宽），room.wallHeight 决定墙高（卧室贴图按 280 调，压到 260 会显矮），characterScale 是全局角色缩放（卧室 1、花园 0.6）。**改 cols/rows/wallHeight 必须重新投影全部家具**：家具存的是绝对像素，用 project(fx,fy) 的反函数把每件家具的「底边中心」换算回地板坐标，再用新几何投影回去；否则床会飘、墙会歪。同理，动 characterScale 或换床/沙发贴图后，锚点 position 都要重算。
 
 37. **多季节/多状态素材的对齐方法（花园四季那类）**：三步走，别靠肉眼。① **选基准**：挑“家具位置最贴合”的那张当基准（本项目是冬季积雪版），不要用多张均值或最新生成的那张；② **统一安装**：等比缩放到高 676、居中裁到宽 1200、**底边对齐**，`rect` 统一 `[0, 224, 1200, 676]`（保证 `y+h=900`，地面线不漂）；③ **验收用归一化树顶**：画布 1200×676 下，右树顶 ≈0.161H（几张之间差 ≤1%H 才算同机位）、左树顶 0~0.02H、房屋墙面高 ≈0.75H。检测方法：alpha>150 取每列最上像素，左侧 30% / 右侧 20% 分别求树顶，除以画布高。偏差 >3%H 就别硬塞——先按底边锚点等比缩放补偿，补偿后边缘会裁掉，超过 5% 建议重新出图。另：黑底/白底素材不能直接当透明图，用 8 连通泛洪去底，再迭代清掉与透明区相邻的孤立黑岛，树冠内部被围住的黑块需按区域单独清。
+38. **事件 id 改为房间内唯一 + 组合键**：事件的 `id` 不再带房间后缀（`sleep_bedroom` → 各目录下都叫 `sleep`），行为类型由显式 `base` 字段表示，运行时键是 `${room}:${id}`（`behaviorKey()`），取事件统一用 `behaviorByKey(key, room)` / `defaultBehavior(room)`。`BEHAVIOR_BY_ID` 只存组合键（无房间的测试/默认事件保留纯 id 别名）；存档里的 `behaviorId` 也存组合键，`clampCharacter` 负责把老 id（`sleep` / `sleep_bedroom`）迁移过来。事件编辑/写回（`updateEvent` / `saveEvents`）必须按 `event.map` 分房间，否则同名事件会互相覆盖。注意 `kind` 字段已被占用（autonomous / request），表示行为类型要用 `base`。`
+
+39. **旧存档检查/升级工具**：`tools/migrate-save.mjs [state.json] [--check|--dry-run]`。旧格式的判定：① `version < 2`；② `character.behaviorId` 不是组合键 `room:id`（如 `sleep`、`sleep_bedroom`）；③ `cooldowns` 里还有 `_bedroom/_living/_garden` 后缀的键；④ `lastEventId` 带后缀或房间前缀。`--check` 只检查（退出码 2 = 需要升级，0 = 最新），`--dry-run` 打印改动，默认写盘前自动备份为 `state.json.bak-<时间戳>`。升级内容：behaviorId 规范成 `room:id`、cooldown 键去后缀（同名取较晚的时间）、version 写 2。**什么时候跑**：每次改动事件 id / base 字段 / 房间拆分规则，或发布新版给老用户前。运行时 `clampCharacter` 也会迁移 behaviorId，但**不会清理 cooldowns 的旧键**，所以升级历史存档仍要用这个工具。默认存档路径：`$FISHHOME_SAVE` → `<home>/.dsh/fishhome/saves/state.json`。
+
 ## 8. 提交前检查清单
 
 **提交粒度**：不要每改一步就 `git commit`。把一组「一个功能 / 一个修复」的改动攒齐、自检和四套测试都通过之后，再提交**一次**；或者干脆把改动留在工作区，交给用户在 Fork 里自己提交。诊断脚本、临时文件、逐轮试错都不要进提交历史。

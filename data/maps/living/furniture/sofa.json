@@ -43,7 +43,7 @@
     {
       "id": "doze",
       "animation": "doze45",
-      "event": "nap_living",
+      "event": "nap",
       "position": {
         "x": 0.52,
         "y": 0.6000000000000001

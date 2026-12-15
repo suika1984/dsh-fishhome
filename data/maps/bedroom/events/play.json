@@ -1,12 +1,26 @@
 {
-  "id": "play_living",
+  "kind": "autonomous",
+  "anim": "play",
+  "duration": [
+    60,
+    120
+  ],
+  "log": "play",
+  "cooldown": 300,
+  "onTick": {
+    "energy": -0.02,
+    "satiety": -0.0015,
+    "mood": 0.035
+  },
+  "weight": null,
+  "id": "play",
   "template": "play",
-  "map": "living",
-  "room": "living",
+  "map": "bedroom",
+  "room": "bedroom",
   "label": {
     "zh": "玩鲸鱼"
   },
-  "spot": "table",
+  "spot": "rug",
   "say": {
     "chance": 0.5,
     "lines": [

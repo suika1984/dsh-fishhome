@@ -30,5 +30,7 @@
   "kind": "autonomous",
   "label": null,
   "request": null,
-  "base": "swing"
+  "base": "swing",
+  "composite": true,
+  "compositeDelayMs": 1100
 }

@@ -21,7 +21,7 @@
   ],
   "click": {
     "type": "event",
-    "id": "play_living"
+    "id": "play"
   },
   "__scene": "living"
 }

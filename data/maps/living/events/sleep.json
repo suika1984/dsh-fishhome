@@ -1,28 +1,7 @@
 {
-  "kind": "autonomous",
-  "anim": "sleep",
-  "duration": [
-    3600,
-    5400
-  ],
-  "log": "sleep",
-  "cooldown": 0,
-  "onTick": {
-    "energy": 0.0046,
-    "satiety": -0.0005
-  },
-  "weight": {
-    "base": 1,
-    "mods": [
-      {
-        "when": "fullMoon",
-        "mul": 0.55
-      }
-    ]
-  },
-  "id": "sleep_bedroom",
+  "id": "sleep",
   "template": "sleep",
-  "map": "bedroom",
+  "map": "living",
   "room": "bedroom",
   "label": {
     "zh": "睡觉"
@@ -54,19 +33,18 @@
     }
   },
   "say": {
-    "chance": 0.6,
+    "chance": 0.7,
     "lines": [
       {
-        "zh": "那我睡啦…",
-        "en": "I'll sleep now..."
+        "zh": "沙发上将就一晚…",
+        "en": "I'll make do on the sofa..."
       },
       {
-        "zh": "晚安～",
-        "en": "Good night~"
+        "zh": "困了，就在这儿睡吧…",
+        "en": "Sleepy... I'll doze here."
       }
     ]
   },
-  "anchor": "bed:sleep",
   "uninterruptible": true,
   "disturb": {
     "chance": 0.45,
@@ -75,6 +53,7 @@
       "say.sleepDreamWork2"
     ]
   },
+  "anchor": "bed:sleep",
   "furniture": "bed",
   "base": "sleep"
 }

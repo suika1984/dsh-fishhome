@@ -9,7 +9,7 @@
       // 行为查找带兜底：老存档里的 sleep → 先找 sleep_<当前房间>，再退回 idle
       const bid = home.character && home.character.behaviorId
       const bmap = home.world && typeof home.world.map === 'string' ? home.world.map : ''
-      const currentBehavior = BEHAVIOR_BY_ID[bid] || (bmap ? BEHAVIOR_BY_ID[`${bid}_${bmap}`] : null) || BEHAVIOR_BY_ID.idle
+      const currentBehavior = behaviorByKey(bid, bmap) || defaultBehavior(bmap)
       // 事件可以只声明 furniture：自动用这件家具的锚点（anchor 显式写了就优先）
       const anchorRef = currentBehavior
         ? (currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : ''))
@@ -25,7 +25,7 @@
           if (!part) return null
           const propKey = typeof spec.prop === 'string' && spec.prop !== '' ? spec.prop : 'tvOn'
           const behaviorId = typeof spec.behavior === 'string' && spec.behavior !== '' ? spec.behavior : 'watch_tv'
-          const on = !!(propsState[propKey] === true || (home.character && home.character.behaviorId === behaviorId))
+          const on = !!(propsState[propKey] === true || (home.character && behaviorKind(home.character.behaviorId) === behaviorKind(behaviorId)))
           if (!on) return null
           return { id: def.id, spec, rect: part.sprite.rect }
         })

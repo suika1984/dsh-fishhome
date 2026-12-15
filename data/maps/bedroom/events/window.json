@@ -11,7 +11,7 @@
     "mood": 0.012
   },
   "weight": null,
-  "id": "window_bedroom",
+  "id": "window",
   "template": "window",
   "map": "bedroom",
   "room": "bedroom",

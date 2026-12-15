@@ -308,7 +308,7 @@
       'period.afternoon': '下午',
       'period.evening': '傍晚',
       'period.night': '夜里',
-      'behavior.idle': '在屋子中间发呆',
+      'behavior.idle': '在房间发呆',
 
       'behavior.idle_garden': '在房间发呆',
 
@@ -702,7 +702,7 @@
       'period.afternoon': 'afternoon',
       'period.evening': 'evening',
       'period.night': 'night',
-      'behavior.idle': 'drifting in the middle of the room',
+      'behavior.idle': 'drifting in the room',
 
       'behavior.idle_garden': 'drifting in the room',
 

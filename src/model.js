@@ -120,6 +120,8 @@
     let swingFrameIndex = -1
     // 每个动画帧对应的相位（front/center/back），由 actions/swing.json 的 frames[].phase 提供
     let swingPhaseTable = ['front', 'center', 'back', 'center']
+    // 聚合图相位表：按动画 id / 事件键分桶（秋千是第一份，以后别的聚合事件各用各的）
+    const compositePhaseTables = Object.create(null)
     // 每帧真实时长（来自 actions/swing.json），时钟兜底按累计时间选帧，别假设都是 1000ms
     let swingFrameDurations = [1000, 1000, 1000, 1000]
 
@@ -138,16 +140,22 @@
 
     function swingPhaseOf(home, nowMs) {
       const character = home && home.character
-      // 事件 id 拆分后可能是 swing_garden；只要以 swing 开头都算“在荡秋千”
-      if (!character || !eventIdMatches('swing', character.behaviorId || '')) return 'center'
+      const cur = character ? behaviorByKey(character.behaviorId, home && home.world && home.world.map) : null
+      // 「聚合图」类别：事件数据里标了 composite: true 的行为，角色本体隐藏、由家具帧表现动作
+      if (!character || !cur || cur.composite !== true) return 'center'
       const since = Number(character.since)
       const now = Number.isFinite(nowMs) ? nowMs : Date.now()
       if (!Number.isFinite(since) || now < since) return 'empty'
       // 还没走到椅子上：显示空椅子，她在走路（本体可见）
-      if (now - since < SWING_SEAT_DELAY_MS) return 'empty'
-      const table = swingPhaseTable.length > 0 ? swingPhaseTable : ['center', 'front', 'center', 'back', 'center']
+      const seatDelay = Number(cur.compositeDelayMs) > 0 ? Number(cur.compositeDelayMs) : SWING_SEAT_DELAY_MS
+      if (now - since < seatDelay) return 'empty'
+      const reg = compositePhaseTables[behaviorKey(cur)] || compositePhaseTables[cur.anim || cur.id] || null
+      const table = reg && reg.table && reg.table.length > 0
+        ? reg.table
+        : (swingPhaseTable.length > 0 ? swingPhaseTable : ['center', 'front', 'center', 'back', 'center'])
+      const durations = reg && reg.durations && reg.durations.length > 0 ? reg.durations : swingFrameDurations
       // 先按真实帧时长定位（尊重 1200ms 的落座帧），再加整帧补偿
-      const index = frameIndexAt(now - since, swingFrameDurations) + SWING_PHASE_OFFSET
+      const index = frameIndexAt(now - since, durations) + SWING_PHASE_OFFSET
       const at = ((index % table.length) + table.length) % table.length
       return table[at] || 'center'
     }
@@ -442,6 +450,30 @@
       return String(id).replace(/_(bedroom|living|garden)$/, '')
     }
 
+    /** 运行时键：房间内 id 唯一 → "room:id"；没有房间的（测试/默认事件）用纯 id */
+    function behaviorKey(def) {
+      if (!def) return ""
+      const room = def.room || def.map || ""
+      return room ? `${room}:${def.id}` : String(def.id || "")
+    }
+
+    /** 按运行时键取事件；老存档/测试里的纯 id 也兼容 */
+    function behaviorByKey(key, room) {
+      const k = String(key || "")
+      if (BEHAVIOR_BY_ID[k]) return BEHAVIOR_BY_ID[k]
+      if (room && BEHAVIOR_BY_ID[`${room}:${k}`]) return BEHAVIOR_BY_ID[`${room}:${k}`]
+      return BEHAVIORS.find((b) => b.id === k) || null
+    }
+
+    /** 当前房间的默认行为（idle → 本房间那份） */
+    function defaultBehavior(room) {
+      if (room) {
+        const idle = BEHAVIORS.find((b) => b.base === "idle" && (b.room || b.map) === room)
+        if (idle) return idle
+      }
+      return BEHAVIOR_BY_ID.idle || BEHAVIORS.find((b) => b.base === "idle") || BEHAVIORS[0] || null
+    }
+
     /** 事件 id 是否属于某个基础行为（由 kind 决定，不再解析 id 字符串） */
     function eventIdMatches(base, id) {
       return behaviorKind(id) === String(base || '')
@@ -557,7 +589,9 @@
       for (const key of Object.keys(BEHAVIOR_BY_ID)) delete BEHAVIOR_BY_ID[key]
       for (const event of list) BEHAVIORS.push(event)
       for (const event of (Array.isArray(lookup) && lookup.length > 0 ? lookup : list)) {
-        BEHAVIOR_BY_ID[event.id] = event
+        BEHAVIOR_BY_ID[behaviorKey(event)] = event
+        // 没有房间的事件（测试/内置默认）保留纯 id 别名
+        if (!event.room && !event.map) BEHAVIOR_BY_ID[event.id] = event
       }
     }
 
@@ -567,11 +601,10 @@
 
     function applyEvents(list) {
       const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean)
-      for (const item of clean) EVENT_CARRY[item.id] = item
+      for (const item of clean) EVENT_CARRY[behaviorKey(item)] = item
       const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean)
-      for (const item of clean) EVENT_CARRY[item.id] = item
       const merged = { ...EVENT_CARRY }
-      for (const item of fallback) if (!merged[item.id]) merged[item.id] = item
+      for (const item of fallback) if (!merged[behaviorKey(item)]) merged[behaviorKey(item)] = item
       replaceEvents(clean.length > 0 ? clean : fallback, Object.values(merged))
       return BEHAVIORS
     }
@@ -834,7 +867,7 @@
         weight *= 0.72 + Math.random() * 0.56
         if (weight > 0) candidates.push({ behavior, weight })
       }
-      if (candidates.length === 0) return BEHAVIOR_BY_ID.idle
+      if (candidates.length === 0) return defaultBehavior(home.world && home.world.map)
       let total = 0
       for (const candidate of candidates) total += candidate.weight
       let roll = Math.random() * total
@@ -947,12 +980,12 @@
       // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
       const hourNow = new Date(now).getHours()
       if (behavior && eventIdMatches('nap', behavior.id || '') && (hourNow >= 22 || hourNow < 6)) {
-        const sleepDef = BEHAVIOR_BY_ID.sleep
+        const sleepDef = behaviorByKey('sleep', home.world && home.world.map) || BEHAVIORS.find((b) => b.base === 'sleep')
         if (sleepDef) behavior = sleepDef   // napToSleep
       } else if (behavior && eventIdMatches('nap', behavior.id || '')) {
         // 白天的午睡随机：60% 眯一会儿，40% 干脆不睡（换成发呆）
         if (Math.random() < 0.4) {
-          behavior = BEHAVIOR_BY_ID.idle || behavior
+          behavior = defaultBehavior(home.world && home.world.map) || behavior
         }
       }
       // 同一个事件接着再来一次（中间没换过别的事件）就不再记日志
@@ -962,7 +995,7 @@
       if (typeof behavior.room === 'string' && behavior.room !== '' && home.world && home.world.map !== behavior.room) {
         home.world.map = behavior.room
       }
-      character.behaviorId = behavior.id
+      character.behaviorId = behaviorKey(behavior)
       character.since = now
       character.until = now + pickDuration(behavior)
       if (behavior.log && !repeat) pushLog(home, now, behavior.log, null)
@@ -972,7 +1005,7 @@
     }
 
     function createHome(now, characterName) {
-      const behavior = BEHAVIOR_BY_ID.idle || BEHAVIORS[0] || null
+      const behavior = defaultBehavior() || BEHAVIORS[0] || null
       const name = characterName || '大肥鱼'
       return {
         kind: 'fishhome-state',
@@ -1026,12 +1059,20 @@
       {
         // 兼容老存档：事件按房间拆分后，sleep → sleep_bedroom 这种映射（优先于旧的同名事件）
         const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
-        const suffixed = map ? BEHAVIOR_BY_ID[`${character.behaviorId}_${map}`] : null
-        if (suffixed) {
-          character.behaviorId = suffixed.id
-        } else if (!BEHAVIOR_BY_ID[character.behaviorId]) {
-          const keep = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
-          if (!keep) character.behaviorId = 'idle'
+        const cur = behaviorByKey(character.behaviorId, map)
+        if (cur) {
+          // 统一成新的组合键（老存档里是 sleep_bedroom / sleep）
+          character.behaviorId = behaviorKey(cur)
+        } else {
+          // 老 id 可能带后缀：去掉后缀后按 base + 当前房间找
+          const base = String(character.behaviorId || '').replace(/^.*:/, '').replace(/_(bedroom|living|garden)$/, '')
+          const want = BEHAVIORS.find((b) => (b.base || b.id) === base && (!map || (b.room || b.map) === map))
+          if (want) {
+            character.behaviorId = behaviorKey(want)
+          } else {
+            const keep = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
+            if (!keep) character.behaviorId = behaviorKey(defaultBehavior(map))
+          }
         }
       }
       if (!Number.isFinite(character.since)) character.since = Date.now()
@@ -1152,7 +1193,7 @@
       : null
     home.world.temperature = blendIndoorTemp(liveTemp, clock.season)
 
-      const behavior = BEHAVIOR_BY_ID[home.character.behaviorId] || BEHAVIOR_BY_ID.idle
+      const behavior = behaviorByKey(home.character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map)
       const character = home.character
 
       // 连续衰减与行为效果

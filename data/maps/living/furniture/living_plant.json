@@ -21,7 +21,7 @@
   ],
   "click": {
     "type": "event",
-    "id": "stretch_living"
+    "id": "stretch"
   },
   "__scene": "living"
 }

@@ -49,9 +49,9 @@
     "garden_path"
   ],
   "events": [
-    "idle_garden",
-    "stretch_garden",
-    "play_garden",
+    "idle",
+    "stretch",
+    "play",
     "swing",
     "tea",
     "snack_tea",
@@ -94,7 +94,7 @@
     },
     {
       "kind": "event",
-      "id": "stretch_garden",
+      "id": "stretch",
       "label": {
         "zh": "伸个懒腰",
         "en": "Stretch"
@@ -102,7 +102,7 @@
     },
     {
       "kind": "event",
-      "id": "play_garden",
+      "id": "play",
       "label": {
         "zh": "玩一会儿",
         "en": "Play"
@@ -110,7 +110,7 @@
     },
     {
       "kind": "event",
-      "id": "idle_garden",
+      "id": "idle",
       "label": {
         "zh": "发会儿呆",
         "en": "Space out"

@@ -40,6 +40,6 @@
   ],
   "click": {
     "type": "event",
-    "id": "play_bedroom"
+    "id": "play"
   }
 }

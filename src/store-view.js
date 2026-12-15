@@ -61,6 +61,20 @@
           if (table.some((p) => p !== 'center')) swingPhaseTable = table
           swingFrameDurations = swingAnim.frames.map((frame) => (Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1000))
         }
+        // 通用「聚合图」相位表：任何写了 frames[].phase 的动作都登记一份，按动画 id 和 tag 索引
+        for (const anim of animations) {
+          const frames = anim && anim.frames
+          if (!Array.isArray(frames) || frames.length === 0) continue
+          const table = frames.map((frame) => (frame && frame.phase) || 'center')
+          if (!table.some((p) => p !== 'center')) continue
+          const entry = {
+            table,
+            durations: frames.map((frame) => (Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1000)),
+          }
+          if (anim.id) compositePhaseTables[anim.id] = entry
+          for (const tag of (anim.tags || [])) compositePhaseTables[tag] = entry
+          compositePhaseTables[`anim:${anim.id}`] = entry
+        }
         if (!views.idle) {
           const fallback = buildAnimationView(animations, assets, 'idle', cell)
           if (fallback) views.idle = fallback
@@ -115,7 +129,7 @@
           this.sawMealAfterWake = false
           return
         }
-        if (c.behaviorId === 'meal' || c.behaviorId === 'snack') {
+        if (behaviorKind(c.behaviorId) === 'meal' || behaviorKind(c.behaviorId) === 'snack') {
           this.sawMealAfterWake = true
           return
         }
@@ -162,7 +176,7 @@
         const home = this.home
         if (!home || !home.character) return
         const character = home.character
-        if (character.behaviorId !== 'work') return
+        if (behaviorKind(character.behaviorId) !== 'work') return
         const running = Number((this.activity && this.activity.running) || 0)
         if (running > 0) return
         const since = Number(character.since) || 0
@@ -188,7 +202,7 @@
         if (satiety < 8) {
           const behavior = home.character.behaviorId
           if (behavior === 'sleep' || behavior === 'nap') {
-            home.character.behaviorId = 'idle'
+            home.character.behaviorId = behaviorKey(defaultBehavior(home.world && home.world.map))
             home.character.since = now
             home.character.until = now + 5 * 60 * 1000
             home.character.lastEventId = null
@@ -225,13 +239,13 @@
           // 自愈：行为所属房间必须和她所在房间一致（sleep_living 在卧室 → sleep_bedroom）
           const bidNow = String(home.character.behaviorId || '')
           const wantHere = BEHAVIORS.find((b) => b.kind === behaviorKind(bidNow) && (b.room || b.map) === current)
-          if (wantHere && wantHere.id !== bidNow) home.character.behaviorId = wantHere.id
+          if (wantHere && behaviorKey(wantHere) !== bidNow) home.character.behaviorId = behaviorKey(wantHere)
           if (current !== SLEEP_ROOM) {
             home.world.map = SLEEP_ROOM
             // 行为也换成「目标房间的同一事件」（sleep_living → sleep_bedroom），
             // 否则会出现「人在卧室、行为却属于客厅」→ 锚点对不上、看不到人
             const swapped = BEHAVIORS.find((b) => b.kind === behaviorKind(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM)
-            if (swapped) home.character.behaviorId = swapped.id
+            if (swapped) home.character.behaviorId = behaviorKey(swapped)
             pushLog(home, now, 'goBedroom', null)
             this.lastSleeping = true
           }
@@ -325,7 +339,7 @@
             const stale = this.home.log.findIndex((entry) => entry.code === 'sessionEnd')
             if (stale >= 0 && now - this.home.log[stale].at < SESSION_FLAP_MS) this.home.log.splice(stale, 1)
           }
-          if (passive.includes(character.behaviorId)) {
+          if (passive.includes(behaviorKind(character.behaviorId))) {
             this.lastWorkNudgeAt = now
             if (!this.workStreakStart) this.workStreakStart = now
             this.forceBehavior(this.behaviorForRoom('work'))
@@ -333,7 +347,7 @@
         }
         // 会话「一直在跑」时也盯着：连续第二次工作时，中间的空档可能短到被 5 秒轮询漏掉，
         // 只看 0→1 的跳变会漏。所以只要会话在跑、她又闲下来了，就再推一次（有间隔和用户优先保护）。
-        if (nowRunning > 0 && !noteQuiet && passive.includes(character.behaviorId)) {
+        if (nowRunning > 0 && !noteQuiet && passive.includes(behaviorKind(character.behaviorId))) {
           const sinceNudge = now - (Number(this.lastWorkNudgeAt) || 0)
           const sinceUserAction = now - (Number(this.lastUserActionAt) || 0)
           if (sinceNudge > WORK_NUDGE_MS && sinceUserAction > USER_PRIORITY_MS) {
@@ -423,7 +437,7 @@
         if (reply.text) pushLog(this.home, now, 'noteReply', { text: reply.text })
         // 顺序：先切行为再写气泡，否则切换被拒时的提示会盖掉她的回复
         const passive = ['idle', 'read', 'stretch', 'window']
-        if (reply.behavior && passive.includes(character.behaviorId)) {
+        if (reply.behavior && passive.includes(behaviorKind(character.behaviorId))) {
           this.forceBehavior(reply.behavior)
         }
         character.say = { text: reply.text || text, until: now + 6000 }
@@ -560,10 +574,11 @@
         const bid = String(home.character.behaviorId || '')
         const map = typeof home.world.map === 'string' ? home.world.map : ''
         if (!bid || !map) return
-        const base = bid.replace(/_(bedroom|living|garden)$/, '')
-        if (base === bid) return                 // 没有房间后缀的行为（doze 等）不处理
-        const want = BEHAVIOR_BY_ID[`${base}_${map}`]
-        if (want && want.id !== bid) home.character.behaviorId = want.id
+        const cur = behaviorByKey(bid, map)
+        const base = cur ? (cur.base || cur.id) : String(bid).replace(/^.*:/, '').replace(/_(bedroom|living|garden)$/, '')
+        if (!base) return
+        const want = BEHAVIORS.find((b) => (b.base || b.id) === base && (b.room || b.map) === map)
+        if (want && behaviorKey(want) !== bid) home.character.behaviorId = behaviorKey(want)
       },
 
       /**
@@ -575,7 +590,7 @@
         const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
         if (map) {
           const found = BEHAVIORS.find((b) => b.kind === base && (b.room || b.map) === map)
-          if (found) return found.id
+          if (found) return behaviorKey(found)
         }
         return base
       },
@@ -714,7 +729,7 @@
           return
         }
         // 任意事件 id 都能直接点（客厅的 watch_tv / cook / eat 走这里）
-        if (typeof target === 'string' && BEHAVIOR_BY_ID[target]) {
+        if (typeof target === 'string' && behaviorByKey(target, this.home.world && this.home.world.map)) {
           this.preferLocalEvent(target)
           return this.forceBehavior(target, { pull: true })
         }
@@ -728,10 +743,14 @@
       },
       /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
       forceBehavior(id, opts) {
-        if (!this.home || !BEHAVIOR_BY_ID[id]) return false
+        if (!this.home) return false
+        const mapNow = this.home.world && this.home.world.map
+        const resolved = behaviorByKey(id, mapNow)
+        if (resolved) id = behaviorKey(resolved)
+        if (!BEHAVIOR_BY_ID[id]) return false
         if (opts && opts.pull === true) this.pullToViewedRoom()
         // 正在做「不可打断」的事（比如吃正餐）：谁叫都不换
-        const current = BEHAVIOR_BY_ID[this.home.character && this.home.character.behaviorId]
+        const current = behaviorByKey(this.home.character && this.home.character.behaviorId, mapNow)
         if (current && current.uninterruptible === true && current.id !== id) {
           this.applyDisturb(current)
           return false
@@ -750,7 +769,7 @@
           const refuse = request.refuse || {}
           const text = refusalText(behavior, localeRef.value)
           if (text) character.say = { text, until: now + 3200 }
-          if (refuse.anim && BEHAVIOR_BY_ID[refuse.anim]) {
+          if (refuse.anim && (BEHAVIOR_BY_ID[refuse.anim] || behaviorByKey(refuse.anim, mapNow))) {
             character.emote = { tag: refuse.anim, until: now + 3000 }
           }
           if (Number.isFinite(refuse.mood) && refuse.mood !== 0) {

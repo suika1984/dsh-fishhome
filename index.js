@@ -146,6 +146,15 @@ function hashFileSync(file) {
  *   - 用户自己新建的文件：不动
  * 清单写在 <dataDir>/.seed.json，记录「上次同步时每个文件的内容哈希」。
  */
+/** 由代码仓管理的场景数据：事件定义、家具、场景 JSON（事件 id 改名的迁移必须能同步过来） */
+function isCodeOwnedMapData(rel) {
+  const norm = String(rel).replace(/\\/g, '/')
+  return /^maps\/[^/]+\/events\//.test(norm) ||
+    /^maps\/[^/]+\/furniture\//.test(norm) ||
+    /^maps\/[^/]+\/scene\.json$/.test(norm) ||
+    /^maps\/[^/]+\/background\.json$/.test(norm)
+}
+
 export async function syncUserData(pkgDir, userDir) {
   const result = { copied: [], updated: [], kept: [], skipped: [] }
   const manifestFile = path.join(userDir, SEED_MANIFEST)
@@ -168,6 +177,20 @@ export async function syncUserData(pkgDir, userDir) {
     if (pkgHash === '') continue
     const userExists = (await statOrNull(userFile)) !== null
     const userHash = userExists ? hashFileSync(userFile) : ''
+    // maps/<map>/events/ 是事件定义（事件 id 改名/迁移靠它同步到用户目录）；
+    // 其它数据仍然尊重用户改动
+    if (isCodeOwnedMapData(rel)) {
+      if (!userExists || userHash !== pkgHash) {
+        await fsp.mkdir(path.dirname(userFile), { recursive: true })
+        await fsp.copyFile(pkgFile, userFile)
+        manifest.files[rel] = pkgHash
+        dirty = true
+        result.updated.push(rel)
+      } else {
+        result.skipped.push(rel)
+      }
+      continue
+    }
     const recorded = manifest.files[rel]
     if (!userExists) {
       await fsp.mkdir(path.dirname(userFile), { recursive: true })
@@ -215,6 +238,20 @@ export async function syncUserData(pkgDir, userDir) {
       // 用户改过 → 以用户为准
       result.kept.push(rel)
     }
+  }
+  // 包已删除的 maps 文件（改名后的旧事件文件等）在用户目录里也要清掉
+  try {
+    const pkgSet = new Set(files)
+    const userWalk = await walkFiles(userDir)
+    for (const rel of userWalk) {
+      if (!isCodeOwnedMapData(rel) || pkgSet.has(rel)) continue
+      await fsp.unlink(path.join(userDir, rel))
+      delete manifest.files[rel]
+      dirty = true
+      result.skipped.push(rel)
+    }
+  } catch {
+    /* 清理失败不影响 */
   }
   if (dirty) {
     try {

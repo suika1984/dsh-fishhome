@@ -490,7 +490,9 @@
       updateEvent(id, raw) {
         if (!raw || typeof raw !== 'object') return false
         const list = cloneJson(BEHAVIORS)
-        const index = list.findIndex((event) => event.id === id)
+        // 事件 id 在房间内唯一：带 map/room 时按房间匹配，否则取第一条
+        const place = raw.map || raw.room || ''
+        const index = list.findIndex((event) => event.id === id && (!place || (event.map || event.room) === place))
         if (index < 0) return false
         list[index] = { ...raw, id }
         applyEvents(list)
@@ -501,7 +503,9 @@
       async saveEvents() {
         let saved = 0
         for (const event of BEHAVIORS) {
-          const response = await fetch(`${ROUTE}/data/${resolveDataPath(this.mapPath || 'maps/bedroom/scene.json', `events/${event.id}.json`)}`, {
+          // 写回各自的房间目录（事件 id 现在房间内唯一，不能都写进当前地图）
+          const place = event.map || event.room || (this.mapPath || 'maps/bedroom/scene.json').split('/')[1] || 'bedroom'
+          const response = await fetch(`${ROUTE}/data/maps/${place}/events/${event.id}.json`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(event),

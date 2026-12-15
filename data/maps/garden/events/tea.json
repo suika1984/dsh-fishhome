@@ -29,6 +29,5 @@
   "log": "tea",
   "kind": "autonomous",
   "label": null,
-  "request": null,
-  "base": "tea"
+  "request": null
 }

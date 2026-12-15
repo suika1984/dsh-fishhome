@@ -315,6 +315,7 @@ try {
       const def = readJson(path.join(evDir, file))
       // 新数据：事件基类看 base 字段；老数据（带房间后缀的 id）仍然兼容
       if (def && typeof def.base === 'string' && def.base !== '') baseIds.add(def.base)
+      else if (def && typeof def.id === 'string' && def.id !== '') baseIds.add(def.id.replace(/_(bedroom|living|garden)$/, ''))
       else {
         const m = /^(.+)_(bedroom|living|garden)$/.exec((def && def.id) || '')
         if (m) baseIds.add(m[1])

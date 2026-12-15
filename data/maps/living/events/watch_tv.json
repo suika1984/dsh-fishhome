@@ -48,6 +48,5 @@
     ]
   },
   "anchor": "sofa:sit",
-  "request": null,
-  "base": "watch_tv"
+  "request": null
 }

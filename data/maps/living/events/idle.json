@@ -10,6 +10,5 @@
   "request": null,
   "say": null,
   "anchor": "sofa:sit",
-  "anim": "lounge45_quiet",
-  "base": "idle"
+  "anim": "lounge45_quiet"
 }

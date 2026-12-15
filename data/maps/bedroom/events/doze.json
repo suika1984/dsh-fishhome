@@ -34,6 +34,5 @@
   "anchor": "desk:doze",
   "request": null,
   "map": "bedroom",
-  "room": "bedroom",
-  "base": "doze"
+  "room": "bedroom"
 }

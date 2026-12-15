@@ -46,6 +46,5 @@
     ]
   },
   "request": null,
-  "restoreSatietyTo": 60,
-  "base": "snack"
+  "restoreSatietyTo": 60
 }

@@ -75,6 +75,5 @@
       "say.sleepDreamWork2"
     ]
   },
-  "furniture": "bed",
-  "base": "sleep"
+  "furniture": "bed"
 }

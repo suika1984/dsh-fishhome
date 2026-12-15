@@ -35,6 +35,5 @@
   },
   "anchor": "bed:read",
   "request": null,
-  "furniture": "bed",
-  "base": "read"
+  "furniture": "bed"
 }

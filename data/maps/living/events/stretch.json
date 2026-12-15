@@ -8,6 +8,5 @@
   },
   "spot": "center",
   "request": null,
-  "say": null,
-  "base": "stretch"
+  "say": null
 }

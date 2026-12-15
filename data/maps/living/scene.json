@@ -79,13 +79,11 @@
   "events": [
     "idle",
     "read",
-    "work",
     "window",
     "play",
     "stretch",
     "snack",
     "nap",
-    "sleep",
     "watch_tv",
     "cook",
     "sit",

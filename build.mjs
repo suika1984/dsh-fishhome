@@ -1,25 +1,30 @@
 /**
- * 构建：把 src/ 下的片段拼回 client.js。
+ * 构建：把 src/ 下的片段打成一个 client.js。
  *
- * 浏览器端的动态模块加载器（window.__ModuleLoader__）只接受一个文件，
- * 所以源码按职责分片、构建时按固定顺序合并成一个作用域里的函数体。
+ * 浏览器端的动态模块加载器（window.__ModuleLoader__）只接受一个文件。
+ * 现在分两层：
+ *   - 三个叶子模块是真正的 ESM（env / locale / styles），用 esbuild 解析；
+ *   - 其余片段仍然按 ORDER 拼接进 factory 作用域，等后续分阶段转成 ESM。
+ *
  * 改完 src/ 里的任何文件，跑一次：
  *
  *     node build.mjs
  *
  * 不要直接编辑 client.js —— 它是生成物。
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
-/** 合并顺序即加载顺序：常量在被引用之前初始化。 */
+/** 已经是 ESM 的叶子模块（按 import 引入，不参与拼接） */
+const MODULES = ['src/env.js', 'src/locale.js', 'src/styles.js']
+
+/** 仍然拼接的片段：合并顺序即加载顺序。 */
 const ORDER = [
-  'src/env.js',          // 常量
-  'src/locale.js',       // 中英文字典 + makeTranslate（纯数据）
   'src/model.js',
   'src/model-offline.js',        // 纯模型：时间 / 需求 / 调度 / 离线结算 / 动画映射
   'src/store-save.js',   // 存档读写 + 角色包载入
@@ -34,19 +39,62 @@ const ORDER = [
   'src/scene-parts.js',  // 家具绘制、锚点、排序
   'src/scene-render.js', // SceneSvg 合成入口
   'src/ui.js',           // 面板组件
-  'src/styles.js',       // 样式
   'src/index.js',        // 插件入口
 ]
 
-const PROLOGUE = "/**\n * 大肥鱼的家园 · Client 半。\n *\n * 分成两层：\n *   1. 纯模型（时间 / 需求 / 行为调度 / 离线结算 / 存档形状）—— 不碰 DOM、不碰 React，\n *      可以直接在 Node 里跑测试（见返回值的 __internals）。\n *   2. 表现层 —— 等距小屋 SVG、精灵动画、状态栏与交互。\n *\n * 模型只认稳定 ID（行为 ID、物件 ID、角色包动画标签），不认具体图片，\n * 所以换一套角色包或换一间屋子时，行为逻辑不用改。\n */\nwindow.__ModuleLoader__.load({\n  id: 'dsh-fishhome',\n  factory(require) {\n    const React = require('react')\n    const h = React.createElement\n    const { useState, useEffect, useRef, useMemo } = React"
-
-const CLOSING = '  },\n})\n'
-
-// 行尾统一成 LF：否则 Windows（CRLF 工作区）算出的 BUILD_REV 会和 Linux CI（LF 检出）不一致
 const normalizeEol = (text) => text.replace(/\r\n?/g, '\n')
-const body = ORDER.map((file) => normalizeEol(readFileSync(path.join(HERE, file), 'utf8')).replace(/\n$/, '')).join('\n')
-// 界面版本号：src 的短哈希，面板设置里能看到，用来判断「刷新了没有」
-const BUILD_REV = createHash('sha256').update(body).digest('hex').slice(0, 8)
+const read = (file) => normalizeEol(readFileSync(path.join(HERE, file), 'utf8')).replace(/\n$/, '')
+const body = ORDER.map(read).join('\n')
 
-writeFileSync(path.join(HERE, 'client.js'), PROLOGUE + `\n    const BUILD_REV = '${BUILD_REV}'\n` + body + '\n' + CLOSING)
-console.log('built client.js from', ORDER.length, 'fragments')
+/** 从一个 ESM 模块里取出所有导出名（用于在 factory 顶部解构） */
+function exportNames(file) {
+  const text = read(file)
+  const names = new Set()
+  for (const m of text.matchAll(/^ {4}export\s+(?:const|let|function)\s+(\w+)/gm)) names.add(m[1])
+  for (const m of text.matchAll(/^export\s+(?:const|let|function)\s+(\w+)/gm)) names.add(m[1])
+  return [...names]
+}
+
+const buildRevSource = `${MODULES.map(read).join('\n')}\n${body}`
+const BUILD_REV = createHash('sha256').update(buildRevSource).digest('hex').slice(0, 8)
+
+const envNames = exportNames('src/env.js')
+const localeNames = exportNames('src/locale.js')
+const styleNames = exportNames('src/styles.js')
+
+const entry = `import * as __env from './src/env.js'
+import * as __locale from './src/locale.js'
+import * as __styles from './src/styles.js'
+
+window.__ModuleLoader__.load({
+  id: 'dsh-fishhome',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const { useState, useEffect, useRef, useMemo } = React
+    const { ${envNames.join(', ')} } = __env
+    const { ${localeNames.join(', ')} } = __locale
+    const { ${styleNames.join(', ')} } = __styles
+    const BUILD_REV = __BUILD_REV__
+${body}
+  },
+})
+`
+
+const entryFile = path.join(HERE, '.build-entry.js')
+writeFileSync(entryFile, entry)
+try {
+  await build({
+    entryPoints: [entryFile],
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: 'es2020',
+    outfile: path.join(HERE, 'client.js'),
+    define: { __BUILD_REV__: JSON.stringify(BUILD_REV) },
+    logLevel: 'silent',
+  })
+} finally {
+  try { unlinkSync(entryFile) } catch { /* ignore */ }
+}
+console.log('built client.js from', ORDER.length, 'fragments +', MODULES.length, 'modules')

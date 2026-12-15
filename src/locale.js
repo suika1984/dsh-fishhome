@@ -2,7 +2,7 @@
      * 8. 多语言（内联字典：即使 locale 服务不可用也能显示）
      * ==================================================================== */
 
-    const ZH = {
+    export const ZH = {
       'panel.title': '家园',
       'panel.subtitle': '大肥鱼的小屋 · 跟着现实时间过日子',
       'room.title': '{name}的小屋',
@@ -385,7 +385,7 @@
       'saved.never': '还没存过',
     }
 
-    const EN = {
+    export const EN = {
       'panel.title': 'Fish Home',
       'panel.subtitle': "Big Fish's room · living on the real clock",
       'room.title': "{name}'s room",
@@ -769,20 +769,20 @@
       'saved.never': 'never saved',
     }
 
-    let localeRef = { value: 'zh' }
+    export let localeRef = { value: 'zh' }
 
-    function isZhLocale(locale) {
+    export function isZhLocale(locale) {
       return typeof locale === 'string' ? /^zh/i.test(locale) : true
     }
 
-    function readLocaleId(snapshot) {
+    export function readLocaleId(snapshot) {
       if (!snapshot) return 'zh'
       if (typeof snapshot === 'string') return snapshot
       const id = snapshot.id || snapshot.locale || snapshot.language || snapshot.current
       return typeof id === 'string' ? id : 'zh'
     }
 
-    function makeTranslate(locale) {
+    export function makeTranslate(locale) {
       const dict = isZhLocale(locale) ? ZH : EN
       const fallback = ZH
       return (key, params) => {

@@ -61,5 +61,11 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "optionalDependencies": {
+    "@esbuild/win32-x64": "0.28.2"
   }
 }

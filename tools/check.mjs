@@ -12,6 +12,7 @@
  *
  * 任何一项失败都会打印明细并以非 0 退出，方便挂了钩子再跑。
  */
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,30 +58,26 @@ if (!orderMatch) {
 const ORDER = orderMatch
   ? [...orderMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
   : []
+const modulesMatch = buildSource.match(/const MODULES = \[([\s\S]*?)\]/)
+const MODULES = modulesMatch ? [...modulesMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : []
+
 const PROLOGUE = (buildSource.match(/const PROLOGUE = ("(?:[^"\\]|\\.)*")/) || [])[1]
 const CLOSING = (buildSource.match(/const CLOSING = ('(?:[^'\\]|\\.)*')/) || [])[1]
 
-function assemble() {
+function sourceRev() {
   const normalizeEol = (text) => text.replace(/\r\n?/g, '\n')
-  const body = ORDER.map((file) => normalizeEol(readFileSync(path.join(ROOT, file), 'utf8')).replace(/\n$/, '')).join('\n')
-  // PROLOGUE / CLOSING 在源码里是 JS 字符串字面量，直接用 JSON/eval 还原
-  const prologue = PROLOGUE ? JSON.parse(PROLOGUE) : ''
-  const closing = CLOSING ? JSON.parse(CLOSING.replace(/^'/, '"').replace(/'$/, '"')) : ''
-  return `${prologue}\n${body}\n${closing}`
+  const readOne = (file) => normalizeEol(readFileSync(path.join(ROOT, file), 'utf8'))
+  const bodyText = ORDER.map((file) => readOne(file).replace(/\n$/, '')).join('\n')
+  const modulesText = MODULES.map((file) => readOne(file).replace(/\n$/, '')).join('\n')
+  return createHash('sha256').update(`${modulesText}\n${bodyText}`).digest('hex').slice(0, 8)
 }
 
-let bundle = ''
-try {
-  bundle = assemble()
-} catch (error) {
-  fail('构建', `拼装 src/ 失败：${error.message}`)
-}
-if (bundle !== '') {
+{
   const onDiskRawRaw = existsSync(path.join(ROOT, 'client.js')) ? readFileSync(path.join(ROOT, 'client.js'), 'utf8') : ''
-  const onDiskRaw = onDiskRawRaw.replace(/\r\n?/g, '\n')
-  // build.mjs 会注入一行 BUILD_REV（src 的哈希），这里剥掉再比，否则永远不一致
-  const onDisk = onDiskRaw.replace(/^ {4}const BUILD_REV = '[0-9a-f]{8}'\n/m, '')
-  if (onDisk !== bundle) fail('构建', 'client.js 与 src/ 不一致，跑一下 node build.mjs')
+  const diskRev = (onDiskRawRaw.match(/const BUILD_REV = ['"]([0-9a-f]{8})['"]/) || [])[1]
+  let want = ''
+  try { want = sourceRev() } catch (error) { fail('构建', `计算源码版本失败：${error.message}`) }
+  if (!diskRev || !want || diskRev !== want) fail('构建', 'client.js 与 src/ 不一致，跑一下 node build.mjs')
   else notes.push('client.js 与 src/ 一致 ✓')
 }
 
@@ -89,7 +86,7 @@ if (bundle !== '') {
 const outOfOrder = readdirSync(SRC)
   .filter((name) => name.endsWith('.js'))
   .map((name) => `src/${name}`)
-  .filter((file) => !ORDER.includes(file))
+  .filter((file) => !ORDER.includes(file) && !MODULES.includes(file))
 for (const file of outOfOrder) fail('片段', `${file} 没有被 build.mjs 的 ORDER 收录，构建时会被静默丢掉`)
 for (const file of ORDER) {
   if (!existsSync(path.join(ROOT, file))) fail('片段', `ORDER 里的 ${file} 不存在`)
@@ -137,6 +134,9 @@ for (const [key, files] of usedKeys) {
 const MAPS = ['bedroom', 'living', 'garden']
 
 /* ---------------------------------------------------------------- 死代码 */
+
+// 死代码分析基于打包后的 client.js（esbuild 输出，函数名不被压缩）
+const bundle = existsSync(path.join(ROOT, 'client.js')) ? readFileSync(path.join(ROOT, 'client.js'), 'utf8') : ''
 
 if (bundle !== '') {
   const internals = (bundle.match(/__internals\s*:\s*\{([\s\S]*?)\n\s{4}\}/) || [])[1] || ''
@@ -357,6 +357,27 @@ try {
     })
   }
 } catch (error) { console.warn('[旧 id 后缀检查] 跳过：' + (error && error.message)) }
+
+
+/* ---- 作用域安全检查（只告警）：局部变量遮蔽全局帮助函数（h/t/ROUTE 等）----
+ * 拼接成单作用域的构建里，函数内部再声明 `const h = ...` 会让后面的 h('g', …) 报
+ * 「h is not a function」——之前踩过一次，这里提前提示。
+ */
+try {
+  const HELPERS = ['h', 't', 'ROUTE', 'BEHAVIORS', 'BEHAVIOR_BY_ID']
+  for (const file of readdirSync(path.join(ROOT, 'src'))) {
+    if (!file.endsWith('.js')) continue
+    const lines2 = readFileSync(path.join(ROOT, 'src', file), 'utf8').split('\n')
+    lines2.forEach((line, idx) => {
+      for (const name of HELPERS) {
+        const re = new RegExp(`^\\s{2,}(const|let|var|function)\\s+${name}\\s*=?\\s*[=({]`)
+        if (re.test(line) && /=\s*[^=]/.test(line.replace(/^.*?(const|let|var)\s+/, ''))) {
+          warnings.push(`[作用域] ${file}:${idx + 1} 声明了同名局部变量 ${name}，会遮蔽全局 ${name}`)
+        }
+      }
+    })
+  }
+} catch (error) { console.warn('[作用域检查] 跳过：' + (error && error.message)) }
 
 /* ---------------------------------------------------------------- 输出 */
 

@@ -2253,5 +2253,4 @@
         h('div', { className: 'fh-scroll' }, body),
       )
     }
-
-
+    runtime.CharacterNode = CharacterNode

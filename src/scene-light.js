@@ -1,3 +1,11 @@
+import { runtime } from './runtime.js'
+import * as __model from './model.js'
+const { clampNumber } = __model
+import * as __scene_geom from './scene-geom.js'
+const { points, project } = __scene_geom
+import * as __scene_data from './scene-data.js'
+const { geom } = __scene_data
+
     /* ======================================================================
      * 光影：窗光、屏幕光（TVGlow）、时段色、文案与按钮归一化
      * ==================================================================== */
@@ -7,7 +15,7 @@
      * 这样墙上不用硬画一扇窗，也能读出「右边有光」。
      */
     // 不同时段的光色：早上偏暖黄、正午偏白、傍晚偏橙
-    const DAYLIGHT_TINTS = {
+    export const DAYLIGHT_TINTS = {
       dawn: '#ffd0a2',
       morning: '#fff0c8',
       noon: '#fffbe4',
@@ -17,20 +25,20 @@
       deepNight: '#8fa6d6',
     }
 
-    function windowLightColor(spec, period) {
+    export function windowLightColor(spec, period) {
       if (spec && typeof spec.color === 'string' && spec.color !== '') return spec.color
       return DAYLIGHT_TINTS[period] || '#ffe9c4'
     }
 
-    function WindowLight(props) {
+    export function WindowLight(props) {
       const { specs, day, period } = props
       const list = Array.isArray(specs) ? specs : (specs ? [specs] : [])
       if (list.length === 0 || !Number.isFinite(day) || day < 0.12) return null
-      return h('g', { className: 'fh-window-lights', pointerEvents: 'none' },
+      return runtime.h('g', { className: 'fh-window-lights', pointerEvents: 'none' },
         list.map((spec, index) => renderWindowLight(spec, day, period, index)))
     }
 
-    function renderWindowLight(spec, day, period, index) {
+    export function renderWindowLight(spec, day, period, index) {
       if (!spec || typeof spec !== 'object') return null
       const color = windowLightColor(spec, period)
       const fromRight = spec.from !== 'left'
@@ -50,17 +58,17 @@
         [center - half + skew, Math.min(rows, near + reach)],
       ]
       const alpha = (0.16 + day * 0.4) * clampNumber(spec.alpha, 0, 1, 0.55)
-      return h(
+      return runtime.h(
         'g',
         { className: 'fh-window-light', pointerEvents: 'none' },
-        h('polygon', {
+        runtime.h('polygon', {
           points: points(quad.map(([fx, fy]) => project(fx, fy))),
           fill: color,
           opacity: alpha,
           filter: 'url(#fh-soft)',
         }),
         // 光打在墙面上的那一小块：贴着墙脚、往上一小截
-        h('polygon', {
+        runtime.h('polygon', {
           points: points([
             project(quad[0][0], near),
             project(quad[1][0], near),
@@ -84,7 +92,7 @@
      *
      * spec = { screen:[x,y,w,h] 屏幕在家具 rect 里的比例, width, reach, alpha }
      */
-    function TVGlow(props) {
+    export function TVGlow(props) {
       const { spec, rect, on, day, roomLit } = props
       if (!on || !spec || !Array.isArray(rect)) return null
       const ratio = Array.isArray(spec.screen) && spec.screen.length === 4
@@ -119,17 +127,17 @@
         project(gfx - halfW * 1.3, gfy + reach),
       ].map((pt) => [pt[0] + offX, pt[1] + offY])
       const halo = Math.max(sw, sh) * 0.7
-      return h('g', { className: 'fh-tv-glow', pointerEvents: 'none' },
+      return runtime.h('g', { className: 'fh-tv-glow', pointerEvents: 'none' },
         // 地面光池
-        h('polygon', { points: points(pool), fill: '#eef4ff', opacity: alpha * 0.85, filter: 'url(#fh-soft)' }),
+        runtime.h('polygon', { points: points(pool), fill: '#eef4ff', opacity: alpha * 0.85, filter: 'url(#fh-soft)' }),
         // 屏幕光晕（绑在屏幕中心）
-        h('ellipse', { cx: scx, cy: scy, rx: halo, ry: halo * 0.8, fill: 'url(#fh-tv-halo)', opacity: Math.min(0.95, alpha * 1.25) }),
+        runtime.h('ellipse', { cx: scx, cy: scy, rx: halo, ry: halo * 0.8, fill: 'url(#fh-tv-halo)', opacity: Math.min(0.95, alpha * 1.25) }),
         // 屏幕表面的一层提亮，看起来像「真的在发光」
-        h('rect', { x: sx, y: sy, width: sw, height: sh, fill: '#ffffff', opacity: Math.min(0.35, alpha * 0.45) }),
+        runtime.h('rect', { x: sx, y: sy, width: sw, height: sh, fill: '#ffffff', opacity: Math.min(0.35, alpha * 0.45) }),
       )
     }
     /** 场景数据里的文字：字符串原样返回，{zh,en} 按当前语言取 */
-    function localizeText(text, locale) {
+    export function localizeText(text, locale) {
       if (typeof text === 'string') return text
       if (!text || typeof text !== 'object') return ''
       const lang = locale === 'en' ? 'en' : 'zh'

@@ -35,14 +35,14 @@ const MODULES = [
   'src/store-scene.js',
   'src/store-edit.js',
   'src/store-view.js',
+'src/scene-art.js',
+'src/scene-light.js',
+'src/scene-parts.js',
+'src/scene-render.js',
 ]
 
 /** 仍然拼接的片段：合并顺序即加载顺序。 */
 const ORDER = [
-  'src/scene-art.js',    // 内置画法 preset
-  'src/scene-light.js',  // 光影（窗光 / 屏幕光）
-  'src/scene-parts.js',  // 家具绘制、锚点、排序
-  'src/scene-render.js', // SceneSvg 合成入口
   'src/ui.js',           // 面板组件
   'src/index.js',        // 插件入口
 ]
@@ -79,6 +79,8 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useRef, useMemo } = React
 ${moduleDestructure}
     runtime.h = h
+    runtime.useState = useState
+    runtime.useEffect = useEffect
     const BUILD_REV = __BUILD_REV__
 ${body}
   },

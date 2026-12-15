@@ -10,7 +10,7 @@
   __export(runtime_exports, {
     runtime: () => runtime
   });
-  var runtime = { h: null, t: null };
+  var runtime = { h: null, t: null, useState: null, useEffect: null, useRef: null, useMemo: null, useCallback: null };
 
   // src/env.js
   var env_exports = {};
@@ -2093,17 +2093,17 @@
     const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase));
     const side = info.waxing ? 1 : -1;
     const bulge = info.illumination < 0.5 ? 1 : -1;
-    const points2 = [];
+    const points4 = [];
     for (let i = 0; i <= N; i += 1) {
       const t = -Math.PI / 2 + Math.PI * i / N;
-      points2.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
+      points4.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
     }
     for (let i = N; i >= 0; i -= 1) {
       const t = -Math.PI / 2 + Math.PI * i / N;
       const dy = Math.sin(t);
-      points2.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
+      points4.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
     }
-    return `M${points2.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
+    return `M${points4.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
   }
   function daylight(hour) {
     const x = (hour - 6) / 12;
@@ -5407,6 +5407,1743 @@
   };
   Object.assign(HomeStore5.prototype, VIEW_METHODS);
 
+  // src/scene-art.js
+  var scene_art_exports = {};
+  __export(scene_art_exports, {
+    Backdrop: () => Backdrop,
+    BackgroundDefs: () => BackgroundDefs,
+    DeskGlow: () => DeskGlow,
+    DeskView: () => DeskView,
+    NIGHT_LAMP: () => NIGHT_LAMP,
+    NightLampGlow: () => NightLampGlow,
+    NightLampView: () => NightLampView,
+    PlantView: () => PlantView,
+    RoomDefs: () => RoomDefs,
+    RugView: () => RugView,
+    ShelfView: () => ShelfView,
+    texturePattern: () => texturePattern
+  });
+  var { ROUTE: ROUTE8 } = env_exports;
+  var { clamp01: clamp013, clampNumber: clampNumber6 } = model_exports;
+  var { PALETTE: PALETTE2, gradientVector: gradientVector2, isoBox: isoBox2, points: points2, project: project3, raise: raise2 } = scene_geom_exports;
+  var { bgRef: bgRef2, geom: geom4 } = scene_data_exports;
+  function BackgroundDefs() {
+    const bg = bgRef2.value;
+    return bg.layers.map((layer) => {
+      const fill = layer.fill && typeof layer.fill === "object" ? layer.fill : {};
+      const stops = Array.isArray(fill.stops) && fill.stops.length > 0 ? fill.stops : [{ at: 0, color: "#ffffff" }, { at: 1, color: "#dddddd" }];
+      return runtime.h(
+        "linearGradient",
+        { key: `bg-${layer.id}`, id: `fh-bg-${layer.id}`, ...gradientVector2(fill.angle) },
+        stops.map((stop, index) => runtime.h("stop", {
+          key: index,
+          offset: `${clamp013(Number(stop.at) || 0) * 100}%`,
+          stopColor: typeof stop.color === "string" ? stop.color : "#cccccc"
+        }))
+      );
+    });
+  }
+  function texturePattern(layer) {
+    const tile = layer && layer.tile && typeof layer.tile === "object" ? layer.tile : null;
+    if (!tile || typeof tile.art !== "string" || tile.art === "") return null;
+    const size = Array.isArray(tile.size) ? tile.size.map(Number) : [];
+    const tw = Number.isFinite(size[0]) && size[0] > 0.1 ? size[0] : 2;
+    const th = Number.isFinite(size[1]) && size[1] > 0.1 ? size[1] : 2;
+    const kx = geom4.kx;
+    const ky = geom4.ky;
+    const side = layer.side === "fx0" ? -1 : 1;
+    const transform = layer.kind === "floor" ? `matrix(${kx} ${ky} ${-kx} ${ky} 0 0)` : `matrix(${side * kx} ${ky} 0 -1 ${geom4.cx} ${geom4.cy})`;
+    return runtime.h(
+      "pattern",
+      {
+        key: `tex-${layer.id}`,
+        id: `fh-tex-${layer.id}`,
+        patternUnits: "userSpaceOnUse",
+        width: tw,
+        height: th,
+        patternTransform: transform
+      },
+      runtime.h("image", {
+        href: `${ROUTE8}/pack/${encodeURIComponent(tile.art)}`,
+        x: 0,
+        y: 0,
+        width: tw,
+        height: th,
+        preserveAspectRatio: "none"
+      })
+    );
+  }
+  function RoomDefs() {
+    return runtime.h(
+      "defs",
+      null,
+      BackgroundDefs(),
+      (bgRef2.value.layers || []).map((layer) => texturePattern(layer)),
+      runtime.h(
+        "radialGradient",
+        { id: "fh-shadow" },
+        runtime.h("stop", { offset: "0%", stopColor: "#000000", stopOpacity: 0.35 }),
+        runtime.h("stop", { offset: "100%", stopColor: "#000000", stopOpacity: 0 })
+      ),
+      runtime.h(
+        "radialGradient",
+        { id: "fh-lamp-glow" },
+        runtime.h("stop", { offset: "0%", stopColor: "#ffd79a", stopOpacity: 0.95 }),
+        runtime.h("stop", { offset: "100%", stopColor: "#ffd79a", stopOpacity: 0 })
+      ),
+      // 电视屏幕的光晕：冷白偏蓝，中心亮边缘散
+      runtime.h(
+        "radialGradient",
+        { id: "fh-tv-halo" },
+        runtime.h("stop", { offset: "0%", stopColor: "#ffffff", stopOpacity: 0.9 }),
+        runtime.h("stop", { offset: "45%", stopColor: "#dbe9ff", stopOpacity: 0.45 }),
+        runtime.h("stop", { offset: "100%", stopColor: "#cfe0ff", stopOpacity: 0 })
+      ),
+      runtime.h(
+        "radialGradient",
+        { id: "fh-moon-light" },
+        runtime.h("stop", { offset: "0%", stopColor: "#eaf2ff", stopOpacity: 0.75 }),
+        runtime.h("stop", { offset: "45%", stopColor: "#cfe0ff", stopOpacity: 0.28 }),
+        runtime.h("stop", { offset: "100%", stopColor: "#cfe0ff", stopOpacity: 0 })
+      ),
+      runtime.h(
+        "radialGradient",
+        { id: "fh-sun-light" },
+        runtime.h("stop", { offset: "0%", stopColor: "#fff0c9", stopOpacity: 0.85 }),
+        runtime.h("stop", { offset: "100%", stopColor: "#fff0c9", stopOpacity: 0 })
+      ),
+      // 房间灯（吸顶灯）的暖光池：夜里开灯时铺满屋子
+      runtime.h(
+        "radialGradient",
+        { id: "fh-room-light" },
+        runtime.h("stop", { offset: "0%", stopColor: "#fff1d2", stopOpacity: 0.5 }),
+        runtime.h("stop", { offset: "58%", stopColor: "#ffd9a6", stopOpacity: 0.16 }),
+        runtime.h("stop", { offset: "100%", stopColor: "#ffd9a6", stopOpacity: 0 })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-dawn", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#5d5a86" }),
+        runtime.h("stop", { offset: "55%", stopColor: "#d79a86" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#f4cda2" })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-morning", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#5c9bd8" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#e9f4fb" })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-noon", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#2f7ccd" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#d8ecfa" })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-afternoon", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#3d87d8" }),
+        runtime.h("stop", { offset: "70%", stopColor: "#8fc4ec" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#d9ecf9" })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-evening", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#5d4e78" }),
+        runtime.h("stop", { offset: "60%", stopColor: "#dd9a83" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#f6cfa2" })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-night", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#1b2444" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#3b4775" })
+      ),
+      runtime.h(
+        "linearGradient",
+        { id: "fh-sky-deepNight", x1: "0", y1: "0", x2: "0", y2: "1" },
+        runtime.h("stop", { offset: "0%", stopColor: "#131a33" }),
+        runtime.h("stop", { offset: "100%", stopColor: "#26305a" })
+      ),
+      runtime.h(
+        "filter",
+        { id: "fh-soft", x: "-20%", y: "-20%", width: "140%", height: "140%" },
+        runtime.h("feGaussianBlur", { stdDeviation: 9 })
+      )
+    );
+  }
+  function Backdrop() {
+    const bg = bgRef2.value;
+    const cols = geom4.cols;
+    const rows = geom4.rows;
+    const a = project3(0, 0);
+    const b = project3(cols, 0);
+    const c = project3(cols, rows);
+    const d = project3(0, rows);
+    const up = (p, dy) => [p[0], p[1] - dy];
+    const ordered = (bg.renderOrder || []).map((id) => bg.layers.find((layer) => layer.id === id)).filter(Boolean);
+    const out = [];
+    for (const layer of ordered) {
+      if (layer.kind === "floor") {
+        out.push(runtime.h("polygon", {
+          key: `${layer.id}-fill`,
+          points: points2([a, b, c, d]),
+          fill: `url(#fh-bg-${layer.id})`
+        }));
+        if (layer.tile && typeof layer.tile.art === "string" && layer.tile.art !== "") {
+          out.push(runtime.h("polygon", {
+            key: `${layer.id}-tex`,
+            points: points2([a, b, c, d]),
+            fill: `url(#fh-tex-${layer.id})`
+          }));
+        }
+        const grid = layer.grid && typeof layer.grid === "object" ? layer.grid : null;
+        if (grid) {
+          const step = clampNumber6(grid.step, 0.5, 8, 1);
+          const color = typeof grid.color === "string" ? grid.color : "#b89f7c";
+          const opacity = clampNumber6(grid.opacity, 0, 1, 0.35);
+          const lines = [];
+          for (let fx = step; fx < cols - 1e-3; fx += step) {
+            lines.push(runtime.h("line", {
+              key: `gx-${fx.toFixed(2)}`,
+              x1: project3(fx, 0)[0],
+              y1: project3(fx, 0)[1],
+              x2: project3(fx, rows)[0],
+              y2: project3(fx, rows)[1],
+              stroke: color,
+              strokeWidth: 1,
+              opacity
+            }));
+          }
+          for (let fy = step; fy < rows - 1e-3; fy += step) {
+            lines.push(runtime.h("line", {
+              key: `gy-${fy.toFixed(2)}`,
+              x1: project3(0, fy)[0],
+              y1: project3(0, fy)[1],
+              x2: project3(cols, fy)[0],
+              y2: project3(cols, fy)[1],
+              stroke: color,
+              strokeWidth: 1,
+              opacity: opacity * 0.62
+            }));
+          }
+          out.push(runtime.h("g", { key: `${layer.id}-grid`, pointerEvents: "none" }, lines));
+        }
+        continue;
+      }
+      if (layer.kind === "wall") {
+        const height = clampNumber6(layer.height, 40, 1600, geom4.wall);
+        const quad = layer.side === "fx0" ? [a, d, up(d, height), up(a, height)] : [a, b, up(b, height), up(a, height)];
+        out.push(runtime.h("polygon", {
+          key: `${layer.id}-fill`,
+          points: points2(quad),
+          fill: `url(#fh-bg-${layer.id})`
+        }));
+        if (layer.tile && typeof layer.tile.art === "string" && layer.tile.art !== "") {
+          out.push(runtime.h("polygon", {
+            key: `${layer.id}-tex`,
+            points: points2(quad),
+            fill: `url(#fh-tex-${layer.id})`
+          }));
+        }
+        const trim = layer.trim && typeof layer.trim === "object" ? layer.trim : {};
+        const base = trim.base;
+        if (base && typeof base.color === "string") {
+          const baseH = clampNumber6(base.height, 2, 40, 9);
+          out.push(runtime.h("polyline", {
+            key: `${layer.id}-base`,
+            points: points2(layer.side === "fx0" ? [up(a, 8), up(d, 8), d] : [up(a, 8), up(b, 8), b]),
+            fill: "none",
+            stroke: base.color,
+            strokeWidth: baseH,
+            opacity: 0.9
+          }));
+        }
+        const top = trim.top;
+        if (top && typeof top.color === "string") {
+          const topH = clampNumber6(top.height, 2, 60, 18);
+          const dy = height - topH - 8;
+          out.push(runtime.h("polyline", {
+            key: `${layer.id}-beam`,
+            points: points2(layer.side === "fx0" ? [up(a, dy), up(d, dy)] : [up(a, dy), up(b, dy)]),
+            fill: "none",
+            stroke: top.color,
+            strokeWidth: topH,
+            strokeLinecap: "round"
+          }));
+        }
+      }
+    }
+    const rightWall = bg.layers.find((layer) => layer.kind === "wall" && layer.side === "fy0");
+    const rightTop = rightWall && rightWall.trim && rightWall.trim.top;
+    if (rightTop && typeof rightTop.color === "string") {
+      const rightHeight = clampNumber6(rightWall && rightWall.height, 40, 500, geom4.wall);
+      out.push(runtime.h("polygon", {
+        key: "corner",
+        points: points2([
+          up(a, rightHeight - 40),
+          up(a, rightHeight - 12),
+          [up(a, rightHeight - 12)[0] + 12, up(a, rightHeight - 12)[1]],
+          [up(a, rightHeight - 40)[0] + 12, up(a, rightHeight - 40)[1]]
+        ]),
+        fill: rightTop.color
+      }));
+    }
+    return runtime.h("g", { className: "fh-backdrop" }, out);
+  }
+  function DeskView(props) {
+    const { lamp, glow } = props;
+    const lampBase = project3(2, 5.6);
+    return runtime.h(
+      "g",
+      { className: "fh-desk" },
+      isoBox2(0.5, 2.6, 2.5, 6.4, 64, { top: PALETTE2.woodTop, right: PALETTE2.woodRight, left: PALETTE2.woodLeft }),
+      // 桌腿
+      runtime.h("rect", {
+        x: project3(0.7, 6.4)[0] - 3,
+        y: project3(0.7, 6.4)[1] - 62,
+        width: 6,
+        height: 62,
+        fill: PALETTE2.woodLeft,
+        opacity: 0.85
+      }),
+      // 笔记本
+      isoBox2(0.95, 3.5, 1.85, 4.3, 74, { top: "#4a4550", right: "#38333f", left: "#2c2734" }),
+      runtime.h("polygon", {
+        points: points2([
+          raise2(project3(1, 3.5), 78),
+          raise2(project3(1.8, 3.5), 78),
+          raise2(project3(1.8, 3.5), 116),
+          raise2(project3(1, 3.5), 116)
+        ]),
+        fill: PALETTE2.screen,
+        stroke: "#4a4550",
+        strokeWidth: 2
+      }),
+      // 书
+      isoBox2(0.75, 4.9, 1.45, 5.5, 72, { top: "#c9a06f", right: "#a8825a", left: "#8a6a48" }),
+      isoBox2(0.8, 4.96, 1.4, 5.44, 82, { top: "#8f9bd0", right: "#7883b6", left: "#626c9b" }),
+      // 马克杯
+      runtime.h("circle", {
+        cx: project3(2.1, 4.4)[0],
+        cy: raise2(project3(2.1, 4.4), 68)[1],
+        r: 7,
+        fill: "#f2ece0",
+        stroke: "#c7b49b",
+        strokeWidth: 1.5
+      }),
+      // 台灯（矢量：灯杆 + 灯罩，开灯时亮）；光晕单独渲染在环境光之上
+      runtime.h("rect", {
+        x: lampBase[0] - 2,
+        y: lampBase[1] - 78,
+        width: 4,
+        height: 78,
+        fill: PALETTE2.metal
+      }),
+      runtime.h("polygon", {
+        points: points2([
+          [lampBase[0] - 22, lampBase[1] - 74],
+          [lampBase[0] + 22, lampBase[1] - 74],
+          [lampBase[0] + 13, lampBase[1] - 96],
+          [lampBase[0] - 13, lampBase[1] - 96]
+        ]),
+        fill: lamp ? "#f7d79b" : "#b9a48c",
+        stroke: "#8a7358",
+        strokeWidth: 1.5
+      })
+    );
+  }
+  function DeskGlow(props) {
+    const { lamp, glow } = props;
+    if (!lamp) return null;
+    const lampBase = project3(2, 5.6);
+    return runtime.h(
+      "g",
+      { className: "fh-light-source" },
+      runtime.h("ellipse", {
+        cx: lampBase[0],
+        cy: lampBase[1] - 62,
+        rx: 120,
+        ry: 62,
+        fill: "url(#fh-lamp-glow)",
+        opacity: 0.55
+      }),
+      glow ? runtime.h("ellipse", {
+        cx: project3(1.8, 5.6)[0],
+        cy: project3(1.8, 5.6)[1] + 8,
+        rx: 140,
+        ry: 62,
+        fill: "url(#fh-lamp-glow)",
+        opacity: 0.22
+      }) : null
+    );
+  }
+  var NIGHT_LAMP = {
+    off: `${ROUTE8}/pack/lamp-off.png`,
+    on: `${ROUTE8}/pack/lamp-on.png`,
+    x: 848,
+    y: 352,
+    width: 72,
+    height: 128,
+    skew: 0
+  };
+  function NightLampView(props) {
+    const { lamp } = props;
+    const { off, on, x, y, width, height, skew } = NIGHT_LAMP;
+    return runtime.h(
+      "g",
+      { className: "fh-nightstand" },
+      runtime.h(
+        "g",
+        { transform: `translate(${x}, ${y}) skewY(${(Math.atan(skew) * 180 / Math.PI).toFixed(3)})` },
+        runtime.h("image", {
+          href: off,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          preserveAspectRatio: "none",
+          className: "fh-lamp-img",
+          style: { opacity: lamp ? 0 : 1 }
+        }),
+        runtime.h("image", {
+          href: on,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          preserveAspectRatio: "none",
+          className: "fh-lamp-img",
+          style: { opacity: lamp ? 1 : 0 }
+        })
+      )
+    );
+  }
+  function NightLampGlow(props) {
+    const { lamp } = props;
+    if (!lamp) return null;
+    const { x, y, width, height } = NIGHT_LAMP;
+    return runtime.h(
+      "g",
+      { className: "fh-light-source" },
+      runtime.h("ellipse", {
+        cx: x + width / 2,
+        cy: y + height * 0.28,
+        rx: 96,
+        ry: 58,
+        fill: "url(#fh-lamp-glow)",
+        opacity: 0.55
+      })
+    );
+  }
+  function ShelfView() {
+    return runtime.h(
+      "g",
+      { className: "fh-shelf" },
+      isoBox2(0.5, 8.6, 2.3, 10.2, 148, { top: PALETTE2.woodTop, right: PALETTE2.woodRight, left: PALETTE2.woodLeft }),
+      runtime.h("polygon", {
+        points: points2([
+          raise2(project3(0.5, 10.2), 146),
+          raise2(project3(2.3, 10.2), 146),
+          raise2(project3(2.3, 10.2), 4),
+          raise2(project3(0.5, 10.2), 4)
+        ]),
+        fill: "#5d4530",
+        opacity: 0.5
+      }),
+      [44, 84, 124].map((dy) => runtime.h("line", {
+        key: `shelf-${dy}`,
+        x1: raise2(project3(0.5, 10.2), dy)[0],
+        y1: raise2(project3(0.5, 10.2), dy)[1],
+        x2: raise2(project3(2.3, 10.2), dy)[0],
+        y2: raise2(project3(2.3, 10.2), dy)[1],
+        stroke: "#6b4e34",
+        strokeWidth: 3
+      })),
+      [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+        const fx = 0.72 + i % 4 * 0.36;
+        const dy = 14 + Math.floor(i / 4) * 40;
+        const p = raise2(project3(fx, 10.2), dy);
+        return runtime.h("rect", {
+          key: `book-${i}`,
+          x: p[0] - 4,
+          y: p[1] - 24,
+          width: 8,
+          height: 24,
+          rx: 1,
+          fill: ["#e0a98f", "#9fb6d8", "#a9c49a", "#d3b0d0", "#e6cb92", "#8fc0bc", "#d99a9a", "#b0b6d8"][i % 8]
+        });
+      })
+    );
+  }
+  function RugView() {
+    return runtime.h(
+      "g",
+      null,
+      runtime.h("polygon", {
+        points: points2([project3(2.4, 8.8), project3(6.4, 8.8), project3(6.4, 12.4), project3(2.4, 12.4)]),
+        fill: PALETTE2.rug,
+        opacity: 0.85,
+        stroke: PALETTE2.rugDark,
+        strokeWidth: 2
+      }),
+      runtime.h("polygon", {
+        points: points2([project3(2.9, 9.3), project3(5.9, 9.3), project3(5.9, 11.9), project3(2.9, 11.9)]),
+        fill: "none",
+        stroke: "#efdfc2",
+        strokeWidth: 2,
+        opacity: 0.7
+      })
+    );
+  }
+  function PlantView() {
+    const p = project3(10.85, 6.05);
+    return runtime.h(
+      "g",
+      { className: "fh-plant" },
+      isoBox2(10.4, 5.6, 11.3, 6.5, 32, { top: "#c98c6c", right: "#a9714f", left: "#8b5c3f" }),
+      runtime.h("path", {
+        d: `M ${p[0]} ${p[1] - 32} C ${p[0] - 27} ${p[1] - 72} ${p[0] - 10} ${p[1] - 98} ${p[0] + 4} ${p[1] - 76} C ${p[0] + 18} ${p[1] - 102} ${p[0] + 31} ${p[1] - 68} ${p[0] + 6} ${p[1] - 42} Z`,
+        fill: PALETTE2.plant
+      }),
+      runtime.h("path", {
+        d: `M ${p[0] + 2} ${p[1] - 34} C ${p[0] - 10} ${p[1] - 48} ${p[0] - 31} ${p[1] - 56} ${p[0] - 25} ${p[1] - 38} Z`,
+        fill: PALETTE2.plantDark
+      })
+    );
+  }
+
+  // src/scene-light.js
+  var scene_light_exports = {};
+  __export(scene_light_exports, {
+    DAYLIGHT_TINTS: () => DAYLIGHT_TINTS,
+    TVGlow: () => TVGlow,
+    WindowLight: () => WindowLight,
+    localizeText: () => localizeText,
+    renderWindowLight: () => renderWindowLight,
+    windowLightColor: () => windowLightColor
+  });
+  var { clampNumber: clampNumber7 } = model_exports;
+  var { points: points3, project: project4 } = scene_geom_exports;
+  var { geom: geom5 } = scene_data_exports;
+  var DAYLIGHT_TINTS = {
+    dawn: "#ffd0a2",
+    morning: "#fff0c8",
+    noon: "#fffbe4",
+    afternoon: "#ffeecb",
+    evening: "#ffb27a",
+    night: "#9db4e0",
+    deepNight: "#8fa6d6"
+  };
+  function windowLightColor(spec, period) {
+    if (spec && typeof spec.color === "string" && spec.color !== "") return spec.color;
+    return DAYLIGHT_TINTS[period] || "#ffe9c4";
+  }
+  function WindowLight(props) {
+    const { specs, day, period } = props;
+    const list = Array.isArray(specs) ? specs : specs ? [specs] : [];
+    if (list.length === 0 || !Number.isFinite(day) || day < 0.12) return null;
+    return runtime.h(
+      "g",
+      { className: "fh-window-lights", pointerEvents: "none" },
+      list.map((spec, index) => renderWindowLight(spec, day, period, index))
+    );
+  }
+  function renderWindowLight(spec, day, period, index) {
+    if (!spec || typeof spec !== "object") return null;
+    const color = windowLightColor(spec, period);
+    const fromRight = spec.from !== "left";
+    const cols = geom5.cols;
+    const rows = geom5.rows;
+    const at = clampNumber7(spec.at, 0, 1, 0.62);
+    const spread = clampNumber7(spec.spread, 0.5, 16, 3);
+    const reach = clampNumber7(spec.reach, 0.5, rows, 2.8);
+    const skew = clampNumber7(spec.skew, -3, 3, fromRight ? 0.9 : -0.9);
+    const center = fromRight ? at * cols : (1 - at) * cols;
+    const half = spread / 2;
+    const near = 0.12;
+    const quad = [
+      [center - half, near],
+      [center + half, near],
+      [center + half + skew, Math.min(rows, near + reach)],
+      [center - half + skew, Math.min(rows, near + reach)]
+    ];
+    const alpha = (0.16 + day * 0.4) * clampNumber7(spec.alpha, 0, 1, 0.55);
+    return runtime.h(
+      "g",
+      { className: "fh-window-light", pointerEvents: "none" },
+      runtime.h("polygon", {
+        points: points3(quad.map(([fx, fy]) => project4(fx, fy))),
+        fill: color,
+        opacity: alpha,
+        filter: "url(#fh-soft)"
+      }),
+      // 光打在墙面上的那一小块：贴着墙脚、往上一小截
+      runtime.h("polygon", {
+        points: points3([
+          project4(quad[0][0], near),
+          project4(quad[1][0], near),
+          [project4(quad[1][0], near)[0], project4(quad[1][0], near)[1] - clampNumber7(spec.wallGlow, 0, 300, 90)],
+          [project4(quad[0][0], near)[0], project4(quad[0][0], near)[1] - clampNumber7(spec.wallGlow, 0, 300, 90)]
+        ]),
+        fill: color,
+        opacity: alpha * 0.55,
+        filter: "url(#fh-soft)"
+      })
+    );
+  }
+  function TVGlow(props) {
+    const { spec, rect, on, day, roomLit } = props;
+    if (!on || !spec || !Array.isArray(rect)) return null;
+    const ratio = Array.isArray(spec.screen) && spec.screen.length === 4 ? spec.screen.map((v) => clampNumber7(v, 0, 1, 0)) : [0.22, 0.02, 0.58, 0.46];
+    const sx = rect[0] + rect[2] * ratio[0];
+    const sy = rect[1] + rect[3] * ratio[1];
+    const sw = Math.max(8, rect[2] * ratio[2]);
+    const sh = Math.max(8, rect[3] * ratio[3]);
+    const scx = sx + sw / 2;
+    const scy = sy + sh / 2;
+    const night = 1 - clampNumber7(day, 0, 1, 1);
+    const baseAlpha = clampNumber7(spec.alpha, 0, 1, 0.55);
+    const alpha = baseAlpha * (0.05 + night * 0.95) * (roomLit ? 0.45 : 1);
+    if (alpha <= 0.01) return null;
+    const bx = rect[0] + rect[2] / 2;
+    const by = rect[1] + rect[3];
+    const gfx = ((bx - geom5.cx) / geom5.kx + (by - geom5.cy) / geom5.ky) / 2;
+    const gfy = ((by - geom5.cy) / geom5.ky - (bx - geom5.cx) / geom5.kx) / 2;
+    const halfW = clampNumber7(spec.width, 0.2, 12, sw / geom5.kx * 0.75);
+    const reach = clampNumber7(spec.reach, 0.3, 10, 2.4);
+    const offX = Array.isArray(spec.offset) ? clampNumber7(spec.offset[0], -600, 600, 0) : 0;
+    const offY = Array.isArray(spec.offset) ? clampNumber7(spec.offset[1], -600, 600, 0) : 0;
+    const pool = [
+      project4(gfx - halfW, Math.max(0, gfy - 0.1)),
+      project4(gfx + halfW, Math.max(0, gfy - 0.1)),
+      project4(gfx + halfW * 1.3, gfy + reach),
+      project4(gfx - halfW * 1.3, gfy + reach)
+    ].map((pt) => [pt[0] + offX, pt[1] + offY]);
+    const halo = Math.max(sw, sh) * 0.7;
+    return runtime.h(
+      "g",
+      { className: "fh-tv-glow", pointerEvents: "none" },
+      // 地面光池
+      runtime.h("polygon", { points: points3(pool), fill: "#eef4ff", opacity: alpha * 0.85, filter: "url(#fh-soft)" }),
+      // 屏幕光晕（绑在屏幕中心）
+      runtime.h("ellipse", { cx: scx, cy: scy, rx: halo, ry: halo * 0.8, fill: "url(#fh-tv-halo)", opacity: Math.min(0.95, alpha * 1.25) }),
+      // 屏幕表面的一层提亮，看起来像「真的在发光」
+      runtime.h("rect", { x: sx, y: sy, width: sw, height: sh, fill: "#ffffff", opacity: Math.min(0.35, alpha * 0.45) })
+    );
+  }
+  function localizeText(text, locale) {
+    if (typeof text === "string") return text;
+    if (!text || typeof text !== "object") return "";
+    const lang = locale === "en" ? "en" : "zh";
+    return text[lang] || text.zh || text.en || "";
+  }
+
+  // src/scene-parts.js
+  var scene_parts_exports = {};
+  __export(scene_parts_exports, {
+    Ambient: () => Ambient,
+    CHARACTER_Z: () => CHARACTER_Z,
+    DECOR_Z: () => DECOR_Z,
+    OVERLAY_Z: () => OVERLAY_Z,
+    PRESETS: () => PRESETS,
+    Placeholder: () => Placeholder,
+    PropGroup: () => PropGroup,
+    RoomGlow: () => RoomGlow,
+    SEASON_CONSTELLATIONS: () => SEASON_CONSTELLATIONS,
+    SEASON_SEED: () => SEASON_SEED,
+    SelectedBox: () => SelectedBox,
+    SpritePart: () => SpritePart,
+    WEATHER_SEED: () => WEATHER_SEED,
+    anchorPointOnPart: () => anchorPointOnPart,
+    constellationsForSeason: () => constellationsForSeason,
+    curtainLightFactor: () => curtainLightFactor,
+    furnitureItems: () => furnitureItems,
+    gardenBody: () => gardenBody,
+    labelHue: () => labelHue,
+    normalizeAnchor: () => normalizeAnchor,
+    normalizeControls: () => normalizeControls,
+    parseAnchorRef: () => parseAnchorRef,
+    partOffsetTransform: () => partOffsetTransform,
+    partVisible: () => partVisible,
+    resolveAnchor: () => resolveAnchor,
+    roomLightOn: () => roomLightOn,
+    roomLightState: () => roomLightState,
+    seededRandom: () => seededRandom,
+    spotOf: () => spotOf,
+    spriteTransform: () => spriteTransform,
+    sunAltitude: () => sunAltitude,
+    sunMoonWindow: () => sunMoonWindow,
+    unionSprite: () => unionSprite
+  });
+  var { ROUTE: ROUTE9 } = env_exports;
+  var { CSS: CSS2 } = styles_exports;
+  var { SPOTS: SPOTS5, clampNumber: clampNumber8, currentWeather: currentWeather4, daylight: daylight3, eventIdMatches: eventIdMatches4, moonLitPath: moonLitPath3, moonPhase: moonPhase3, swingPhaseOf: swingPhaseOf3 } = model_exports;
+  var { furnitureRef: furnitureRef5, geom: geom6, sceneRef: sceneRef4 } = scene_data_exports;
+  var { DeskGlow: DeskGlow2, DeskView: DeskView2, NightLampGlow: NightLampGlow2, NightLampView: NightLampView2, PlantView: PlantView2, RugView: RugView2, ShelfView: ShelfView2 } = scene_art_exports;
+  function normalizeControls(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach((item, index) => {
+      if (!item || typeof item !== "object") return;
+      const kind = typeof item.kind === "string" ? item.kind : "";
+      const key = `ctrl-${index}`;
+      if (kind === "toggle" && typeof item.key === "string" && item.key !== "") {
+        out.push({ kind, key, prop: item.key, label: item.label, suffix: item.suffix === "state", variants: item.variants && typeof item.variants === "object" ? item.variants : null });
+      } else if (kind === "event" && typeof item.id === "string" && item.id !== "") {
+        out.push({ kind, key, id: item.id, label: item.label });
+      } else if (kind === "reset") {
+        out.push({ kind, key, label: item.label });
+      }
+    });
+    return out;
+  }
+  function PropGroup(props) {
+    const { className, label, onActivate, onPointerDown, focusable, children } = props;
+    if (typeof onActivate !== "function") return runtime.h("g", { className }, children);
+    const canFocus = focusable === true;
+    return runtime.h(
+      "g",
+      {
+        className: `fh-prop ${className}`,
+        role: canFocus ? "button" : void 0,
+        tabIndex: canFocus ? 0 : void 0,
+        "aria-label": label,
+        onPointerDown: typeof onPointerDown === "function" ? onPointerDown : void 0,
+        onClick: (event) => {
+          event.stopPropagation();
+          onActivate();
+        },
+        onKeyDown: canFocus ? (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onActivate();
+          }
+        } : void 0
+      },
+      children
+    );
+  }
+  function sunAltitude(hour, latDeg) {
+    const rad = Math.PI / 180;
+    const date = /* @__PURE__ */ new Date();
+    const start = new Date(date.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 864e5);
+    const declination = -23.44 * Math.cos(2 * Math.PI * (dayOfYear + 10) / 365);
+    const hourAngle = (hour - 12) * 15 * rad;
+    const phi = (Number.isFinite(Number(latDeg)) ? Number(latDeg) : 35) * rad;
+    const decl = declination * rad;
+    const sinAlt = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(hourAngle);
+    return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / rad;
+  }
+  function sunMoonWindow(kind, nowMs, lat) {
+    const date = new Date(nowMs);
+    const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
+    const latRad = (Number(lat) || 35) * Math.PI / 180;
+    const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
+    const cosH = -Math.tan(latRad) * Math.tan(decl);
+    const H = Math.acos(Math.max(-1, Math.min(1, cosH)));
+    const half = H * 180 / Math.PI / 15;
+    let rise = 12 - half;
+    let set = 12 + half;
+    if (kind === "moon") {
+      const SYNODIC = 29.530588853;
+      const refNewMoon = Date.UTC(2e3, 0, 6, 18, 14) / 1e3;
+      const days = (nowMs / 1e3 - refNewMoon) / 86400;
+      const age = (days % SYNODIC + SYNODIC) % SYNODIC;
+      const shift = age * 0.8;
+      rise += shift;
+      set += shift;
+    }
+    return { rise, set, dayOfYear };
+  }
+  function gardenBody(kind, nowMs, band, latitude) {
+    const ms = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const date = new Date(ms);
+    const hour = date.getHours() + date.getMinutes() / 60;
+    const W = geom6.canvasW || 1200;
+    const H = geom6.canvasH || 677;
+    const isSun = kind === "sun";
+    let t;
+    const props2 = null;
+    const win = sunMoonWindow(isSun ? "sun" : "moon", ms, latitude);
+    if (isSun) {
+      const pad = 2.5;
+      const rise = win.rise - pad;
+      const set = win.set + pad;
+      if (hour <= rise || hour >= set) return null;
+      t = (hour - rise) / Math.max(0.4, set - rise);
+    } else {
+      const monthPhase = moonPhase3(ms);
+      const moonHour = hour;
+      const moonWin = sunMoonWindow("moon", ms, latitude);
+      const mRise = (moonWin.rise % 24 + 24) % 24;
+      let mSet = (moonWin.set % 24 + 24) % 24;
+      if (mSet <= mRise) mSet += 24;
+      const hh = moonHour < mRise ? moonHour + 24 : moonHour;
+      if (hh <= mRise || hh >= mSet) return null;
+      t = (hh - mRise) / Math.max(0.2, mSet - mRise);
+    }
+    const strip = Number.isFinite(Number(band)) && Number(band) > 0 ? Number(band) : Math.round(H * 0.16);
+    const r = Math.min(Math.max(10, strip * 0.26), Math.max(10, W * 0.026));
+    const x = W * (0.9 - 0.8 * t);
+    const rawY = strip * (0.52 - Math.sin(Math.PI * t) * 0.3);
+    let y = Math.min(Math.max(rawY, r + 2), Math.max(r + 2, strip - r - 2));
+    if (isSun) {
+      let maxAlt = 1;
+      for (let probe = 5; probe <= 19; probe += 0.25) {
+        maxAlt = Math.max(maxAlt, sunAltitude(probe, latitude));
+      }
+      const alt = Math.max(0, sunAltitude(hour, latitude));
+      const top = Math.max(r + 3, strip * 0.22);
+      const bottom = Math.max(top + 1, strip * 0.9);
+      const ratio = Math.pow(Math.max(0, alt) / maxAlt, 1.8);
+      y = bottom - ratio * (bottom - top);
+    }
+    const alpha = isSun ? Math.min(1, 0.2 + daylight3(hour) * 1.2) : 0.85;
+    return { x, y, r, alpha: Math.max(0, Math.min(1, alpha)), t };
+  }
+  var SEASON_CONSTELLATIONS = {
+    spring: [
+      { id: "leo", name: "\u72EE\u5B50\u5EA7", box: [0.08, 0.18, 0.24, 0.5], stars: [[0.1, 0.82], [0.05, 0.55], [0.3, 0.62], [0.48, 0.85], [0.7, 0.6], [0.86, 0.42], [0.66, 0.2]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
+      { id: "virgo", name: "\u5BA4\u5973\u5EA7", box: [0.42, 0.3, 0.22, 0.42], stars: [[0.1, 0.7], [0.35, 0.45], [0.55, 0.6], [0.8, 0.35], [0.6, 0.15]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+      { id: "ursa-major", name: "\u5927\u718A\u5EA7", box: [0.7, 0.5, 0.26, 0.3], stars: [[0.05, 0.55], [0.2, 0.65], [0.35, 0.75], [0.5, 0.7], [0.6, 0.5], [0.72, 0.62], [0.85, 0.55]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]] }
+    ],
+    summer: [
+      { id: "scorpius", name: "\u5929\u874E\u5EA7", box: [0.06, 0.25, 0.26, 0.55], stars: [[0.12, 0.2], [0.2, 0.35], [0.28, 0.5], [0.42, 0.62], [0.58, 0.7], [0.72, 0.62], [0.8, 0.45], [0.7, 0.3]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]] },
+      { id: "cygnus", name: "\u5929\u9E45\u5EA7", box: [0.42, 0.18, 0.22, 0.5], stars: [[0.5, 0.05], [0.5, 0.4], [0.5, 0.95], [0.15, 0.55], [0.85, 0.55]], lines: [[0, 1], [1, 2], [3, 1], [1, 4]] },
+      { id: "sagittarius", name: "\u4EBA\u9A6C\u5EA7", box: [0.7, 0.42, 0.24, 0.42], stars: [[0.2, 0.8], [0.35, 0.5], [0.45, 0.2], [0.65, 0.35], [0.72, 0.7], [0.5, 0.75]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]] }
+    ],
+    autumn: [
+      { id: "cassiopeia", name: "\u4ED9\u540E\u5EA7", box: [0.1, 0.2, 0.26, 0.4], stars: [[0.05, 0.7], [0.28, 0.3], [0.5, 0.62], [0.72, 0.25], [0.92, 0.6]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+      { id: "pegasus", name: "\u98DE\u9A6C\u5EA7", box: [0.42, 0.25, 0.26, 0.5], stars: [[0.1, 0.15], [0.8, 0.2], [0.85, 0.75], [0.15, 0.8], [0.95, 0.45]], lines: [[0, 1], [1, 4], [4, 2], [2, 3], [3, 0]] },
+      { id: "andromeda", name: "\u4ED9\u5973\u5EA7", box: [0.72, 0.4, 0.24, 0.35], stars: [[0.05, 0.75], [0.3, 0.55], [0.55, 0.42], [0.82, 0.25]], lines: [[0, 1], [1, 2], [2, 3]] }
+    ],
+    winter: [
+      { id: "orion", name: "\u730E\u6237\u5EA7", box: [0.08, 0.25, 0.24, 0.6], stars: [[0.15, 0.12], [0.85, 0.2], [0.45, 0.5], [0.55, 0.52], [0.65, 0.54], [0.1, 0.85], [0.9, 0.9]], lines: [[0, 2], [1, 4], [2, 3], [3, 4], [0, 5], [1, 6]] },
+      { id: "taurus", name: "\u91D1\u725B\u5EA7", box: [0.4, 0.35, 0.22, 0.45], stars: [[0.2, 0.85], [0.35, 0.5], [0.6, 0.35], [0.85, 0.45], [0.75, 0.15]], lines: [[0, 1], [1, 2], [2, 3], [2, 4]] },
+      { id: "canis-major", name: "\u5927\u72AC\u5EA7", box: [0.7, 0.5, 0.24, 0.4], stars: [[0.15, 0.3], [0.45, 0.5], [0.7, 0.65], [0.9, 0.8], [0.6, 0.85]], lines: [[0, 1], [1, 2], [2, 3], [2, 4]] }
+    ]
+  };
+  function seededRandom(seed) {
+    let value = seed % 2147483647;
+    if (value <= 0) value += 2147483646;
+    return () => {
+      value = value * 16807 % 2147483647;
+      return (value - 1) / 2147483646;
+    };
+  }
+  var SEASON_SEED = { spring: 11, summer: 37, autumn: 59, winter: 83 };
+  var WEATHER_SEED = { overcast: 5, drizzle: 17, rain: 23, snow: 41 };
+  function constellationsForSeason(season) {
+    return SEASON_CONSTELLATIONS[season] || SEASON_CONSTELLATIONS.spring;
+  }
+  var PRESETS = {
+    // 占位锚点：不画任何东西，但部件带 rect，可以被 animations 的 part 引用
+    none: () => null,
+    desk: (props) => runtime.h(DeskView2, { lamp: props.home.world.props.deskLamp }),
+    desk_glow: (props) => runtime.h(DeskGlow2, {
+      lamp: props.home.world.props.deskLamp,
+      // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
+      glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp || props.home.character && eventIdMatches4("work", props.home.character.behaviorId || "")
+    }),
+    shelf: () => runtime.h(ShelfView2, null),
+    rug: () => runtime.h(RugView2, null),
+    plant: () => runtime.h(PlantView2, null),
+    night_lamp: (props) => runtime.h(NightLampView2, { lamp: props.home.world.props.bedLamp }),
+    night_lamp_glow: (props) => runtime.h(NightLampGlow2, { lamp: props.home.world.props.bedLamp }),
+    // 花园天气：阴天 / 小雨 / 大雨 / 雪。只在花园用，别的房间不画。
+    garden_weather: (props) => {
+      const world = props && props.home && props.home.world ? props.home.world : {};
+      const weather = currentWeather4(props && props.home);
+      if (weather === "clear") return null;
+      const W = geom6.canvasW || 1200;
+      const H = geom6.canvasH || 677;
+      const random = seededRandom(WEATHER_SEED[weather] || 13);
+      const veil = weather === "overcast" ? { color: "#5f6673", opacity: 0.22 } : weather === "drizzle" ? { color: "#586274", opacity: 0.26 } : weather === "rain" ? { color: "#48536b", opacity: 0.34 } : { color: "#c9d6e8", opacity: 0.18 };
+      const drops = [];
+      if (weather === "drizzle" || weather === "rain") {
+        const count = weather === "rain" ? 170 : 110;
+        const len = weather === "rain" ? 18 : 13;
+        for (let i = 0; i < count; i += 1) {
+          const x = random() * (W + 120) - 60;
+          const y = random() * (H + 40) - 40;
+          drops.push(runtime.h("line", {
+            key: `drop-${i}`,
+            x1: x.toFixed(1),
+            y1: y.toFixed(1),
+            x2: (x - len * 0.28).toFixed(1),
+            y2: (y + len).toFixed(1),
+            stroke: "#dbe6f5",
+            strokeWidth: weather === "rain" ? 1.6 : 1.1,
+            strokeLinecap: "round",
+            opacity: (0.3 + random() * 0.45).toFixed(2)
+          }));
+        }
+      }
+      if (weather === "snow") {
+        for (let i = 0; i < 90; i += 1) {
+          const x = random() * W;
+          const y = random() * (H + 30) - 30;
+          const r = 1 + random() * 2.2;
+          drops.push(runtime.h("circle", {
+            key: `flake-${i}`,
+            cx: x.toFixed(1),
+            cy: y.toFixed(1),
+            r: r.toFixed(1),
+            fill: "#ffffff",
+            opacity: (0.35 + random() * 0.45).toFixed(2)
+          }));
+        }
+      }
+      const falling = weather !== "overcast";
+      return runtime.h(
+        "g",
+        { className: `fh-weather fh-weather-${weather}`, "data-weather": weather, pointerEvents: "none" },
+        runtime.h("rect", { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }),
+        runtime.h("g", { className: falling ? "fh-weather-fall" : void 0 }, drops)
+      );
+    },
+    // 花园：夜间光照衰减。白天不画，夜里以「墙面灯笼」为中心向外压暗，
+    // 用 multiply 混合，所以离灯越远越黑，比平铺一层灰更像真的光。
+    garden_night: (props) => {
+      const W = geom6.canvasW || 1200;
+      const H = geom6.canvasH || 677;
+      const now = /* @__PURE__ */ new Date();
+      const hour = now.getHours() + now.getMinutes() / 60;
+      const dark = Math.pow(1 - daylight3(hour), 1.15);
+      if (dark <= 0.04) return null;
+      const part = props && props.part || {};
+      const rect = Array.isArray(part.anchorRect) ? part.anchorRect.map(Number) : null;
+      const rawLamps = Array.isArray(part.lights) && part.lights.length > 0 ? part.lights : [[0.42, 0.42], [0.62, 0.42]];
+      const lamps = rect ? rawLamps.map((lamp) => [rect[0] + lamp[0] * rect[2], rect[1] + lamp[1] * rect[3]]) : rawLamps.map((lamp) => [lamp[0] * W, lamp[1] * H]);
+      const radius = Number(part.radius) > 0 ? Number(part.radius) : 0.62;
+      return runtime.h(
+        "g",
+        { className: "fh-garden-night", "data-dark": dark.toFixed(2), pointerEvents: "none" },
+        runtime.h(
+          "defs",
+          null,
+          runtime.h(
+            "radialGradient",
+            { id: "fh-garden-night-grad", cx: "50%", cy: "42%", r: `${Math.round(radius * 100)}%` },
+            runtime.h("stop", { offset: "0%", stopColor: "#fff0d2", stopOpacity: 0 }),
+            runtime.h("stop", { offset: "40%", stopColor: "#3a3350", stopOpacity: 0.18 }),
+            runtime.h("stop", { offset: "72%", stopColor: "#241f38", stopOpacity: 0.46 }),
+            runtime.h("stop", { offset: "100%", stopColor: "#151228", stopOpacity: 0.72 })
+          )
+        ),
+        runtime.h("rect", {
+          x: 0,
+          y: 0,
+          width: W,
+          height: H,
+          fill: "url(#fh-garden-night-grad)",
+          opacity: dark,
+          style: { mixBlendMode: "multiply" }
+        }),
+        // 门口/墙灯的暖光池（screen 叠加，越靠近灯越亮）
+        runtime.h(
+          "g",
+          { opacity: dark * 0.85, style: { mixBlendMode: "screen" } },
+          lamps.map((lamp, index) => runtime.h("circle", {
+            key: `lamp-${index}`,
+            cx: rect ? lamp[0] : lamp[0] * W,
+            cy: rect ? lamp[1] : lamp[1] * H,
+            r: Math.max(90, W * 0.085),
+            fill: "url(#fh-room-light)"
+          }))
+        )
+      );
+    },
+    // 花园：云层（阴/雨/雪天出现，比日月飘得快；大小与位置按天随机，避免重复感）
+    garden_clouds: (props) => {
+      const home = props && props.home;
+      const weather = currentWeather4(home);
+      const coverRaw = Number((home && home.world && home.world.props || {}).liveCloud);
+      const hasCover = Number.isFinite(coverRaw);
+      if (weather === "clear" && (!hasCover || coverRaw < 25)) return null;
+      const part = props && props.part || {};
+      const W = geom6.canvasW || 1200;
+      const band = Number(part.band) > 0 ? Number(part.band) : Math.round((geom6.canvasH || 677) * 0.16);
+      const list = Array.isArray(part.clouds) && part.clouds.length > 0 ? part.clouds : ["cloud-1.png"];
+      const worldProps = home && home.world && home.world.props || {};
+      const cloudCover = Number(worldProps.liveCloud);
+      const cover = Number.isFinite(cloudCover) ? Math.max(0, Math.min(100, cloudCover)) : NaN;
+      const count = Number(part.count) > 0 ? Number(part.count) : Number.isFinite(cover) ? cover < 20 ? 2 : cover < 40 ? 4 : cover < 70 ? 6 : weather === "rain" ? 10 : 8 : weather === "rain" ? 9 : weather === "drizzle" ? 8 : weather === "snow" ? 6 : 7;
+      const speed = Number(part.speed) > 0 ? Number(part.speed) : 1.4;
+      const now = Date.now() / 1e3;
+      const date = /* @__PURE__ */ new Date();
+      const daySeed = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
+      const rnd = seededRandom(daySeed * 131 + 17);
+      const nodes = [];
+      for (let i = 0; i < count; i += 1) {
+        const src = list[Math.floor(rnd() * list.length) % list.length];
+        const sizeK = 0.72 + rnd() * 0.5;
+        const h0 = band * (0.22 + rnd() * 0.16) * sizeK;
+        const w0 = h0 * (1.9 + rnd() * 0.5);
+        const y0 = band * (0.02 + rnd() * 0.46);
+        const v = 0.8 * speed * (0.75 + rnd() * 0.6);
+        const span = W + w0 * 2;
+        const x0 = (now * v + rnd() * span) % span - w0;
+        nodes.push(runtime.h("image", {
+          key: `cloud-${i}`,
+          href: `${ROUTE9}/pack/${encodeURIComponent(src)}`,
+          x: x0.toFixed(1),
+          y: y0.toFixed(1),
+          width: w0.toFixed(1),
+          height: h0.toFixed(1),
+          opacity: (0.75 + rnd() * 0.25).toFixed(2),
+          preserveAspectRatio: "none"
+        }));
+      }
+      return runtime.h("g", { className: "fh-garden-clouds", "data-count": count }, nodes);
+    },
+    // 花园：星空 + 当季星座（只在天空带里画，天亮了自动淡出）
+    garden_stars: (props) => {
+      const home = props && props.home;
+      const world = home && home.world ? home.world : {};
+      const season = world.season || "spring";
+      const period = world.period || "noon";
+      const W = geom6.canvasW || 1200;
+      const H = geom6.canvasH || 677;
+      const band = Number(props && props.part && props.part.band) > 0 ? Number(props.part.band) : Math.round(H * 0.16);
+      if (currentWeather4(home) !== "clear") return null;
+      const nightness = period === "deepNight" ? 1 : period === "night" ? 0.9 : period === "evening" || period === "dawn" ? 0.35 : 0;
+      if (nightness <= 0.02) return null;
+      const random = seededRandom(SEASON_SEED[season] || 7);
+      const dots = [];
+      for (let i = 0; i < 90; i += 1) {
+        const x = random() * W;
+        const y = random() * band * 0.92 + band * 0.04;
+        const r = 0.6 + random() * 1.4;
+        dots.push(runtime.h("circle", {
+          key: `star-${i}`,
+          cx: x.toFixed(1),
+          cy: y.toFixed(1),
+          r: r.toFixed(2),
+          fill: "#eef4ff",
+          opacity: (0.25 + random() * 0.6) * nightness
+        }));
+      }
+      const shapes = [];
+      const list = constellationsForSeason(season);
+      list.forEach((item, index) => {
+        const [bx, by] = item.box;
+        const side = band * 0.62;
+        const ox = bx * W;
+        const oy = Math.min(by * band, Math.max(0, band - side * 0.95));
+        const point = (p) => [ox + p[0] * side, oy + p[1] * side];
+        const pts = item.stars.map(point);
+        shapes.push(runtime.h(
+          "g",
+          { key: `line-${item.id}`, className: "fh-constellation", opacity: 0.16 * nightness },
+          item.lines.map((pair, k) => runtime.h("line", {
+            key: `l${k}`,
+            x1: pts[pair[0]][0].toFixed(1),
+            y1: pts[pair[0]][1].toFixed(1),
+            x2: pts[pair[1]][0].toFixed(1),
+            y2: pts[pair[1]][1].toFixed(1),
+            stroke: "#cfe0ff",
+            strokeWidth: 0.9
+          }))
+        ));
+        pts.forEach((p, k) => {
+          shapes.push(runtime.h("circle", {
+            key: `star-${item.id}-${k}`,
+            cx: p[0].toFixed(1),
+            cy: p[1].toFixed(1),
+            r: k < 2 ? 2 : 1.5,
+            fill: "#f4f8ff",
+            opacity: 0.85 * nightness
+          }));
+        });
+      });
+      return runtime.h("g", { className: "fh-garden-stars", "data-season": season }, dots, shapes);
+    },
+    // 花园：整块天空（按时段取渐变）
+    garden_sky: (props) => {
+      const period = props && props.home && props.home.world ? props.home.world.period : "noon";
+      const weather = currentWeather4(props && props.home);
+      const W = geom6.canvasW || 1200;
+      const H = geom6.canvasH || 677;
+      const veil = weather === "overcast" ? { color: "#93a3b8", opacity: 0.24 } : weather === "drizzle" ? { color: "#8593a8", opacity: 0.3 } : weather === "rain" ? { color: "#6b7689", opacity: 0.58 } : weather === "snow" ? { color: "#d3dcea", opacity: 0.22 } : null;
+      const world = props && props.home && props.home.world ? props.home.world : null;
+      const season = world && typeof world.season === "string" ? world.season : "";
+      const daytime = period === "morning" || period === "noon" || period === "afternoon" || period === "evening";
+      const warmStrength = { morning: 0.12, noon: 0.18, afternoon: 0.2, evening: 0.1 };
+      const warm = season === "winter" && daytime ? { color: "#ffc98a", opacity: warmStrength[period] || 0.14 } : null;
+      return runtime.h(
+        "g",
+        null,
+        runtime.h("rect", { x: 0, y: 0, width: W, height: H, fill: `url(#fh-sky-${period || "noon"})` }),
+        // 冬天的阳光偏黄：只染地平线附近，天空本身仍保持蓝色
+        season === "winter" && daytime ? runtime.h("rect", { x: 0, y: H * 0.55, width: W, height: H * 0.45, fill: "#ffcf9a", opacity: warmStrength[period] || 0.14, className: "fh-sky-warm-band" }) : null,
+        veil ? runtime.h("rect", { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }) : null
+      );
+    },
+    garden_sun: (props) => {
+      if (currentWeather4(props && props.home) !== "clear") return null;
+      const lat = props && props.home && props.home.world && props.home.world.props ? props.home.world.props.weatherLat : 35;
+      const body = gardenBody("sun", void 0, props && props.part ? props.part.band : 0, lat);
+      if (!body) return null;
+      const seasonNow = props && props.home && props.home.world ? props.home.world.season : "";
+      return runtime.h(
+        "g",
+        {
+          className: "fh-garden-sun",
+          "data-band": typeof lat === "number" ? props.part && props.part.band || "auto" : "auto",
+          opacity: body.alpha,
+          // 冬天太阳偏黄：sepia + 略微提亮，白色光晕会变成暖金色
+          // canvas 的 globalCompositeOperation='lighter' 等价于 CSS mix-blend-mode: plus-lighter
+          style: {
+            mixBlendMode: "screen",
+            ...seasonNow === "winter" ? { filter: "sepia(0.35) saturate(1.25) brightness(1.04)" } : {}
+          }
+        },
+        // 晴天太阳：预制眩光贴图（黑底）+ screen 混合 —— 纯黑处完全透明，亮部与天空相加
+        runtime.h("image", {
+          className: "fh-garden-sun-flare",
+          href: `${ROUTE9}/pack/${encodeURIComponent("sun-flare.png")}?v=3`,
+          // 带版本号，避免浏览器缓存旧贴图
+          x: body.x - body.r * 4.6,
+          y: body.y - body.r * 4.6,
+          width: body.r * 9.2,
+          height: body.r * 9.2,
+          preserveAspectRatio: "xMidYMid meet",
+          style: { mixBlendMode: "screen", transformOrigin: `${body.x}px ${body.y}px` }
+        })
+      );
+    },
+    garden_moon: (props) => {
+      if (moonPhase3().illumination < 0.05) return null;
+      const periodNow = props && props.home && props.home.world ? props.home.world.period : "";
+      if (periodNow !== "evening" && periodNow !== "night" && periodNow !== "deepNight") return null;
+      if (currentWeather4(props && props.home) !== "clear") return null;
+      const body = gardenBody("moon", void 0, props && props.part ? props.part.band : 0);
+      if (!body) return null;
+      const r = body.r * 0.92;
+      const info = moonPhase3();
+      const glowAlpha = body.alpha * (0.35 + info.illumination * 0.65);
+      const lit = info.illumination < 0.02 ? null : info.illumination > 0.98 ? runtime.h("circle", { cx: body.x, cy: body.y, r, fill: "#f2f7ff", opacity: body.alpha }) : runtime.h("path", { d: moonLitPath3(body.x, body.y, r, info), fill: "#f2f7ff", opacity: body.alpha });
+      return runtime.h(
+        "g",
+        { className: "fh-garden-moon", "data-phase": info.phase.toFixed(2) },
+        runtime.h("circle", { cx: body.x, cy: body.y, r: body.r * 3.6, fill: "url(#fh-moon-light)", opacity: glowAlpha }),
+        // 暗面：很淡的冷灰，让"被遮住的那半"也能看出轮廓
+        runtime.h("circle", { cx: body.x, cy: body.y, r, fill: "#7d8bab", opacity: body.alpha * 0.45 }),
+        lit
+      );
+    },
+    // 小夜灯/蜡烛：以部件 rect 为中心的一小团暖光（弱光源）
+    candle_glow: (props) => {
+      const part = props.part || {};
+      const r = Array.isArray(part.rect) ? part.rect.map(Number) : null;
+      if (!r) return null;
+      const cx = r[0] + r[2] / 2;
+      const cy = r[1] + r[3] * 0.45;
+      const radius = Math.max(r[2], r[3]) * 1.4;
+      return runtime.h(
+        "g",
+        { className: "fh-candle-glow", pointerEvents: "none" },
+        runtime.h("circle", { cx, cy, r: radius, fill: "url(#fh-lamp-glow)", opacity: 0.5 }),
+        runtime.h("circle", { cx, cy, r: radius * 0.45, fill: "url(#fh-lamp-glow)", opacity: 0.35 })
+      );
+    },
+    // 通用灯罩发光：位置取 part.rect（灯罩光晕 + 地面光池），客厅落地灯用
+    lamp_glow: (props) => {
+      const part = props.part || {};
+      const r = Array.isArray(part.rect) ? part.rect.map(Number) : null;
+      if (!r) return null;
+      const cx = r[0] + r[2] / 2;
+      const headY = r[1] + r[3] * 0.16;
+      return runtime.h(
+        "g",
+        { className: "fh-lamp-glow", pointerEvents: "none" },
+        runtime.h("circle", { cx, cy: headY, r: Math.max(r[2], 70) * 1.25, fill: "url(#fh-lamp-glow)", opacity: 0.7 }),
+        runtime.h("ellipse", { cx, cy: r[1] + r[3], rx: r[2] * 2.2, ry: r[2] * 0.55, fill: "url(#fh-lamp-glow)", opacity: 0.45 })
+      );
+    }
+  };
+  var DECOR_Z = { windowLight: 7 };
+  var CHARACTER_Z = 100;
+  var OVERLAY_Z = 1e4;
+  function normalizeAnchor(raw) {
+    const source = raw && typeof raw === "object" ? raw : {};
+    const position = source.position && typeof source.position === "object" ? source.position : {};
+    const facing = typeof source.facing === "string" && source.facing !== "" ? source.facing : "front";
+    const layer = source.renderLayer;
+    return {
+      id: typeof source.id === "string" && source.id !== "" ? source.id : "default",
+      position: {
+        x: clampNumber8(position.x, 0, 1, 0.5),
+        y: clampNumber8(position.y, 0, 1, 0.92)
+      },
+      facing,
+      pose: typeof source.pose === "string" && source.pose !== "" ? source.pose : null,
+      renderLayer: typeof layer === "string" ? layer : Number.isFinite(Number(layer)) ? Number(layer) : "front",
+      animation: typeof source.animation === "string" && source.animation !== "" ? source.animation : null,
+      // 指定立在家具的哪个部件上（默认取第一个有 sprite 的部件）
+      part: typeof source.part === "string" && source.part !== "" ? source.part : null,
+      // 接触点偏移（画布像素）：家具自己决定「角色落点相对接触点该偏多少」
+      pivot: Array.isArray(source.pivot) ? [Number(source.pivot[0]) || 0, Number(source.pivot[1]) || 0] : [0, 0]
+    };
+  }
+  function parseAnchorRef(ref) {
+    if (typeof ref !== "string" || ref === "") return null;
+    const parts = ref.split(":");
+    return {
+      furnitureId: parts[0],
+      anchorId: parts.length > 1 && parts[1] !== "" ? parts[1] : "default"
+    };
+  }
+  function anchorPointOnPart(part, pivotX, fx, fy) {
+    const sprite = part && part.sprite ? part.sprite : {};
+    const rect = Array.isArray(sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
+    const [x, y, w, h] = rect;
+    const projNow = geom6 && geom6.kx ? geom6.ky / geom6.kx : 0.375;
+    const attach = typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
+    const manualSkew = sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
+    const tan = Number.isFinite(manualSkew) ? manualSkew : attach ? /left|y$/.test(attach) ? -projNow : projNow : 0;
+    const flip = sprite.flipX === true;
+    const rotate = Number(sprite.rotate) || 0;
+    const fxv = Number.isFinite(Number(fx)) ? Number(fx) : 0.5;
+    const fyv = Number.isFinite(Number(fy)) ? Number(fy) : 0.92;
+    const lx = w * fxv;
+    const ly = h * fyv;
+    const anchorX = flip ? x + w : x;
+    const compensate = Number.isFinite(pivotX) ? tan * (anchorX - pivotX) : 0;
+    let sx = flip ? x + w - lx : x + lx;
+    let sy = y + compensate + ly + tan * lx;
+    if (rotate !== 0) {
+      const px = x + w / 2;
+      const py = y + (sprite.pivot === "center" ? h / 2 : h);
+      const rad = rotate * Math.PI / 180;
+      const dx = sx - px;
+      const dy = sy - py;
+      sx = px + dx * Math.cos(rad) - dy * Math.sin(rad);
+      sy = py + dx * Math.sin(rad) + dy * Math.cos(rad);
+    }
+    const offset = part && part.offset && typeof part.offset === "object" ? part.offset : null;
+    if (offset) {
+      const fxOff = Number(offset.fx) || 0;
+      const fyOff = Number(offset.fy) || 0;
+      sx += (fxOff - fyOff) * geom6.kx;
+      sy += (fxOff + fyOff) * geom6.ky;
+    }
+    return [sx, sy];
+  }
+  function resolveAnchor(ref) {
+    const parsed = parseAnchorRef(ref);
+    if (!parsed) return null;
+    const def = furnitureRef5.value.find((item) => item && item.id === parsed.furnitureId);
+    if (!def) return null;
+    const list = Array.isArray(def.animations) ? def.animations : Array.isArray(def.interactionAnchors) ? def.interactionAnchors : [];
+    if (list.length === 0) return null;
+    const raw = list.find((item) => item && (item.id || "default") === parsed.anchorId) || list[0];
+    const anchor = normalizeAnchor(raw);
+    const rectParts = (def.parts || []).filter((item) => item && item.sprite && Array.isArray(item.sprite.rect));
+    const part = (anchor.part ? rectParts.find((item) => item.id === anchor.part) : null) || rectParts[0];
+    if (!part) return null;
+    const surf = def.surface && typeof def.surface === "object" ? def.surface : null;
+    let surfacePivot;
+    if (surf) {
+      const xs = rectParts.map((item) => Number(item.sprite.rect[0])).filter((value) => Number.isFinite(value));
+      if (xs.length > 0) surfacePivot = Math.min(...xs);
+    }
+    const spriteForAnchor = surf && !part.sprite.attach && typeof surf.attach === "string" ? { ...part.sprite, attach: surf.attach } : part.sprite;
+    const [ax, ay] = anchorPointOnPart({ ...part, sprite: spriteForAnchor }, surfacePivot, anchor.position.x, anchor.position.y);
+    const baseZ = Number(part.z) || 0;
+    const layer = anchor.renderLayer;
+    const z = Number.isFinite(layer) ? layer : layer === "behind" || layer === "behind_furniture" || layer === "behind_blanket" ? baseZ - 1 : layer === "on_furniture" || layer === "on" ? baseZ + 1 : CHARACTER_Z;
+    return {
+      def,
+      anchor,
+      x: ax + anchor.pivot[0],
+      y: ay + anchor.pivot[1],
+      z,
+      facing: anchor.facing,
+      animation: anchor.animation || anchor.pose || null
+    };
+  }
+  function spotOf(behavior) {
+    return behavior && SPOTS5[behavior.spot] || SPOTS5.center;
+  }
+  function partVisible(part, home) {
+    const when = part && part.visibleWhen;
+    if (!when || typeof when !== "object") return true;
+    if (Array.isArray(when.any)) {
+      return when.any.some((one) => one && partVisible({ visibleWhen: one }, home));
+    }
+    const matchEvent = (id, list) => list.some((item) => eventIdMatches4(item, id));
+    if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
+      return false;
+    }
+    if (Array.isArray(when.characterEventNot) && matchEvent(home.character.behaviorId, when.characterEventNot)) {
+      return false;
+    }
+    if (Array.isArray(when.room) && home.world && !when.room.includes(home.world.map)) {
+      return false;
+    }
+    if (Array.isArray(when.period) && !when.period.includes(home.world.period)) {
+      return false;
+    }
+    if (Array.isArray(when.swing)) {
+      if (!when.swing.includes(swingPhaseOf3(home, Date.now()))) return false;
+    }
+    if (when.season !== void 0 && when.season !== null) {
+      const seasons = Array.isArray(when.season) ? when.season : [when.season];
+      if (seasons.length > 0 && !seasons.includes(home.world.season)) {
+        return false;
+      }
+    }
+    if (when.state && typeof when.state === "object") {
+      for (const key of Object.keys(when.state)) {
+        if (home.world.props[key] !== when.state[key]) return false;
+      }
+    }
+    return true;
+  }
+  function partOffsetTransform(part) {
+    const offset = part && part.offset;
+    if (!offset || typeof offset !== "object") return null;
+    const fx = Number(offset.fx) || 0;
+    const fy = Number(offset.fy) || 0;
+    if (fx === 0 && fy === 0) return null;
+    return `translate(${((fx - fy) * geom6.kx).toFixed(2)}, ${((fx + fy) * geom6.ky).toFixed(2)})`;
+  }
+  function spriteTransform(sprite, pivotX) {
+    const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
+    const [x, y, w, hh] = rect;
+    const attach = sprite && typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
+    const manualSkew = sprite && sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
+    const projNow = geom6 && geom6.kx ? geom6.ky / geom6.kx : 0.375;
+    const attachSkew = /left|y$/.test(attach) ? -projNow : projNow;
+    const skew = Number.isFinite(manualSkew) ? manualSkew : attach ? attachSkew : 0;
+    const rotate = Number(sprite && sprite.rotate) || 0;
+    const pivot = sprite && sprite.pivot === "center" ? "center" : "bottom";
+    const px = x + w / 2;
+    const py = y + (pivot === "center" ? hh / 2 : hh);
+    const skewDeg = Math.atan(skew) * 180 / Math.PI;
+    const anchorX = sprite && sprite.flipX === true ? x + w : x;
+    const compensate = Number.isFinite(pivotX) ? skew * (anchorX - pivotX) : 0;
+    const base = sprite && sprite.flipX === true ? `translate(${x + w}, ${y + compensate}) scale(-1, 1) skewY(${skewDeg.toFixed(3)})` : `translate(${x}, ${y + compensate}) skewY(${skewDeg.toFixed(3)})`;
+    const transform = rotate === 0 ? base : `translate(${px.toFixed(2)} ${py.toFixed(2)}) rotate(${rotate}) translate(${(-px).toFixed(2)} ${(-py).toFixed(2)}) ${base}`;
+    return { rect, base, transform, rotate, pivot, pivotPoint: [px, py] };
+  }
+  function labelHue(label) {
+    let hash = 0;
+    for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) % 360;
+    return hash;
+  }
+  function Placeholder(props) {
+    const { rect, label, note } = props;
+    const [x, y, w, hh] = rect;
+    const hue = labelHue(label);
+    const fontSize = Math.max(11, Math.min(18, Math.round(w / 12)));
+    return runtime.h(
+      "g",
+      { className: "fh-placeholder" },
+      runtime.h("rect", {
+        x,
+        y,
+        width: w,
+        height: hh,
+        rx: Math.min(8, Math.min(w, hh) * 0.1),
+        fill: `hsla(${hue}, 55%, 70%, 0.35)`,
+        stroke: `hsla(${hue}, 45%, 45%, 0.9)`,
+        strokeWidth: 2,
+        strokeDasharray: "8 5"
+      }),
+      runtime.h("text", {
+        x: x + w / 2,
+        y: y + hh / 2 - (note ? 7 : 0),
+        textAnchor: "middle",
+        dominantBaseline: "middle",
+        fontSize,
+        fill: `hsl(${hue}, 45%, 32%)`,
+        fontFamily: "inherit"
+      }, label),
+      note ? runtime.h("text", {
+        x: x + w / 2,
+        y: y + hh / 2 + 11,
+        textAnchor: "middle",
+        dominantBaseline: "middle",
+        fontSize: 10,
+        fill: `hsl(${hue}, 30%, 40%)`,
+        opacity: 0.85,
+        fontFamily: "inherit"
+      }, note) : null
+    );
+  }
+  function SpritePart(props) {
+    const { sprite, label, pivotX } = props;
+    const [failed, setFailed] = runtime.useState(false);
+    const src = sprite && typeof sprite.src === "string" ? sprite.src : "";
+    const url = src ? `${ROUTE9}/pack/${encodeURIComponent(src)}` : "";
+    runtime.useEffect(() => {
+      if (!url || typeof Image !== "function") return void 0;
+      let alive = true;
+      const probe = new Image();
+      probe.onerror = () => {
+        if (alive) setFailed(true);
+      };
+      probe.src = url;
+      return () => {
+        alive = false;
+      };
+    }, [url]);
+    const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : null;
+    if (!src) {
+      return runtime.h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: "\u7F3A\u56FE" });
+    }
+    if (!rect || !(rect[2] > 0 && rect[3] > 0)) {
+      return runtime.h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: "rect \u65E0\u6548" });
+    }
+    if (failed) {
+      return runtime.h(Placeholder, { rect, label, note: "\u56FE\u7247\u52A0\u8F7D\u5931\u8D25" });
+    }
+    const MAX_PART_PX = 4e3;
+    const [x, y, rawW, rawH] = rect;
+    const w = Math.min(MAX_PART_PX, Math.max(1, rawW));
+    const hh = Math.min(MAX_PART_PX, Math.max(1, rawH));
+    const repeat = sprite && sprite.repeat && typeof sprite.repeat === "object" ? sprite.repeat : null;
+    const count = repeat ? clampNumber8(repeat.count, 1, 40, 1) : 1;
+    const stepX = repeat && Number.isFinite(Number(repeat.dx)) ? Number(repeat.dx) : 0;
+    const stepY = repeat && Number.isFinite(Number(repeat.dy)) ? Number(repeat.dy) : 0;
+    const images = [];
+    for (let index = 0; index < count; index += 1) {
+      images.push(runtime.h("image", {
+        key: `piece-${index}`,
+        href: url,
+        x: index * stepX,
+        y: index * stepY,
+        width: w,
+        height: hh,
+        preserveAspectRatio: "none",
+        draggable: false,
+        onError: () => setFailed(true)
+      }));
+    }
+    return runtime.h(
+      "g",
+      { transform: spriteTransform(sprite, pivotX).transform, className: "fh-sprite-part" },
+      count === 1 ? images[0] : images
+    );
+  }
+  function SelectedBox(props) {
+    const { sprite, onResizeStart, pivotX } = props;
+    const geo = spriteTransform(sprite, pivotX);
+    const rect = geo.rect;
+    if (!rect || !(rect[2] > 0 && rect[3] > 0)) return null;
+    const resizable = typeof onResizeStart === "function";
+    return runtime.h(
+      "g",
+      { transform: geo.transform },
+      runtime.h("rect", {
+        x: -3,
+        y: -3,
+        width: rect[2] + 6,
+        height: rect[3] + 6,
+        fill: "none",
+        stroke: "#e07a2f",
+        strokeWidth: 2,
+        strokeDasharray: "7 5",
+        pointerEvents: "none"
+      }),
+      resizable ? runtime.h("rect", {
+        className: "fh-resize-handle",
+        // flipX 时局部 x 方向是镜像的，手柄要放在「视觉上」的右下角
+        x: sprite && sprite.flipX === true ? 10 : rect[2] - 10,
+        y: rect[3] - 10,
+        width: 14,
+        height: 14,
+        rx: 3,
+        fill: "#e07a2f",
+        stroke: "#fff",
+        strokeWidth: 2,
+        style: { cursor: "nwse-resize" },
+        onPointerDown: (event) => {
+          if (typeof event.stopPropagation === "function") event.stopPropagation();
+          onResizeStart(event);
+        }
+      }) : null
+    );
+  }
+  function unionSprite(def) {
+    const rects = (def.parts || []).map((part) => part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null).filter(Boolean);
+    if (rects.length === 0) return null;
+    const x0 = Math.min(...rects.map((r) => r[0]));
+    const y0 = Math.min(...rects.map((r) => r[1]));
+    const x1 = Math.max(...rects.map((r) => r[0] + r[2]));
+    const y1 = Math.max(...rects.map((r) => r[1] + r[3]));
+    const first = def.parts.find((part) => part && part.sprite && !part.preset);
+    const sprite = { rect: [x0, y0, x1 - x0, y1 - y0] };
+    if (first && first.sprite) {
+      if (first.sprite.attach) sprite.attach = first.sprite.attach;
+      if (Number.isFinite(Number(first.sprite.skew))) sprite.skew = Number(first.sprite.skew);
+    }
+    return sprite;
+  }
+  function furnitureItems(defs, home, t, actions, edit) {
+    const items = [];
+    const editing = !!(edit && edit.on);
+    for (const def of defs) {
+      const surf = def.surface && typeof def.surface === "object" ? def.surface : null;
+      let surfacePivot;
+      if (surf) {
+        const xs = def.parts.map((item) => item && item.sprite && Array.isArray(item.sprite.rect) ? Number(item.sprite.rect[0]) : NaN).filter((value) => Number.isFinite(value));
+        if (xs.length > 0) surfacePivot = Math.min(...xs);
+      }
+      const editAsOne = def.editAsOne === true;
+      const followMap = /* @__PURE__ */ Object.create(null);
+      for (const part of def.parts) {
+        if (!part || !part.sprite) continue;
+        const follow = part.follow;
+        if (follow && typeof follow === "object" && typeof follow.of === "string" && followMap[follow.of]) {
+          const base = followMap[follow.of];
+          const w = Number(part.sprite.rect && part.sprite.rect[2]) || Number(base[2]);
+          const h = Number(part.sprite.rect && part.sprite.rect[3]) || Number(base[3]);
+          const x = base[0] + (Number(follow.x) || 0) * base[2] - w / 2;
+          const y = base[1] + (Number(follow.y) || 0) * base[3] - h;
+          part.sprite = { ...part.sprite, rect: [x, y, w, h] };
+        }
+        followMap[part.id] = part.sprite.rect;
+      }
+      for (const part of def.parts) {
+        if (!part || !partVisible(part, home)) continue;
+        const partKey = editAsOne ? "*" : part.id || "part";
+        const partLabel = part.id ? `${def.id}:${part.id}` : def.id;
+        let content;
+        let partWithAnchor = part;
+        if (part.anchor) {
+          const target = defs.find((item) => item && item.id === part.anchor);
+          const targetPart = target && Array.isArray(target.parts) ? part.anchorPart ? target.parts.find((item) => item && item.id === part.anchorPart) : target.parts.find((item) => item && item.sprite && Array.isArray(item.sprite.rect)) : null;
+          if (targetPart && Array.isArray(targetPart.sprite && targetPart.sprite.rect)) {
+            partWithAnchor = { ...part, anchorRect: targetPart.sprite.rect };
+          }
+        }
+        if (part.preset) {
+          content = PRESETS[part.preset] ? runtime.h(PRESETS[part.preset], { home, part: partWithAnchor }) : runtime.h(Placeholder, { rect: [40, 60, 200, 120], label: partLabel, note: `\u672A\u77E5 preset: ${part.preset}` });
+        } else {
+          const spriteForRender = surf && part.sprite && !part.sprite.attach && typeof surf.attach === "string" ? { ...part.sprite, attach: surf.attach } : part.sprite;
+          content = runtime.h(SpritePart, { sprite: spriteForRender, label: partLabel, pivotX: surfacePivot });
+        }
+        if (!content) continue;
+        const offset = partOffsetTransform(part);
+        const inner = offset ? runtime.h("g", { transform: offset }, content) : content;
+        const click = def.click && typeof def.click === "object" ? def.click : null;
+        const label = t(`scene.${def.id}`);
+        let onActivate;
+        if (editing) {
+          onActivate = () => actions.select(def.id, partKey);
+        } else if (click) {
+          onActivate = () => {
+            if (click.type === "toggle") actions.toggle(click.key);
+            else if (click.type === "scene") actions.gotoScene && actions.gotoScene(click.id);
+            else actions.interact(click.id, def.id);
+          };
+        }
+        const selected = editing && edit.selected && edit.selected.defId === def.id && edit.selected.partId === partKey;
+        const locked = def.locked === true;
+        const node = runtime.h(
+          PropGroup,
+          {
+            className: `fh-prop-${def.id}${selected ? " fh-prop-selected" : ""}${locked ? " fh-prop-locked" : ""}`,
+            label,
+            focusable: editing && !locked,
+            onActivate,
+            onPointerDown: editing && !locked && typeof actions.dragStart === "function" ? (event) => actions.dragStart(def.id, partKey, event) : void 0
+          },
+          inner
+        );
+        items.push({
+          key: `${def.id}:${partKey}`,
+          z: Number(part.z) || 0,
+          layer: part.layer === "light" ? "light" : "scene",
+          node
+        });
+        if (selected) {
+          items.push({
+            key: `${def.id}:${partKey}:sel`,
+            z: 9990,
+            node: runtime.h(SelectedBox, {
+              sprite: editAsOne ? unionSprite(def) : part.sprite,
+              pivotX: surfacePivot,
+              onResizeStart: editing && typeof actions.resizeStart === "function" ? (event) => actions.resizeStart(def.id, partKey, event) : void 0
+            })
+          });
+        }
+      }
+    }
+    return items;
+  }
+  function Ambient() {
+    return runtime.h("rect", {
+      className: "fh-ambient",
+      x: 0,
+      y: 0,
+      width: geom6.canvasW,
+      height: geom6.canvasH,
+      pointerEvents: "none"
+    });
+  }
+  function curtainLightFactor(props) {
+    const conf = sceneRef4.value && sceneRef4.value.curtainLight ? sceneRef4.value.curtainLight : null;
+    if (!props) return 1;
+    if (props.curtainBlueClosed) return conf && Number.isFinite(Number(conf.blue)) ? Number(conf.blue) : 0.42;
+    if (props.curtainWhiteClosed) return conf && Number.isFinite(Number(conf.white)) ? Number(conf.white) : 0.94;
+    return 1;
+  }
+  function roomLightState(home, clock) {
+    const conf = sceneRef4.value && sceneRef4.value.roomLight ? sceneRef4.value.roomLight : null;
+    if (conf && conf.mode === "prop" && typeof conf.prop === "string") {
+      return !!(home && home.world && home.world.props && home.world.props[conf.prop]);
+    }
+    return roomLightOn(home, clock);
+  }
+  function roomLightOn(home, clock) {
+    const id = String(home && home.character && home.character.behaviorId || "");
+    if (eventIdMatches4("sleep", id) || eventIdMatches4("nap", id)) return false;
+    const period = home && home.world && typeof home.world.period === "string" ? home.world.period : clock ? clock.period : "";
+    if (period === "night" || period === "deepNight") return true;
+    return clock ? clock.daylight < 0.25 : false;
+  }
+  function RoomGlow() {
+    return runtime.h(
+      "g",
+      { className: "fh-room-glow", pointerEvents: "none" },
+      runtime.h("ellipse", {
+        cx: geom6.canvasW / 2,
+        cy: geom6.canvasH * 0.46,
+        rx: geom6.canvasW * 0.62,
+        ry: geom6.canvasH * 0.58,
+        fill: "url(#fh-room-light)",
+        opacity: 0.55
+      })
+    );
+  }
+
+  // src/scene-render.js
+  var scene_render_exports = {};
+  __export(scene_render_exports, {
+    SceneSvg: () => SceneSvg
+  });
+  var { localeRef: localeRef5 } = locale_exports;
+  var { behaviorByKey: behaviorByKey5, behaviorKind: behaviorKind4, clampNumber: clampNumber9, daylight: daylight4, defaultBehavior: defaultBehavior5, timeSnapshot: timeSnapshot4 } = model_exports;
+  var { project: project5 } = scene_geom_exports;
+  var { furnitureRef: furnitureRef6, geom: geom7, sceneRef: sceneRef5 } = scene_data_exports;
+  var { Backdrop: Backdrop2, RoomDefs: RoomDefs2 } = scene_art_exports;
+  var { TVGlow: TVGlow2, WindowLight: WindowLight2 } = scene_light_exports;
+  var { Ambient: Ambient2, CHARACTER_Z: CHARACTER_Z2, DECOR_Z: DECOR_Z2, OVERLAY_Z: OVERLAY_Z2, RoomGlow: RoomGlow2, curtainLightFactor: curtainLightFactor2, furnitureItems: furnitureItems2, resolveAnchor: resolveAnchor2, roomLightState: roomLightState2, spotOf: spotOf2 } = scene_parts_exports;
+  function SceneSvg(props) {
+    const { home, views, t, now, onProp, onToggle, edit, onSelect, onDragStart, onResizeStart, onScene, zoom } = props;
+    const propsState = home.world.props;
+    const clock = timeSnapshot4(new Date(now || Date.now()), localeRef5.value);
+    const bid = home.character && home.character.behaviorId;
+    const bmap = home.world && typeof home.world.map === "string" ? home.world.map : "";
+    const currentBehavior = behaviorByKey5(bid, bmap) || defaultBehavior5(bmap);
+    const anchorRef = currentBehavior ? currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : "") : "";
+    const characterAnchor = anchorRef ? resolveAnchor2(anchorRef) : null;
+    const sceneLightConf = sceneRef5.value && sceneRef5.value.light ? sceneRef5.value.light : null;
+    const screenGlows = (furnitureRef6.value || []).map((def) => {
+      const spec = def && def.screenGlow && typeof def.screenGlow === "object" ? def.screenGlow : null;
+      if (!spec) return null;
+      const part = (def.parts || []).find((item) => item && item.sprite && Array.isArray(item.sprite.rect));
+      if (!part) return null;
+      const propKey = typeof spec.prop === "string" && spec.prop !== "" ? spec.prop : "tvOn";
+      const behaviorId = typeof spec.behavior === "string" && spec.behavior !== "" ? spec.behavior : "watch_tv";
+      const on = !!(propsState[propKey] === true || home.character && behaviorKind4(home.character.behaviorId) === behaviorKind4(behaviorId));
+      if (!on) return null;
+      return { id: def.id, spec, rect: part.sprite.rect };
+    }).filter(Boolean);
+    const roomLitNow = roomLightState2(home, clock);
+    const curtainFactor = curtainLightFactor2(propsState);
+    const lightDay = clampNumber9(clock.daylight * curtainFactor, 0, 1, 0);
+    const sceneLights = sceneLightConf ? Array.isArray(sceneLightConf.sources) ? sceneLightConf.sources : sceneLightConf.window ? [sceneLightConf.window] : [] : [];
+    const sceneId = sceneRef5.value && typeof sceneRef5.value.id === "string" ? sceneRef5.value.id : "";
+    const homeMap = home.world && typeof home.world.map === "string" ? home.world.map : "";
+    const petHere = !homeMap || !sceneId || homeMap === sceneId;
+    const characterZ = characterAnchor ? characterAnchor.z : CHARACTER_Z2;
+    const effectsOnFlag = !(sceneRef5.value && sceneRef5.value.effects === false);
+    const currentSceneId = sceneId;
+    const liveFurniture = (furnitureRef6.value || []).filter((def) => {
+      if (!def || !def.__scene) return true;
+      return !currentSceneId || def.__scene === currentSceneId;
+    });
+    const parts = furnitureItems2(liveFurniture, home, t, { interact: onProp, toggle: onToggle, select: onSelect, dragStart: onDragStart, resizeStart: onResizeStart, gotoScene: onScene }, edit);
+    const sceneParts = parts.filter((item) => item.layer !== "light");
+    const lightParts = parts.filter((item) => item.layer === "light");
+    if (roomLitNow) {
+      lightParts.push({ key: "room-light", z: -1e3, node: runtime.h(RoomGlow2) });
+    }
+    for (const glow of screenGlows) {
+      lightParts.push({
+        key: `screen-glow:${glow.id}`,
+        z: 200,
+        node: runtime.h(TVGlow2, { spec: glow.spec, rect: glow.rect, on: true, day: clock.daylight, roomLit: roomLitNow })
+      });
+    }
+    const cam = geom7.camera || { mode: "fixed", windowW: geom7.canvasW, windowH: geom7.canvasH, follow: 1 };
+    const zoomValue = clampNumber9(Number(zoom), 0.3, 1, 1);
+    const baseWinW = Math.min(cam.windowW, geom7.canvasW);
+    const baseWinH = Math.min(cam.windowH, geom7.canvasH);
+    const camWindowW = zoom === "fit" ? geom7.canvasW : Math.min(geom7.canvasW, Math.max(200, baseWinW / zoomValue));
+    const camWindowH = zoom === "fit" ? geom7.canvasH : Math.min(geom7.canvasH, Math.max(150, baseWinH / zoomValue));
+    let camX = 0;
+    let camY = 0;
+    if (cam.mode !== "fixed") {
+      const spot = spotOf2(currentBehavior);
+      const charX = characterAnchor ? characterAnchor.x : project5(spot.fx, spot.fy)[0];
+      const charY = characterAnchor ? characterAnchor.y : project5(spot.fx, spot.fy)[1];
+      const follow = cam.follow || 1;
+      if (geom7.canvasW > camWindowW) {
+        const raw = (charX - camWindowW / 2) * follow;
+        camX = Math.max(0, Math.min(geom7.canvasW - camWindowW, raw));
+      }
+      if (geom7.canvasH > camWindowH) {
+        const raw = (charY - camWindowH * 0.62) * follow;
+        camY = Math.max(0, Math.min(geom7.canvasH - camWindowH, raw));
+      }
+      camX = Math.round(camX * 100) / 100;
+      camY = Math.round(camY * 100) / 100;
+    }
+    const effectsOn = effectsOnFlag;
+    const items = [
+      effectsOn ? { key: "windowLight", z: DECOR_Z2.windowLight, node: runtime.h(WindowLight2, { specs: sceneLights, day: lightDay, period: clock.period }) } : null,
+      ...sceneParts,
+      ...petHere ? [{ key: "character", z: characterZ, node: runtime.h(runtime.CharacterNode, { home, views, now, t, anchor: characterAnchor }) }] : [],
+      effectsOn ? { key: "ambient", z: OVERLAY_Z2, node: runtime.h(Ambient2) } : null
+    ];
+    const orderedItems = items.filter(Boolean).sort((a, b) => a.z - b.z || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    lightParts.sort((a, b) => a.z - b.z || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const cameraStyle = {
+      transform: `translate(${-camX}px, ${-camY}px)`,
+      transition: cam.mode === "fixed" ? "none" : "transform 430ms cubic-bezier(.33, .8, .3, 1)"
+    };
+    return runtime.h(
+      "svg",
+      {
+        viewBox: `0 0 ${camWindowW} ${camWindowH}`,
+        preserveAspectRatio: "xMidYMid slice",
+        className: "fh-scene",
+        role: "img",
+        "aria-label": t("scene.aria")
+      },
+      runtime.h(RoomDefs2),
+      runtime.h(
+        "g",
+        { className: "fh-camera", style: cameraStyle, "data-camera": cam.mode },
+        runtime.h(Backdrop2),
+        orderedItems.filter((item) => item.key !== "ambient").map((item) => runtime.h("g", { key: item.key, "data-z": item.z }, item.node)),
+        // 光源层：画在环境光之上，所以夜里是「亮」的，不会被压暗
+        effectsOn && lightParts.length > 0 ? runtime.h("g", { className: "fh-lights" }, lightParts.map((item) => runtime.h("g", { key: item.key, "data-z": item.z }, item.node))) : null
+      ),
+      // 环境光不跟着镜头动，始终铺满可视窗口
+      orderedItems.filter((item) => item.key === "ambient").map((item) => runtime.h("g", { key: item.key, "data-z": item.z }, item.node))
+    );
+  }
+
   // .build-entry.js
   window.__ModuleLoader__.load({
     id: "dsh-fishhome",
@@ -5415,1666 +7152,26 @@
       const h = React.createElement;
       const { useState, useEffect, useRef, useMemo } = React;
       const { runtime: runtime2 } = runtime_exports;
-      const { PANEL_ID: PANEL_ID3, NS: NS3, ROUTE: ROUTE8, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY5, TICK_MS: TICK_MS4, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS4, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS5, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY3, SLEEP_ROOM: SLEEP_ROOM4, SESSION_FLAP_MS: SESSION_FLAP_MS4, WORK_NUDGE_MS: WORK_NUDGE_MS4, USER_PRIORITY_MS: USER_PRIORITY_MS4, NOTE_MARK: NOTE_MARK4 } = env_exports;
-      const { ZH: ZH3, EN: EN3, localeRef: localeRef5, isZhLocale: isZhLocale3, readLocaleId: readLocaleId3, makeTranslate: makeTranslate5 } = locale_exports;
-      const { CSS: CSS2 } = styles_exports;
-      const { clampNumber: clampNumber6, clamp01: clamp013, pad2: pad23, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf3, currentWeather: currentWeather4, weatherCodeToId: weatherCodeToId3, blendIndoorTemp: blendIndoorTemp3, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, swingState: swingState4, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables4, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf3, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase3, moonPhaseKey: moonPhaseKey3, moonLitPath: moonLitPath3, daylight: daylight3, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot4, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS5, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB3, outdoorTempOf: outdoorTempOf3, outdoorComfortOf: outdoorComfortOf3, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS5, DEFAULT_PROPS: DEFAULT_PROPS4, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind4, behaviorKey: behaviorKey4, behaviorByKey: behaviorByKey5, defaultBehavior: defaultBehavior5, eventIdMatches: eventIdMatches4, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent3, normalizeSay: normalizeSay3, pickSay: pickSay4, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted4, refusalText: refusalText4, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents5, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies4, matchReply: matchReply4, activityRef: activityRef3, normalizeActivity: normalizeActivity4, setActivity: setActivity4, sleepGate: sleepGate3, activityWeightMul: activityWeightMul3, behaviorWeight: behaviorWeight3, pickBehavior: pickBehavior3, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog5, enterBehavior: enterBehavior4, createHome: createHome3, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText4, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome5, stepHome: stepHome4, ANIM_TAGS: ANIM_TAGS3, findAnimation: findAnimation3, buildAnimationView: buildAnimationView4 } = model_exports;
+      const { PANEL_ID: PANEL_ID3, NS: NS3, ROUTE: ROUTE10, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY5, TICK_MS: TICK_MS4, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS4, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS5, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY3, SLEEP_ROOM: SLEEP_ROOM4, SESSION_FLAP_MS: SESSION_FLAP_MS4, WORK_NUDGE_MS: WORK_NUDGE_MS4, USER_PRIORITY_MS: USER_PRIORITY_MS4, NOTE_MARK: NOTE_MARK4 } = env_exports;
+      const { ZH: ZH3, EN: EN3, localeRef: localeRef6, isZhLocale: isZhLocale3, readLocaleId: readLocaleId3, makeTranslate: makeTranslate5 } = locale_exports;
+      const { CSS: CSS3 } = styles_exports;
+      const { clampNumber: clampNumber10, clamp01: clamp014, pad2: pad23, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf3, currentWeather: currentWeather5, weatherCodeToId: weatherCodeToId3, blendIndoorTemp: blendIndoorTemp3, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, swingState: swingState4, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables4, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf4, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase4, moonPhaseKey: moonPhaseKey3, moonLitPath: moonLitPath4, daylight: daylight5, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot5, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS5, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB3, outdoorTempOf: outdoorTempOf3, outdoorComfortOf: outdoorComfortOf3, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS6, DEFAULT_PROPS: DEFAULT_PROPS4, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind5, behaviorKey: behaviorKey4, behaviorByKey: behaviorByKey6, defaultBehavior: defaultBehavior6, eventIdMatches: eventIdMatches5, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent3, normalizeSay: normalizeSay3, pickSay: pickSay4, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted4, refusalText: refusalText4, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents5, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies4, matchReply: matchReply4, activityRef: activityRef3, normalizeActivity: normalizeActivity4, setActivity: setActivity4, sleepGate: sleepGate3, activityWeightMul: activityWeightMul3, behaviorWeight: behaviorWeight3, pickBehavior: pickBehavior3, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog5, enterBehavior: enterBehavior4, createHome: createHome3, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText4, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome5, stepHome: stepHome4, ANIM_TAGS: ANIM_TAGS3, findAnimation: findAnimation3, buildAnimationView: buildAnimationView4 } = model_exports;
       const { settleOfflineFast: settleOfflineFast2, settleOffline: settleOffline4 } = model_offline_exports;
-      const { project: project3, points: points2, raise: raise2, isoBox: isoBox2, PALETTE: PALETTE2, gradientVector: gradientVector2 } = scene_geom_exports;
-      const { DEFAULT_ROOM: DEFAULT_ROOM2, geom: geom4, sceneRef: sceneRef4, bgRef: bgRef2, resolveDataPath: resolveDataPath3, applyScene: applyScene3, DEFAULT_BACKGROUND: DEFAULT_BACKGROUND2, applyBackground: applyBackground3, DEFAULT_FURNITURE: DEFAULT_FURNITURE3, furnitureRef: furnitureRef5, applyFurniture: applyFurniture5 } = scene_data_exports;
+      const { project: project6, points: points4, raise: raise3, isoBox: isoBox3, PALETTE: PALETTE3, gradientVector: gradientVector3 } = scene_geom_exports;
+      const { DEFAULT_ROOM: DEFAULT_ROOM2, geom: geom8, sceneRef: sceneRef6, bgRef: bgRef3, resolveDataPath: resolveDataPath3, applyScene: applyScene3, DEFAULT_BACKGROUND: DEFAULT_BACKGROUND2, applyBackground: applyBackground3, DEFAULT_FURNITURE: DEFAULT_FURNITURE3, furnitureRef: furnitureRef7, applyFurniture: applyFurniture5 } = scene_data_exports;
       const { fetchJson: fetchJson6, loadReplies: loadReplies3, readSave: readSave4, readLocalSave: readLocalSave2, writeLocalSave: writeLocalSave2, spriteRectSignature: spriteRectSignature3, EVENT_IDS: EVENT_IDS3, cloneJson: cloneJson4, stripRuntimeKeys: stripRuntimeKeys3, loadCharacterActions: loadCharacterActions3, writeSave: writeSave4 } = store_save_exports;
       const { HomeStore: HomeStore6 } = store_exports;
       const { SCENE_METHODS: SCENE_METHODS2 } = store_scene_exports;
       const { EDIT_METHODS: EDIT_METHODS2 } = store_edit_exports;
       const { activitySignature: activitySignature2, VIEW_METHODS: VIEW_METHODS2 } = store_view_exports;
+      const { BackgroundDefs: BackgroundDefs2, texturePattern: texturePattern2, RoomDefs: RoomDefs3, Backdrop: Backdrop3, DeskView: DeskView3, DeskGlow: DeskGlow3, NIGHT_LAMP: NIGHT_LAMP2, NightLampView: NightLampView3, NightLampGlow: NightLampGlow3, ShelfView: ShelfView3, RugView: RugView3, PlantView: PlantView3 } = scene_art_exports;
+      const { DAYLIGHT_TINTS: DAYLIGHT_TINTS2, windowLightColor: windowLightColor2, WindowLight: WindowLight3, renderWindowLight: renderWindowLight2, TVGlow: TVGlow3, localizeText: localizeText2 } = scene_light_exports;
+      const { normalizeControls: normalizeControls2, PropGroup: PropGroup2, sunAltitude: sunAltitude2, sunMoonWindow: sunMoonWindow2, gardenBody: gardenBody2, SEASON_CONSTELLATIONS: SEASON_CONSTELLATIONS2, seededRandom: seededRandom2, SEASON_SEED: SEASON_SEED2, WEATHER_SEED: WEATHER_SEED2, constellationsForSeason: constellationsForSeason2, PRESETS: PRESETS2, DECOR_Z: DECOR_Z3, CHARACTER_Z: CHARACTER_Z3, OVERLAY_Z: OVERLAY_Z3, normalizeAnchor: normalizeAnchor2, parseAnchorRef: parseAnchorRef2, anchorPointOnPart: anchorPointOnPart2, resolveAnchor: resolveAnchor3, spotOf: spotOf3, partVisible: partVisible2, partOffsetTransform: partOffsetTransform2, spriteTransform: spriteTransform2, labelHue: labelHue2, Placeholder: Placeholder2, SpritePart: SpritePart2, SelectedBox: SelectedBox2, unionSprite: unionSprite2, furnitureItems: furnitureItems3, Ambient: Ambient3, curtainLightFactor: curtainLightFactor3, roomLightState: roomLightState3, roomLightOn: roomLightOn2, RoomGlow: RoomGlow3 } = scene_parts_exports;
+      const { SceneSvg: SceneSvg2 } = scene_render_exports;
       runtime2.h = h;
-      const BUILD_REV = "3e120829";
-      function BackgroundDefs() {
-        const bg = bgRef2.value;
-        return bg.layers.map((layer) => {
-          const fill = layer.fill && typeof layer.fill === "object" ? layer.fill : {};
-          const stops = Array.isArray(fill.stops) && fill.stops.length > 0 ? fill.stops : [{ at: 0, color: "#ffffff" }, { at: 1, color: "#dddddd" }];
-          return h(
-            "linearGradient",
-            { key: `bg-${layer.id}`, id: `fh-bg-${layer.id}`, ...gradientVector2(fill.angle) },
-            stops.map((stop, index) => h("stop", {
-              key: index,
-              offset: `${clamp013(Number(stop.at) || 0) * 100}%`,
-              stopColor: typeof stop.color === "string" ? stop.color : "#cccccc"
-            }))
-          );
-        });
-      }
-      function texturePattern(layer) {
-        const tile = layer && layer.tile && typeof layer.tile === "object" ? layer.tile : null;
-        if (!tile || typeof tile.art !== "string" || tile.art === "") return null;
-        const size = Array.isArray(tile.size) ? tile.size.map(Number) : [];
-        const tw = Number.isFinite(size[0]) && size[0] > 0.1 ? size[0] : 2;
-        const th = Number.isFinite(size[1]) && size[1] > 0.1 ? size[1] : 2;
-        const kx = geom4.kx;
-        const ky = geom4.ky;
-        const side = layer.side === "fx0" ? -1 : 1;
-        const transform = layer.kind === "floor" ? `matrix(${kx} ${ky} ${-kx} ${ky} 0 0)` : `matrix(${side * kx} ${ky} 0 -1 ${geom4.cx} ${geom4.cy})`;
-        return h(
-          "pattern",
-          {
-            key: `tex-${layer.id}`,
-            id: `fh-tex-${layer.id}`,
-            patternUnits: "userSpaceOnUse",
-            width: tw,
-            height: th,
-            patternTransform: transform
-          },
-          h("image", {
-            href: `${ROUTE8}/pack/${encodeURIComponent(tile.art)}`,
-            x: 0,
-            y: 0,
-            width: tw,
-            height: th,
-            preserveAspectRatio: "none"
-          })
-        );
-      }
-      function RoomDefs() {
-        return h(
-          "defs",
-          null,
-          BackgroundDefs(),
-          (bgRef2.value.layers || []).map((layer) => texturePattern(layer)),
-          h(
-            "radialGradient",
-            { id: "fh-shadow" },
-            h("stop", { offset: "0%", stopColor: "#000000", stopOpacity: 0.35 }),
-            h("stop", { offset: "100%", stopColor: "#000000", stopOpacity: 0 })
-          ),
-          h(
-            "radialGradient",
-            { id: "fh-lamp-glow" },
-            h("stop", { offset: "0%", stopColor: "#ffd79a", stopOpacity: 0.95 }),
-            h("stop", { offset: "100%", stopColor: "#ffd79a", stopOpacity: 0 })
-          ),
-          // 电视屏幕的光晕：冷白偏蓝，中心亮边缘散
-          h(
-            "radialGradient",
-            { id: "fh-tv-halo" },
-            h("stop", { offset: "0%", stopColor: "#ffffff", stopOpacity: 0.9 }),
-            h("stop", { offset: "45%", stopColor: "#dbe9ff", stopOpacity: 0.45 }),
-            h("stop", { offset: "100%", stopColor: "#cfe0ff", stopOpacity: 0 })
-          ),
-          h(
-            "radialGradient",
-            { id: "fh-moon-light" },
-            h("stop", { offset: "0%", stopColor: "#eaf2ff", stopOpacity: 0.75 }),
-            h("stop", { offset: "45%", stopColor: "#cfe0ff", stopOpacity: 0.28 }),
-            h("stop", { offset: "100%", stopColor: "#cfe0ff", stopOpacity: 0 })
-          ),
-          h(
-            "radialGradient",
-            { id: "fh-sun-light" },
-            h("stop", { offset: "0%", stopColor: "#fff0c9", stopOpacity: 0.85 }),
-            h("stop", { offset: "100%", stopColor: "#fff0c9", stopOpacity: 0 })
-          ),
-          // 房间灯（吸顶灯）的暖光池：夜里开灯时铺满屋子
-          h(
-            "radialGradient",
-            { id: "fh-room-light" },
-            h("stop", { offset: "0%", stopColor: "#fff1d2", stopOpacity: 0.5 }),
-            h("stop", { offset: "58%", stopColor: "#ffd9a6", stopOpacity: 0.16 }),
-            h("stop", { offset: "100%", stopColor: "#ffd9a6", stopOpacity: 0 })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-dawn", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#5d5a86" }),
-            h("stop", { offset: "55%", stopColor: "#d79a86" }),
-            h("stop", { offset: "100%", stopColor: "#f4cda2" })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-morning", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#5c9bd8" }),
-            h("stop", { offset: "100%", stopColor: "#e9f4fb" })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-noon", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#2f7ccd" }),
-            h("stop", { offset: "100%", stopColor: "#d8ecfa" })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-afternoon", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#3d87d8" }),
-            h("stop", { offset: "70%", stopColor: "#8fc4ec" }),
-            h("stop", { offset: "100%", stopColor: "#d9ecf9" })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-evening", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#5d4e78" }),
-            h("stop", { offset: "60%", stopColor: "#dd9a83" }),
-            h("stop", { offset: "100%", stopColor: "#f6cfa2" })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-night", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#1b2444" }),
-            h("stop", { offset: "100%", stopColor: "#3b4775" })
-          ),
-          h(
-            "linearGradient",
-            { id: "fh-sky-deepNight", x1: "0", y1: "0", x2: "0", y2: "1" },
-            h("stop", { offset: "0%", stopColor: "#131a33" }),
-            h("stop", { offset: "100%", stopColor: "#26305a" })
-          ),
-          h(
-            "filter",
-            { id: "fh-soft", x: "-20%", y: "-20%", width: "140%", height: "140%" },
-            h("feGaussianBlur", { stdDeviation: 9 })
-          )
-        );
-      }
-      function Backdrop() {
-        const bg = bgRef2.value;
-        const cols = geom4.cols;
-        const rows = geom4.rows;
-        const a = project3(0, 0);
-        const b = project3(cols, 0);
-        const c = project3(cols, rows);
-        const d = project3(0, rows);
-        const up = (p, dy) => [p[0], p[1] - dy];
-        const ordered = (bg.renderOrder || []).map((id) => bg.layers.find((layer) => layer.id === id)).filter(Boolean);
-        const out = [];
-        for (const layer of ordered) {
-          if (layer.kind === "floor") {
-            out.push(h("polygon", {
-              key: `${layer.id}-fill`,
-              points: points2([a, b, c, d]),
-              fill: `url(#fh-bg-${layer.id})`
-            }));
-            if (layer.tile && typeof layer.tile.art === "string" && layer.tile.art !== "") {
-              out.push(h("polygon", {
-                key: `${layer.id}-tex`,
-                points: points2([a, b, c, d]),
-                fill: `url(#fh-tex-${layer.id})`
-              }));
-            }
-            const grid = layer.grid && typeof layer.grid === "object" ? layer.grid : null;
-            if (grid) {
-              const step = clampNumber6(grid.step, 0.5, 8, 1);
-              const color = typeof grid.color === "string" ? grid.color : "#b89f7c";
-              const opacity = clampNumber6(grid.opacity, 0, 1, 0.35);
-              const lines = [];
-              for (let fx = step; fx < cols - 1e-3; fx += step) {
-                lines.push(h("line", {
-                  key: `gx-${fx.toFixed(2)}`,
-                  x1: project3(fx, 0)[0],
-                  y1: project3(fx, 0)[1],
-                  x2: project3(fx, rows)[0],
-                  y2: project3(fx, rows)[1],
-                  stroke: color,
-                  strokeWidth: 1,
-                  opacity
-                }));
-              }
-              for (let fy = step; fy < rows - 1e-3; fy += step) {
-                lines.push(h("line", {
-                  key: `gy-${fy.toFixed(2)}`,
-                  x1: project3(0, fy)[0],
-                  y1: project3(0, fy)[1],
-                  x2: project3(cols, fy)[0],
-                  y2: project3(cols, fy)[1],
-                  stroke: color,
-                  strokeWidth: 1,
-                  opacity: opacity * 0.62
-                }));
-              }
-              out.push(h("g", { key: `${layer.id}-grid`, pointerEvents: "none" }, lines));
-            }
-            continue;
-          }
-          if (layer.kind === "wall") {
-            const height = clampNumber6(layer.height, 40, 1600, geom4.wall);
-            const quad = layer.side === "fx0" ? [a, d, up(d, height), up(a, height)] : [a, b, up(b, height), up(a, height)];
-            out.push(h("polygon", {
-              key: `${layer.id}-fill`,
-              points: points2(quad),
-              fill: `url(#fh-bg-${layer.id})`
-            }));
-            if (layer.tile && typeof layer.tile.art === "string" && layer.tile.art !== "") {
-              out.push(h("polygon", {
-                key: `${layer.id}-tex`,
-                points: points2(quad),
-                fill: `url(#fh-tex-${layer.id})`
-              }));
-            }
-            const trim = layer.trim && typeof layer.trim === "object" ? layer.trim : {};
-            const base = trim.base;
-            if (base && typeof base.color === "string") {
-              const baseH = clampNumber6(base.height, 2, 40, 9);
-              out.push(h("polyline", {
-                key: `${layer.id}-base`,
-                points: points2(layer.side === "fx0" ? [up(a, 8), up(d, 8), d] : [up(a, 8), up(b, 8), b]),
-                fill: "none",
-                stroke: base.color,
-                strokeWidth: baseH,
-                opacity: 0.9
-              }));
-            }
-            const top = trim.top;
-            if (top && typeof top.color === "string") {
-              const topH = clampNumber6(top.height, 2, 60, 18);
-              const dy = height - topH - 8;
-              out.push(h("polyline", {
-                key: `${layer.id}-beam`,
-                points: points2(layer.side === "fx0" ? [up(a, dy), up(d, dy)] : [up(a, dy), up(b, dy)]),
-                fill: "none",
-                stroke: top.color,
-                strokeWidth: topH,
-                strokeLinecap: "round"
-              }));
-            }
-          }
-        }
-        const rightWall = bg.layers.find((layer) => layer.kind === "wall" && layer.side === "fy0");
-        const rightTop = rightWall && rightWall.trim && rightWall.trim.top;
-        if (rightTop && typeof rightTop.color === "string") {
-          const rightHeight = clampNumber6(rightWall && rightWall.height, 40, 500, geom4.wall);
-          out.push(h("polygon", {
-            key: "corner",
-            points: points2([
-              up(a, rightHeight - 40),
-              up(a, rightHeight - 12),
-              [up(a, rightHeight - 12)[0] + 12, up(a, rightHeight - 12)[1]],
-              [up(a, rightHeight - 40)[0] + 12, up(a, rightHeight - 40)[1]]
-            ]),
-            fill: rightTop.color
-          }));
-        }
-        return h("g", { className: "fh-backdrop" }, out);
-      }
-      function DeskView(props) {
-        const { lamp, glow } = props;
-        const lampBase = project3(2, 5.6);
-        return h(
-          "g",
-          { className: "fh-desk" },
-          isoBox2(0.5, 2.6, 2.5, 6.4, 64, { top: PALETTE2.woodTop, right: PALETTE2.woodRight, left: PALETTE2.woodLeft }),
-          // 桌腿
-          h("rect", {
-            x: project3(0.7, 6.4)[0] - 3,
-            y: project3(0.7, 6.4)[1] - 62,
-            width: 6,
-            height: 62,
-            fill: PALETTE2.woodLeft,
-            opacity: 0.85
-          }),
-          // 笔记本
-          isoBox2(0.95, 3.5, 1.85, 4.3, 74, { top: "#4a4550", right: "#38333f", left: "#2c2734" }),
-          h("polygon", {
-            points: points2([
-              raise2(project3(1, 3.5), 78),
-              raise2(project3(1.8, 3.5), 78),
-              raise2(project3(1.8, 3.5), 116),
-              raise2(project3(1, 3.5), 116)
-            ]),
-            fill: PALETTE2.screen,
-            stroke: "#4a4550",
-            strokeWidth: 2
-          }),
-          // 书
-          isoBox2(0.75, 4.9, 1.45, 5.5, 72, { top: "#c9a06f", right: "#a8825a", left: "#8a6a48" }),
-          isoBox2(0.8, 4.96, 1.4, 5.44, 82, { top: "#8f9bd0", right: "#7883b6", left: "#626c9b" }),
-          // 马克杯
-          h("circle", {
-            cx: project3(2.1, 4.4)[0],
-            cy: raise2(project3(2.1, 4.4), 68)[1],
-            r: 7,
-            fill: "#f2ece0",
-            stroke: "#c7b49b",
-            strokeWidth: 1.5
-          }),
-          // 台灯（矢量：灯杆 + 灯罩，开灯时亮）；光晕单独渲染在环境光之上
-          h("rect", {
-            x: lampBase[0] - 2,
-            y: lampBase[1] - 78,
-            width: 4,
-            height: 78,
-            fill: PALETTE2.metal
-          }),
-          h("polygon", {
-            points: points2([
-              [lampBase[0] - 22, lampBase[1] - 74],
-              [lampBase[0] + 22, lampBase[1] - 74],
-              [lampBase[0] + 13, lampBase[1] - 96],
-              [lampBase[0] - 13, lampBase[1] - 96]
-            ]),
-            fill: lamp ? "#f7d79b" : "#b9a48c",
-            stroke: "#8a7358",
-            strokeWidth: 1.5
-          })
-        );
-      }
-      function DeskGlow(props) {
-        const { lamp, glow } = props;
-        if (!lamp) return null;
-        const lampBase = project3(2, 5.6);
-        return h(
-          "g",
-          { className: "fh-light-source" },
-          h("ellipse", {
-            cx: lampBase[0],
-            cy: lampBase[1] - 62,
-            rx: 120,
-            ry: 62,
-            fill: "url(#fh-lamp-glow)",
-            opacity: 0.55
-          }),
-          glow ? h("ellipse", {
-            cx: project3(1.8, 5.6)[0],
-            cy: project3(1.8, 5.6)[1] + 8,
-            rx: 140,
-            ry: 62,
-            fill: "url(#fh-lamp-glow)",
-            opacity: 0.22
-          }) : null
-        );
-      }
-      const NIGHT_LAMP = {
-        off: `${ROUTE8}/pack/lamp-off.png`,
-        on: `${ROUTE8}/pack/lamp-on.png`,
-        x: 848,
-        y: 352,
-        width: 72,
-        height: 128,
-        skew: 0
-      };
-      function NightLampView(props) {
-        const { lamp } = props;
-        const { off, on, x, y, width, height, skew } = NIGHT_LAMP;
-        return h(
-          "g",
-          { className: "fh-nightstand" },
-          h(
-            "g",
-            { transform: `translate(${x}, ${y}) skewY(${(Math.atan(skew) * 180 / Math.PI).toFixed(3)})` },
-            h("image", {
-              href: off,
-              x: 0,
-              y: 0,
-              width,
-              height,
-              preserveAspectRatio: "none",
-              className: "fh-lamp-img",
-              style: { opacity: lamp ? 0 : 1 }
-            }),
-            h("image", {
-              href: on,
-              x: 0,
-              y: 0,
-              width,
-              height,
-              preserveAspectRatio: "none",
-              className: "fh-lamp-img",
-              style: { opacity: lamp ? 1 : 0 }
-            })
-          )
-        );
-      }
-      function NightLampGlow(props) {
-        const { lamp } = props;
-        if (!lamp) return null;
-        const { x, y, width, height } = NIGHT_LAMP;
-        return h(
-          "g",
-          { className: "fh-light-source" },
-          h("ellipse", {
-            cx: x + width / 2,
-            cy: y + height * 0.28,
-            rx: 96,
-            ry: 58,
-            fill: "url(#fh-lamp-glow)",
-            opacity: 0.55
-          })
-        );
-      }
-      function ShelfView() {
-        return h(
-          "g",
-          { className: "fh-shelf" },
-          isoBox2(0.5, 8.6, 2.3, 10.2, 148, { top: PALETTE2.woodTop, right: PALETTE2.woodRight, left: PALETTE2.woodLeft }),
-          h("polygon", {
-            points: points2([
-              raise2(project3(0.5, 10.2), 146),
-              raise2(project3(2.3, 10.2), 146),
-              raise2(project3(2.3, 10.2), 4),
-              raise2(project3(0.5, 10.2), 4)
-            ]),
-            fill: "#5d4530",
-            opacity: 0.5
-          }),
-          [44, 84, 124].map((dy) => h("line", {
-            key: `shelf-${dy}`,
-            x1: raise2(project3(0.5, 10.2), dy)[0],
-            y1: raise2(project3(0.5, 10.2), dy)[1],
-            x2: raise2(project3(2.3, 10.2), dy)[0],
-            y2: raise2(project3(2.3, 10.2), dy)[1],
-            stroke: "#6b4e34",
-            strokeWidth: 3
-          })),
-          [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-            const fx = 0.72 + i % 4 * 0.36;
-            const dy = 14 + Math.floor(i / 4) * 40;
-            const p = raise2(project3(fx, 10.2), dy);
-            return h("rect", {
-              key: `book-${i}`,
-              x: p[0] - 4,
-              y: p[1] - 24,
-              width: 8,
-              height: 24,
-              rx: 1,
-              fill: ["#e0a98f", "#9fb6d8", "#a9c49a", "#d3b0d0", "#e6cb92", "#8fc0bc", "#d99a9a", "#b0b6d8"][i % 8]
-            });
-          })
-        );
-      }
-      function RugView() {
-        return h(
-          "g",
-          null,
-          h("polygon", {
-            points: points2([project3(2.4, 8.8), project3(6.4, 8.8), project3(6.4, 12.4), project3(2.4, 12.4)]),
-            fill: PALETTE2.rug,
-            opacity: 0.85,
-            stroke: PALETTE2.rugDark,
-            strokeWidth: 2
-          }),
-          h("polygon", {
-            points: points2([project3(2.9, 9.3), project3(5.9, 9.3), project3(5.9, 11.9), project3(2.9, 11.9)]),
-            fill: "none",
-            stroke: "#efdfc2",
-            strokeWidth: 2,
-            opacity: 0.7
-          })
-        );
-      }
-      function PlantView() {
-        const p = project3(10.85, 6.05);
-        return h(
-          "g",
-          { className: "fh-plant" },
-          isoBox2(10.4, 5.6, 11.3, 6.5, 32, { top: "#c98c6c", right: "#a9714f", left: "#8b5c3f" }),
-          h("path", {
-            d: `M ${p[0]} ${p[1] - 32} C ${p[0] - 27} ${p[1] - 72} ${p[0] - 10} ${p[1] - 98} ${p[0] + 4} ${p[1] - 76} C ${p[0] + 18} ${p[1] - 102} ${p[0] + 31} ${p[1] - 68} ${p[0] + 6} ${p[1] - 42} Z`,
-            fill: PALETTE2.plant
-          }),
-          h("path", {
-            d: `M ${p[0] + 2} ${p[1] - 34} C ${p[0] - 10} ${p[1] - 48} ${p[0] - 31} ${p[1] - 56} ${p[0] - 25} ${p[1] - 38} Z`,
-            fill: PALETTE2.plantDark
-          })
-        );
-      }
-      const DAYLIGHT_TINTS = {
-        dawn: "#ffd0a2",
-        morning: "#fff0c8",
-        noon: "#fffbe4",
-        afternoon: "#ffeecb",
-        evening: "#ffb27a",
-        night: "#9db4e0",
-        deepNight: "#8fa6d6"
-      };
-      function windowLightColor(spec, period) {
-        if (spec && typeof spec.color === "string" && spec.color !== "") return spec.color;
-        return DAYLIGHT_TINTS[period] || "#ffe9c4";
-      }
-      function WindowLight(props) {
-        const { specs, day, period } = props;
-        const list = Array.isArray(specs) ? specs : specs ? [specs] : [];
-        if (list.length === 0 || !Number.isFinite(day) || day < 0.12) return null;
-        return h(
-          "g",
-          { className: "fh-window-lights", pointerEvents: "none" },
-          list.map((spec, index) => renderWindowLight(spec, day, period, index))
-        );
-      }
-      function renderWindowLight(spec, day, period, index) {
-        if (!spec || typeof spec !== "object") return null;
-        const color = windowLightColor(spec, period);
-        const fromRight = spec.from !== "left";
-        const cols = geom4.cols;
-        const rows = geom4.rows;
-        const at = clampNumber6(spec.at, 0, 1, 0.62);
-        const spread = clampNumber6(spec.spread, 0.5, 16, 3);
-        const reach = clampNumber6(spec.reach, 0.5, rows, 2.8);
-        const skew = clampNumber6(spec.skew, -3, 3, fromRight ? 0.9 : -0.9);
-        const center = fromRight ? at * cols : (1 - at) * cols;
-        const half = spread / 2;
-        const near = 0.12;
-        const quad = [
-          [center - half, near],
-          [center + half, near],
-          [center + half + skew, Math.min(rows, near + reach)],
-          [center - half + skew, Math.min(rows, near + reach)]
-        ];
-        const alpha = (0.16 + day * 0.4) * clampNumber6(spec.alpha, 0, 1, 0.55);
-        return h(
-          "g",
-          { className: "fh-window-light", pointerEvents: "none" },
-          h("polygon", {
-            points: points2(quad.map(([fx, fy]) => project3(fx, fy))),
-            fill: color,
-            opacity: alpha,
-            filter: "url(#fh-soft)"
-          }),
-          // 光打在墙面上的那一小块：贴着墙脚、往上一小截
-          h("polygon", {
-            points: points2([
-              project3(quad[0][0], near),
-              project3(quad[1][0], near),
-              [project3(quad[1][0], near)[0], project3(quad[1][0], near)[1] - clampNumber6(spec.wallGlow, 0, 300, 90)],
-              [project3(quad[0][0], near)[0], project3(quad[0][0], near)[1] - clampNumber6(spec.wallGlow, 0, 300, 90)]
-            ]),
-            fill: color,
-            opacity: alpha * 0.55,
-            filter: "url(#fh-soft)"
-          })
-        );
-      }
-      function TVGlow(props) {
-        const { spec, rect, on, day, roomLit } = props;
-        if (!on || !spec || !Array.isArray(rect)) return null;
-        const ratio = Array.isArray(spec.screen) && spec.screen.length === 4 ? spec.screen.map((v) => clampNumber6(v, 0, 1, 0)) : [0.22, 0.02, 0.58, 0.46];
-        const sx = rect[0] + rect[2] * ratio[0];
-        const sy = rect[1] + rect[3] * ratio[1];
-        const sw = Math.max(8, rect[2] * ratio[2]);
-        const sh = Math.max(8, rect[3] * ratio[3]);
-        const scx = sx + sw / 2;
-        const scy = sy + sh / 2;
-        const night = 1 - clampNumber6(day, 0, 1, 1);
-        const baseAlpha = clampNumber6(spec.alpha, 0, 1, 0.55);
-        const alpha = baseAlpha * (0.05 + night * 0.95) * (roomLit ? 0.45 : 1);
-        if (alpha <= 0.01) return null;
-        const bx = rect[0] + rect[2] / 2;
-        const by = rect[1] + rect[3];
-        const gfx = ((bx - geom4.cx) / geom4.kx + (by - geom4.cy) / geom4.ky) / 2;
-        const gfy = ((by - geom4.cy) / geom4.ky - (bx - geom4.cx) / geom4.kx) / 2;
-        const halfW = clampNumber6(spec.width, 0.2, 12, sw / geom4.kx * 0.75);
-        const reach = clampNumber6(spec.reach, 0.3, 10, 2.4);
-        const offX = Array.isArray(spec.offset) ? clampNumber6(spec.offset[0], -600, 600, 0) : 0;
-        const offY = Array.isArray(spec.offset) ? clampNumber6(spec.offset[1], -600, 600, 0) : 0;
-        const pool = [
-          project3(gfx - halfW, Math.max(0, gfy - 0.1)),
-          project3(gfx + halfW, Math.max(0, gfy - 0.1)),
-          project3(gfx + halfW * 1.3, gfy + reach),
-          project3(gfx - halfW * 1.3, gfy + reach)
-        ].map((pt) => [pt[0] + offX, pt[1] + offY]);
-        const halo = Math.max(sw, sh) * 0.7;
-        return h(
-          "g",
-          { className: "fh-tv-glow", pointerEvents: "none" },
-          // 地面光池
-          h("polygon", { points: points2(pool), fill: "#eef4ff", opacity: alpha * 0.85, filter: "url(#fh-soft)" }),
-          // 屏幕光晕（绑在屏幕中心）
-          h("ellipse", { cx: scx, cy: scy, rx: halo, ry: halo * 0.8, fill: "url(#fh-tv-halo)", opacity: Math.min(0.95, alpha * 1.25) }),
-          // 屏幕表面的一层提亮，看起来像「真的在发光」
-          h("rect", { x: sx, y: sy, width: sw, height: sh, fill: "#ffffff", opacity: Math.min(0.35, alpha * 0.45) })
-        );
-      }
-      function localizeText(text, locale) {
-        if (typeof text === "string") return text;
-        if (!text || typeof text !== "object") return "";
-        const lang = locale === "en" ? "en" : "zh";
-        return text[lang] || text.zh || text.en || "";
-      }
-      function normalizeControls(raw) {
-        if (!Array.isArray(raw)) return [];
-        const out = [];
-        raw.forEach((item, index) => {
-          if (!item || typeof item !== "object") return;
-          const kind = typeof item.kind === "string" ? item.kind : "";
-          const key = `ctrl-${index}`;
-          if (kind === "toggle" && typeof item.key === "string" && item.key !== "") {
-            out.push({ kind, key, prop: item.key, label: item.label, suffix: item.suffix === "state", variants: item.variants && typeof item.variants === "object" ? item.variants : null });
-          } else if (kind === "event" && typeof item.id === "string" && item.id !== "") {
-            out.push({ kind, key, id: item.id, label: item.label });
-          } else if (kind === "reset") {
-            out.push({ kind, key, label: item.label });
-          }
-        });
-        return out;
-      }
-      function PropGroup(props) {
-        const { className, label, onActivate, onPointerDown, focusable, children } = props;
-        if (typeof onActivate !== "function") return h("g", { className }, children);
-        const canFocus = focusable === true;
-        return h(
-          "g",
-          {
-            className: `fh-prop ${className}`,
-            role: canFocus ? "button" : void 0,
-            tabIndex: canFocus ? 0 : void 0,
-            "aria-label": label,
-            onPointerDown: typeof onPointerDown === "function" ? onPointerDown : void 0,
-            onClick: (event) => {
-              event.stopPropagation();
-              onActivate();
-            },
-            onKeyDown: canFocus ? (event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onActivate();
-              }
-            } : void 0
-          },
-          children
-        );
-      }
-      function sunAltitude(hour, latDeg) {
-        const rad = Math.PI / 180;
-        const date = /* @__PURE__ */ new Date();
-        const start = new Date(date.getFullYear(), 0, 0);
-        const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 864e5);
-        const declination = -23.44 * Math.cos(2 * Math.PI * (dayOfYear + 10) / 365);
-        const hourAngle = (hour - 12) * 15 * rad;
-        const phi = (Number.isFinite(Number(latDeg)) ? Number(latDeg) : 35) * rad;
-        const decl = declination * rad;
-        const sinAlt = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(hourAngle);
-        return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / rad;
-      }
-      function sunMoonWindow(kind, nowMs, lat) {
-        const date = new Date(nowMs);
-        const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
-        const latRad = (Number(lat) || 35) * Math.PI / 180;
-        const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
-        const cosH = -Math.tan(latRad) * Math.tan(decl);
-        const H = Math.acos(Math.max(-1, Math.min(1, cosH)));
-        const half = H * 180 / Math.PI / 15;
-        let rise = 12 - half;
-        let set = 12 + half;
-        if (kind === "moon") {
-          const SYNODIC = 29.530588853;
-          const refNewMoon = Date.UTC(2e3, 0, 6, 18, 14) / 1e3;
-          const days = (nowMs / 1e3 - refNewMoon) / 86400;
-          const age = (days % SYNODIC + SYNODIC) % SYNODIC;
-          const shift = age * 0.8;
-          rise += shift;
-          set += shift;
-        }
-        return { rise, set, dayOfYear };
-      }
-      function gardenBody(kind, nowMs, band, latitude) {
-        const ms = Number.isFinite(nowMs) ? nowMs : Date.now();
-        const date = new Date(ms);
-        const hour = date.getHours() + date.getMinutes() / 60;
-        const W = geom4.canvasW || 1200;
-        const H = geom4.canvasH || 677;
-        const isSun = kind === "sun";
-        let t;
-        const props2 = null;
-        const win = sunMoonWindow(isSun ? "sun" : "moon", ms, latitude);
-        if (isSun) {
-          const pad = 2.5;
-          const rise = win.rise - pad;
-          const set = win.set + pad;
-          if (hour <= rise || hour >= set) return null;
-          t = (hour - rise) / Math.max(0.4, set - rise);
-        } else {
-          const monthPhase = moonPhase3(ms);
-          const moonHour = hour;
-          const moonWin = sunMoonWindow("moon", ms, latitude);
-          const mRise = (moonWin.rise % 24 + 24) % 24;
-          let mSet = (moonWin.set % 24 + 24) % 24;
-          if (mSet <= mRise) mSet += 24;
-          const hh = moonHour < mRise ? moonHour + 24 : moonHour;
-          if (hh <= mRise || hh >= mSet) return null;
-          t = (hh - mRise) / Math.max(0.2, mSet - mRise);
-        }
-        const strip = Number.isFinite(Number(band)) && Number(band) > 0 ? Number(band) : Math.round(H * 0.16);
-        const r = Math.min(Math.max(10, strip * 0.26), Math.max(10, W * 0.026));
-        const x = W * (0.9 - 0.8 * t);
-        const rawY = strip * (0.52 - Math.sin(Math.PI * t) * 0.3);
-        let y = Math.min(Math.max(rawY, r + 2), Math.max(r + 2, strip - r - 2));
-        if (isSun) {
-          let maxAlt = 1;
-          for (let probe = 5; probe <= 19; probe += 0.25) {
-            maxAlt = Math.max(maxAlt, sunAltitude(probe, latitude));
-          }
-          const alt = Math.max(0, sunAltitude(hour, latitude));
-          const top = Math.max(r + 3, strip * 0.22);
-          const bottom = Math.max(top + 1, strip * 0.9);
-          const ratio = Math.pow(Math.max(0, alt) / maxAlt, 1.8);
-          y = bottom - ratio * (bottom - top);
-        }
-        const alpha = isSun ? Math.min(1, 0.2 + daylight3(hour) * 1.2) : 0.85;
-        return { x, y, r, alpha: Math.max(0, Math.min(1, alpha)), t };
-      }
-      const SEASON_CONSTELLATIONS = {
-        spring: [
-          { id: "leo", name: "\u72EE\u5B50\u5EA7", box: [0.08, 0.18, 0.24, 0.5], stars: [[0.1, 0.82], [0.05, 0.55], [0.3, 0.62], [0.48, 0.85], [0.7, 0.6], [0.86, 0.42], [0.66, 0.2]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
-          { id: "virgo", name: "\u5BA4\u5973\u5EA7", box: [0.42, 0.3, 0.22, 0.42], stars: [[0.1, 0.7], [0.35, 0.45], [0.55, 0.6], [0.8, 0.35], [0.6, 0.15]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
-          { id: "ursa-major", name: "\u5927\u718A\u5EA7", box: [0.7, 0.5, 0.26, 0.3], stars: [[0.05, 0.55], [0.2, 0.65], [0.35, 0.75], [0.5, 0.7], [0.6, 0.5], [0.72, 0.62], [0.85, 0.55]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]] }
-        ],
-        summer: [
-          { id: "scorpius", name: "\u5929\u874E\u5EA7", box: [0.06, 0.25, 0.26, 0.55], stars: [[0.12, 0.2], [0.2, 0.35], [0.28, 0.5], [0.42, 0.62], [0.58, 0.7], [0.72, 0.62], [0.8, 0.45], [0.7, 0.3]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7]] },
-          { id: "cygnus", name: "\u5929\u9E45\u5EA7", box: [0.42, 0.18, 0.22, 0.5], stars: [[0.5, 0.05], [0.5, 0.4], [0.5, 0.95], [0.15, 0.55], [0.85, 0.55]], lines: [[0, 1], [1, 2], [3, 1], [1, 4]] },
-          { id: "sagittarius", name: "\u4EBA\u9A6C\u5EA7", box: [0.7, 0.42, 0.24, 0.42], stars: [[0.2, 0.8], [0.35, 0.5], [0.45, 0.2], [0.65, 0.35], [0.72, 0.7], [0.5, 0.75]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]] }
-        ],
-        autumn: [
-          { id: "cassiopeia", name: "\u4ED9\u540E\u5EA7", box: [0.1, 0.2, 0.26, 0.4], stars: [[0.05, 0.7], [0.28, 0.3], [0.5, 0.62], [0.72, 0.25], [0.92, 0.6]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
-          { id: "pegasus", name: "\u98DE\u9A6C\u5EA7", box: [0.42, 0.25, 0.26, 0.5], stars: [[0.1, 0.15], [0.8, 0.2], [0.85, 0.75], [0.15, 0.8], [0.95, 0.45]], lines: [[0, 1], [1, 4], [4, 2], [2, 3], [3, 0]] },
-          { id: "andromeda", name: "\u4ED9\u5973\u5EA7", box: [0.72, 0.4, 0.24, 0.35], stars: [[0.05, 0.75], [0.3, 0.55], [0.55, 0.42], [0.82, 0.25]], lines: [[0, 1], [1, 2], [2, 3]] }
-        ],
-        winter: [
-          { id: "orion", name: "\u730E\u6237\u5EA7", box: [0.08, 0.25, 0.24, 0.6], stars: [[0.15, 0.12], [0.85, 0.2], [0.45, 0.5], [0.55, 0.52], [0.65, 0.54], [0.1, 0.85], [0.9, 0.9]], lines: [[0, 2], [1, 4], [2, 3], [3, 4], [0, 5], [1, 6]] },
-          { id: "taurus", name: "\u91D1\u725B\u5EA7", box: [0.4, 0.35, 0.22, 0.45], stars: [[0.2, 0.85], [0.35, 0.5], [0.6, 0.35], [0.85, 0.45], [0.75, 0.15]], lines: [[0, 1], [1, 2], [2, 3], [2, 4]] },
-          { id: "canis-major", name: "\u5927\u72AC\u5EA7", box: [0.7, 0.5, 0.24, 0.4], stars: [[0.15, 0.3], [0.45, 0.5], [0.7, 0.65], [0.9, 0.8], [0.6, 0.85]], lines: [[0, 1], [1, 2], [2, 3], [2, 4]] }
-        ]
-      };
-      function seededRandom(seed) {
-        let value = seed % 2147483647;
-        if (value <= 0) value += 2147483646;
-        return () => {
-          value = value * 16807 % 2147483647;
-          return (value - 1) / 2147483646;
-        };
-      }
-      const SEASON_SEED = { spring: 11, summer: 37, autumn: 59, winter: 83 };
-      const WEATHER_SEED = { overcast: 5, drizzle: 17, rain: 23, snow: 41 };
-      function constellationsForSeason(season) {
-        return SEASON_CONSTELLATIONS[season] || SEASON_CONSTELLATIONS.spring;
-      }
-      const PRESETS = {
-        // 占位锚点：不画任何东西，但部件带 rect，可以被 animations 的 part 引用
-        none: () => null,
-        desk: (props) => h(DeskView, { lamp: props.home.world.props.deskLamp }),
-        desk_glow: (props) => h(DeskGlow, {
-          lamp: props.home.world.props.deskLamp,
-          // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
-          glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp || props.home.character && eventIdMatches4("work", props.home.character.behaviorId || "")
-        }),
-        shelf: () => h(ShelfView, null),
-        rug: () => h(RugView, null),
-        plant: () => h(PlantView, null),
-        night_lamp: (props) => h(NightLampView, { lamp: props.home.world.props.bedLamp }),
-        night_lamp_glow: (props) => h(NightLampGlow, { lamp: props.home.world.props.bedLamp }),
-        // 花园天气：阴天 / 小雨 / 大雨 / 雪。只在花园用，别的房间不画。
-        garden_weather: (props) => {
-          const world = props && props.home && props.home.world ? props.home.world : {};
-          const weather = currentWeather4(props && props.home);
-          if (weather === "clear") return null;
-          const W = geom4.canvasW || 1200;
-          const H = geom4.canvasH || 677;
-          const random = seededRandom(WEATHER_SEED[weather] || 13);
-          const veil = weather === "overcast" ? { color: "#5f6673", opacity: 0.22 } : weather === "drizzle" ? { color: "#586274", opacity: 0.26 } : weather === "rain" ? { color: "#48536b", opacity: 0.34 } : { color: "#c9d6e8", opacity: 0.18 };
-          const drops = [];
-          if (weather === "drizzle" || weather === "rain") {
-            const count = weather === "rain" ? 170 : 110;
-            const len = weather === "rain" ? 18 : 13;
-            for (let i = 0; i < count; i += 1) {
-              const x = random() * (W + 120) - 60;
-              const y = random() * (H + 40) - 40;
-              drops.push(h("line", {
-                key: `drop-${i}`,
-                x1: x.toFixed(1),
-                y1: y.toFixed(1),
-                x2: (x - len * 0.28).toFixed(1),
-                y2: (y + len).toFixed(1),
-                stroke: "#dbe6f5",
-                strokeWidth: weather === "rain" ? 1.6 : 1.1,
-                strokeLinecap: "round",
-                opacity: (0.3 + random() * 0.45).toFixed(2)
-              }));
-            }
-          }
-          if (weather === "snow") {
-            for (let i = 0; i < 90; i += 1) {
-              const x = random() * W;
-              const y = random() * (H + 30) - 30;
-              const r = 1 + random() * 2.2;
-              drops.push(h("circle", {
-                key: `flake-${i}`,
-                cx: x.toFixed(1),
-                cy: y.toFixed(1),
-                r: r.toFixed(1),
-                fill: "#ffffff",
-                opacity: (0.35 + random() * 0.45).toFixed(2)
-              }));
-            }
-          }
-          const falling = weather !== "overcast";
-          return h(
-            "g",
-            { className: `fh-weather fh-weather-${weather}`, "data-weather": weather, pointerEvents: "none" },
-            h("rect", { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }),
-            h("g", { className: falling ? "fh-weather-fall" : void 0 }, drops)
-          );
-        },
-        // 花园：夜间光照衰减。白天不画，夜里以「墙面灯笼」为中心向外压暗，
-        // 用 multiply 混合，所以离灯越远越黑，比平铺一层灰更像真的光。
-        garden_night: (props) => {
-          const W = geom4.canvasW || 1200;
-          const H = geom4.canvasH || 677;
-          const now = /* @__PURE__ */ new Date();
-          const hour = now.getHours() + now.getMinutes() / 60;
-          const dark = Math.pow(1 - daylight3(hour), 1.15);
-          if (dark <= 0.04) return null;
-          const part = props && props.part || {};
-          const rect = Array.isArray(part.anchorRect) ? part.anchorRect.map(Number) : null;
-          const rawLamps = Array.isArray(part.lights) && part.lights.length > 0 ? part.lights : [[0.42, 0.42], [0.62, 0.42]];
-          const lamps = rect ? rawLamps.map((lamp) => [rect[0] + lamp[0] * rect[2], rect[1] + lamp[1] * rect[3]]) : rawLamps.map((lamp) => [lamp[0] * W, lamp[1] * H]);
-          const radius = Number(part.radius) > 0 ? Number(part.radius) : 0.62;
-          return h(
-            "g",
-            { className: "fh-garden-night", "data-dark": dark.toFixed(2), pointerEvents: "none" },
-            h(
-              "defs",
-              null,
-              h(
-                "radialGradient",
-                { id: "fh-garden-night-grad", cx: "50%", cy: "42%", r: `${Math.round(radius * 100)}%` },
-                h("stop", { offset: "0%", stopColor: "#fff0d2", stopOpacity: 0 }),
-                h("stop", { offset: "40%", stopColor: "#3a3350", stopOpacity: 0.18 }),
-                h("stop", { offset: "72%", stopColor: "#241f38", stopOpacity: 0.46 }),
-                h("stop", { offset: "100%", stopColor: "#151228", stopOpacity: 0.72 })
-              )
-            ),
-            h("rect", {
-              x: 0,
-              y: 0,
-              width: W,
-              height: H,
-              fill: "url(#fh-garden-night-grad)",
-              opacity: dark,
-              style: { mixBlendMode: "multiply" }
-            }),
-            // 门口/墙灯的暖光池（screen 叠加，越靠近灯越亮）
-            h(
-              "g",
-              { opacity: dark * 0.85, style: { mixBlendMode: "screen" } },
-              lamps.map((lamp, index) => h("circle", {
-                key: `lamp-${index}`,
-                cx: rect ? lamp[0] : lamp[0] * W,
-                cy: rect ? lamp[1] : lamp[1] * H,
-                r: Math.max(90, W * 0.085),
-                fill: "url(#fh-room-light)"
-              }))
-            )
-          );
-        },
-        // 花园：云层（阴/雨/雪天出现，比日月飘得快；大小与位置按天随机，避免重复感）
-        garden_clouds: (props) => {
-          const home = props && props.home;
-          const weather = currentWeather4(home);
-          const coverRaw = Number((home && home.world && home.world.props || {}).liveCloud);
-          const hasCover = Number.isFinite(coverRaw);
-          if (weather === "clear" && (!hasCover || coverRaw < 25)) return null;
-          const part = props && props.part || {};
-          const W = geom4.canvasW || 1200;
-          const band = Number(part.band) > 0 ? Number(part.band) : Math.round((geom4.canvasH || 677) * 0.16);
-          const list = Array.isArray(part.clouds) && part.clouds.length > 0 ? part.clouds : ["cloud-1.png"];
-          const worldProps = home && home.world && home.world.props || {};
-          const cloudCover = Number(worldProps.liveCloud);
-          const cover = Number.isFinite(cloudCover) ? Math.max(0, Math.min(100, cloudCover)) : NaN;
-          const count = Number(part.count) > 0 ? Number(part.count) : Number.isFinite(cover) ? cover < 20 ? 2 : cover < 40 ? 4 : cover < 70 ? 6 : weather === "rain" ? 10 : 8 : weather === "rain" ? 9 : weather === "drizzle" ? 8 : weather === "snow" ? 6 : 7;
-          const speed = Number(part.speed) > 0 ? Number(part.speed) : 1.4;
-          const now = Date.now() / 1e3;
-          const date = /* @__PURE__ */ new Date();
-          const daySeed = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
-          const rnd = seededRandom(daySeed * 131 + 17);
-          const nodes = [];
-          for (let i = 0; i < count; i += 1) {
-            const src = list[Math.floor(rnd() * list.length) % list.length];
-            const sizeK = 0.72 + rnd() * 0.5;
-            const h0 = band * (0.22 + rnd() * 0.16) * sizeK;
-            const w0 = h0 * (1.9 + rnd() * 0.5);
-            const y0 = band * (0.02 + rnd() * 0.46);
-            const v = 0.8 * speed * (0.75 + rnd() * 0.6);
-            const span = W + w0 * 2;
-            const x0 = (now * v + rnd() * span) % span - w0;
-            nodes.push(h("image", {
-              key: `cloud-${i}`,
-              href: `${ROUTE8}/pack/${encodeURIComponent(src)}`,
-              x: x0.toFixed(1),
-              y: y0.toFixed(1),
-              width: w0.toFixed(1),
-              height: h0.toFixed(1),
-              opacity: (0.75 + rnd() * 0.25).toFixed(2),
-              preserveAspectRatio: "none"
-            }));
-          }
-          return h("g", { className: "fh-garden-clouds", "data-count": count }, nodes);
-        },
-        // 花园：星空 + 当季星座（只在天空带里画，天亮了自动淡出）
-        garden_stars: (props) => {
-          const home = props && props.home;
-          const world = home && home.world ? home.world : {};
-          const season = world.season || "spring";
-          const period = world.period || "noon";
-          const W = geom4.canvasW || 1200;
-          const H = geom4.canvasH || 677;
-          const band = Number(props && props.part && props.part.band) > 0 ? Number(props.part.band) : Math.round(H * 0.16);
-          if (currentWeather4(home) !== "clear") return null;
-          const nightness = period === "deepNight" ? 1 : period === "night" ? 0.9 : period === "evening" || period === "dawn" ? 0.35 : 0;
-          if (nightness <= 0.02) return null;
-          const random = seededRandom(SEASON_SEED[season] || 7);
-          const dots = [];
-          for (let i = 0; i < 90; i += 1) {
-            const x = random() * W;
-            const y = random() * band * 0.92 + band * 0.04;
-            const r = 0.6 + random() * 1.4;
-            dots.push(h("circle", {
-              key: `star-${i}`,
-              cx: x.toFixed(1),
-              cy: y.toFixed(1),
-              r: r.toFixed(2),
-              fill: "#eef4ff",
-              opacity: (0.25 + random() * 0.6) * nightness
-            }));
-          }
-          const shapes = [];
-          const list = constellationsForSeason(season);
-          list.forEach((item, index) => {
-            const [bx, by] = item.box;
-            const side = band * 0.62;
-            const ox = bx * W;
-            const oy = Math.min(by * band, Math.max(0, band - side * 0.95));
-            const point = (p) => [ox + p[0] * side, oy + p[1] * side];
-            const pts = item.stars.map(point);
-            shapes.push(h(
-              "g",
-              { key: `line-${item.id}`, className: "fh-constellation", opacity: 0.16 * nightness },
-              item.lines.map((pair, k) => h("line", {
-                key: `l${k}`,
-                x1: pts[pair[0]][0].toFixed(1),
-                y1: pts[pair[0]][1].toFixed(1),
-                x2: pts[pair[1]][0].toFixed(1),
-                y2: pts[pair[1]][1].toFixed(1),
-                stroke: "#cfe0ff",
-                strokeWidth: 0.9
-              }))
-            ));
-            pts.forEach((p, k) => {
-              shapes.push(h("circle", {
-                key: `star-${item.id}-${k}`,
-                cx: p[0].toFixed(1),
-                cy: p[1].toFixed(1),
-                r: k < 2 ? 2 : 1.5,
-                fill: "#f4f8ff",
-                opacity: 0.85 * nightness
-              }));
-            });
-          });
-          return h("g", { className: "fh-garden-stars", "data-season": season }, dots, shapes);
-        },
-        // 花园：整块天空（按时段取渐变）
-        garden_sky: (props) => {
-          const period = props && props.home && props.home.world ? props.home.world.period : "noon";
-          const weather = currentWeather4(props && props.home);
-          const W = geom4.canvasW || 1200;
-          const H = geom4.canvasH || 677;
-          const veil = weather === "overcast" ? { color: "#93a3b8", opacity: 0.24 } : weather === "drizzle" ? { color: "#8593a8", opacity: 0.3 } : weather === "rain" ? { color: "#6b7689", opacity: 0.58 } : weather === "snow" ? { color: "#d3dcea", opacity: 0.22 } : null;
-          const world = props && props.home && props.home.world ? props.home.world : null;
-          const season = world && typeof world.season === "string" ? world.season : "";
-          const daytime = period === "morning" || period === "noon" || period === "afternoon" || period === "evening";
-          const warmStrength = { morning: 0.12, noon: 0.18, afternoon: 0.2, evening: 0.1 };
-          const warm = season === "winter" && daytime ? { color: "#ffc98a", opacity: warmStrength[period] || 0.14 } : null;
-          return h(
-            "g",
-            null,
-            h("rect", { x: 0, y: 0, width: W, height: H, fill: `url(#fh-sky-${period || "noon"})` }),
-            // 冬天的阳光偏黄：只染地平线附近，天空本身仍保持蓝色
-            season === "winter" && daytime ? h("rect", { x: 0, y: H * 0.55, width: W, height: H * 0.45, fill: "#ffcf9a", opacity: warmStrength[period] || 0.14, className: "fh-sky-warm-band" }) : null,
-            veil ? h("rect", { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }) : null
-          );
-        },
-        garden_sun: (props) => {
-          if (currentWeather4(props && props.home) !== "clear") return null;
-          const lat = props && props.home && props.home.world && props.home.world.props ? props.home.world.props.weatherLat : 35;
-          const body = gardenBody("sun", void 0, props && props.part ? props.part.band : 0, lat);
-          if (!body) return null;
-          const seasonNow = props && props.home && props.home.world ? props.home.world.season : "";
-          return h(
-            "g",
-            {
-              className: "fh-garden-sun",
-              "data-band": typeof lat === "number" ? props.part && props.part.band || "auto" : "auto",
-              opacity: body.alpha,
-              // 冬天太阳偏黄：sepia + 略微提亮，白色光晕会变成暖金色
-              // canvas 的 globalCompositeOperation='lighter' 等价于 CSS mix-blend-mode: plus-lighter
-              style: {
-                mixBlendMode: "screen",
-                ...seasonNow === "winter" ? { filter: "sepia(0.35) saturate(1.25) brightness(1.04)" } : {}
-              }
-            },
-            // 晴天太阳：预制眩光贴图（黑底）+ screen 混合 —— 纯黑处完全透明，亮部与天空相加
-            h("image", {
-              className: "fh-garden-sun-flare",
-              href: `${ROUTE8}/pack/${encodeURIComponent("sun-flare.png")}?v=3`,
-              // 带版本号，避免浏览器缓存旧贴图
-              x: body.x - body.r * 4.6,
-              y: body.y - body.r * 4.6,
-              width: body.r * 9.2,
-              height: body.r * 9.2,
-              preserveAspectRatio: "xMidYMid meet",
-              style: { mixBlendMode: "screen", transformOrigin: `${body.x}px ${body.y}px` }
-            })
-          );
-        },
-        garden_moon: (props) => {
-          if (moonPhase3().illumination < 0.05) return null;
-          const periodNow = props && props.home && props.home.world ? props.home.world.period : "";
-          if (periodNow !== "evening" && periodNow !== "night" && periodNow !== "deepNight") return null;
-          if (currentWeather4(props && props.home) !== "clear") return null;
-          const body = gardenBody("moon", void 0, props && props.part ? props.part.band : 0);
-          if (!body) return null;
-          const r = body.r * 0.92;
-          const info = moonPhase3();
-          const glowAlpha = body.alpha * (0.35 + info.illumination * 0.65);
-          const lit = info.illumination < 0.02 ? null : info.illumination > 0.98 ? h("circle", { cx: body.x, cy: body.y, r, fill: "#f2f7ff", opacity: body.alpha }) : h("path", { d: moonLitPath3(body.x, body.y, r, info), fill: "#f2f7ff", opacity: body.alpha });
-          return h(
-            "g",
-            { className: "fh-garden-moon", "data-phase": info.phase.toFixed(2) },
-            h("circle", { cx: body.x, cy: body.y, r: body.r * 3.6, fill: "url(#fh-moon-light)", opacity: glowAlpha }),
-            // 暗面：很淡的冷灰，让"被遮住的那半"也能看出轮廓
-            h("circle", { cx: body.x, cy: body.y, r, fill: "#7d8bab", opacity: body.alpha * 0.45 }),
-            lit
-          );
-        },
-        // 小夜灯/蜡烛：以部件 rect 为中心的一小团暖光（弱光源）
-        candle_glow: (props) => {
-          const part = props.part || {};
-          const r = Array.isArray(part.rect) ? part.rect.map(Number) : null;
-          if (!r) return null;
-          const cx = r[0] + r[2] / 2;
-          const cy = r[1] + r[3] * 0.45;
-          const radius = Math.max(r[2], r[3]) * 1.4;
-          return h(
-            "g",
-            { className: "fh-candle-glow", pointerEvents: "none" },
-            h("circle", { cx, cy, r: radius, fill: "url(#fh-lamp-glow)", opacity: 0.5 }),
-            h("circle", { cx, cy, r: radius * 0.45, fill: "url(#fh-lamp-glow)", opacity: 0.35 })
-          );
-        },
-        // 通用灯罩发光：位置取 part.rect（灯罩光晕 + 地面光池），客厅落地灯用
-        lamp_glow: (props) => {
-          const part = props.part || {};
-          const r = Array.isArray(part.rect) ? part.rect.map(Number) : null;
-          if (!r) return null;
-          const cx = r[0] + r[2] / 2;
-          const headY = r[1] + r[3] * 0.16;
-          return h(
-            "g",
-            { className: "fh-lamp-glow", pointerEvents: "none" },
-            h("circle", { cx, cy: headY, r: Math.max(r[2], 70) * 1.25, fill: "url(#fh-lamp-glow)", opacity: 0.7 }),
-            h("ellipse", { cx, cy: r[1] + r[3], rx: r[2] * 2.2, ry: r[2] * 0.55, fill: "url(#fh-lamp-glow)", opacity: 0.45 })
-          );
-        }
-      };
-      const DECOR_Z = { windowLight: 7 };
-      const CHARACTER_Z = 100;
-      const OVERLAY_Z = 1e4;
-      function normalizeAnchor(raw) {
-        const source = raw && typeof raw === "object" ? raw : {};
-        const position = source.position && typeof source.position === "object" ? source.position : {};
-        const facing = typeof source.facing === "string" && source.facing !== "" ? source.facing : "front";
-        const layer = source.renderLayer;
-        return {
-          id: typeof source.id === "string" && source.id !== "" ? source.id : "default",
-          position: {
-            x: clampNumber6(position.x, 0, 1, 0.5),
-            y: clampNumber6(position.y, 0, 1, 0.92)
-          },
-          facing,
-          pose: typeof source.pose === "string" && source.pose !== "" ? source.pose : null,
-          renderLayer: typeof layer === "string" ? layer : Number.isFinite(Number(layer)) ? Number(layer) : "front",
-          animation: typeof source.animation === "string" && source.animation !== "" ? source.animation : null,
-          // 指定立在家具的哪个部件上（默认取第一个有 sprite 的部件）
-          part: typeof source.part === "string" && source.part !== "" ? source.part : null,
-          // 接触点偏移（画布像素）：家具自己决定「角色落点相对接触点该偏多少」
-          pivot: Array.isArray(source.pivot) ? [Number(source.pivot[0]) || 0, Number(source.pivot[1]) || 0] : [0, 0]
-        };
-      }
-      function parseAnchorRef(ref) {
-        if (typeof ref !== "string" || ref === "") return null;
-        const parts = ref.split(":");
-        return {
-          furnitureId: parts[0],
-          anchorId: parts.length > 1 && parts[1] !== "" ? parts[1] : "default"
-        };
-      }
-      function anchorPointOnPart(part, pivotX, fx, fy) {
-        const sprite = part && part.sprite ? part.sprite : {};
-        const rect = Array.isArray(sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
-        const [x, y, w, h2] = rect;
-        const projNow = geom4 && geom4.kx ? geom4.ky / geom4.kx : 0.375;
-        const attach = typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
-        const manualSkew = sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
-        const tan = Number.isFinite(manualSkew) ? manualSkew : attach ? /left|y$/.test(attach) ? -projNow : projNow : 0;
-        const flip = sprite.flipX === true;
-        const rotate = Number(sprite.rotate) || 0;
-        const fxv = Number.isFinite(Number(fx)) ? Number(fx) : 0.5;
-        const fyv = Number.isFinite(Number(fy)) ? Number(fy) : 0.92;
-        const lx = w * fxv;
-        const ly = h2 * fyv;
-        const anchorX = flip ? x + w : x;
-        const compensate = Number.isFinite(pivotX) ? tan * (anchorX - pivotX) : 0;
-        let sx = flip ? x + w - lx : x + lx;
-        let sy = y + compensate + ly + tan * lx;
-        if (rotate !== 0) {
-          const px = x + w / 2;
-          const py = y + (sprite.pivot === "center" ? h2 / 2 : h2);
-          const rad = rotate * Math.PI / 180;
-          const dx = sx - px;
-          const dy = sy - py;
-          sx = px + dx * Math.cos(rad) - dy * Math.sin(rad);
-          sy = py + dx * Math.sin(rad) + dy * Math.cos(rad);
-        }
-        const offset = part && part.offset && typeof part.offset === "object" ? part.offset : null;
-        if (offset) {
-          const fxOff = Number(offset.fx) || 0;
-          const fyOff = Number(offset.fy) || 0;
-          sx += (fxOff - fyOff) * geom4.kx;
-          sy += (fxOff + fyOff) * geom4.ky;
-        }
-        return [sx, sy];
-      }
-      function resolveAnchor(ref) {
-        const parsed = parseAnchorRef(ref);
-        if (!parsed) return null;
-        const def = furnitureRef5.value.find((item) => item && item.id === parsed.furnitureId);
-        if (!def) return null;
-        const list = Array.isArray(def.animations) ? def.animations : Array.isArray(def.interactionAnchors) ? def.interactionAnchors : [];
-        if (list.length === 0) return null;
-        const raw = list.find((item) => item && (item.id || "default") === parsed.anchorId) || list[0];
-        const anchor = normalizeAnchor(raw);
-        const rectParts = (def.parts || []).filter((item) => item && item.sprite && Array.isArray(item.sprite.rect));
-        const part = (anchor.part ? rectParts.find((item) => item.id === anchor.part) : null) || rectParts[0];
-        if (!part) return null;
-        const surf = def.surface && typeof def.surface === "object" ? def.surface : null;
-        let surfacePivot;
-        if (surf) {
-          const xs = rectParts.map((item) => Number(item.sprite.rect[0])).filter((value) => Number.isFinite(value));
-          if (xs.length > 0) surfacePivot = Math.min(...xs);
-        }
-        const spriteForAnchor = surf && !part.sprite.attach && typeof surf.attach === "string" ? { ...part.sprite, attach: surf.attach } : part.sprite;
-        const [ax, ay] = anchorPointOnPart({ ...part, sprite: spriteForAnchor }, surfacePivot, anchor.position.x, anchor.position.y);
-        const baseZ = Number(part.z) || 0;
-        const layer = anchor.renderLayer;
-        const z = Number.isFinite(layer) ? layer : layer === "behind" || layer === "behind_furniture" || layer === "behind_blanket" ? baseZ - 1 : layer === "on_furniture" || layer === "on" ? baseZ + 1 : CHARACTER_Z;
-        return {
-          def,
-          anchor,
-          x: ax + anchor.pivot[0],
-          y: ay + anchor.pivot[1],
-          z,
-          facing: anchor.facing,
-          animation: anchor.animation || anchor.pose || null
-        };
-      }
-      function spotOf(behavior) {
-        return behavior && SPOTS5[behavior.spot] || SPOTS5.center;
-      }
-      function partVisible(part, home) {
-        const when = part && part.visibleWhen;
-        if (!when || typeof when !== "object") return true;
-        if (Array.isArray(when.any)) {
-          return when.any.some((one) => one && partVisible({ visibleWhen: one }, home));
-        }
-        const matchEvent = (id, list) => list.some((item) => eventIdMatches4(item, id));
-        if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
-          return false;
-        }
-        if (Array.isArray(when.characterEventNot) && matchEvent(home.character.behaviorId, when.characterEventNot)) {
-          return false;
-        }
-        if (Array.isArray(when.room) && home.world && !when.room.includes(home.world.map)) {
-          return false;
-        }
-        if (Array.isArray(when.period) && !when.period.includes(home.world.period)) {
-          return false;
-        }
-        if (Array.isArray(when.swing)) {
-          if (!when.swing.includes(swingPhaseOf3(home, Date.now()))) return false;
-        }
-        if (when.season !== void 0 && when.season !== null) {
-          const seasons = Array.isArray(when.season) ? when.season : [when.season];
-          if (seasons.length > 0 && !seasons.includes(home.world.season)) {
-            return false;
-          }
-        }
-        if (when.state && typeof when.state === "object") {
-          for (const key of Object.keys(when.state)) {
-            if (home.world.props[key] !== when.state[key]) return false;
-          }
-        }
-        return true;
-      }
-      function partOffsetTransform(part) {
-        const offset = part && part.offset;
-        if (!offset || typeof offset !== "object") return null;
-        const fx = Number(offset.fx) || 0;
-        const fy = Number(offset.fy) || 0;
-        if (fx === 0 && fy === 0) return null;
-        return `translate(${((fx - fy) * geom4.kx).toFixed(2)}, ${((fx + fy) * geom4.ky).toFixed(2)})`;
-      }
-      function spriteTransform(sprite, pivotX) {
-        const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
-        const [x, y, w, hh] = rect;
-        const attach = sprite && typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
-        const manualSkew = sprite && sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
-        const projNow = geom4 && geom4.kx ? geom4.ky / geom4.kx : 0.375;
-        const attachSkew = /left|y$/.test(attach) ? -projNow : projNow;
-        const skew = Number.isFinite(manualSkew) ? manualSkew : attach ? attachSkew : 0;
-        const rotate = Number(sprite && sprite.rotate) || 0;
-        const pivot = sprite && sprite.pivot === "center" ? "center" : "bottom";
-        const px = x + w / 2;
-        const py = y + (pivot === "center" ? hh / 2 : hh);
-        const skewDeg = Math.atan(skew) * 180 / Math.PI;
-        const anchorX = sprite && sprite.flipX === true ? x + w : x;
-        const compensate = Number.isFinite(pivotX) ? skew * (anchorX - pivotX) : 0;
-        const base = sprite && sprite.flipX === true ? `translate(${x + w}, ${y + compensate}) scale(-1, 1) skewY(${skewDeg.toFixed(3)})` : `translate(${x}, ${y + compensate}) skewY(${skewDeg.toFixed(3)})`;
-        const transform = rotate === 0 ? base : `translate(${px.toFixed(2)} ${py.toFixed(2)}) rotate(${rotate}) translate(${(-px).toFixed(2)} ${(-py).toFixed(2)}) ${base}`;
-        return { rect, base, transform, rotate, pivot, pivotPoint: [px, py] };
-      }
-      function labelHue(label) {
-        let hash = 0;
-        for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) % 360;
-        return hash;
-      }
-      function Placeholder(props) {
-        const { rect, label, note } = props;
-        const [x, y, w, hh] = rect;
-        const hue = labelHue(label);
-        const fontSize = Math.max(11, Math.min(18, Math.round(w / 12)));
-        return h(
-          "g",
-          { className: "fh-placeholder" },
-          h("rect", {
-            x,
-            y,
-            width: w,
-            height: hh,
-            rx: Math.min(8, Math.min(w, hh) * 0.1),
-            fill: `hsla(${hue}, 55%, 70%, 0.35)`,
-            stroke: `hsla(${hue}, 45%, 45%, 0.9)`,
-            strokeWidth: 2,
-            strokeDasharray: "8 5"
-          }),
-          h("text", {
-            x: x + w / 2,
-            y: y + hh / 2 - (note ? 7 : 0),
-            textAnchor: "middle",
-            dominantBaseline: "middle",
-            fontSize,
-            fill: `hsl(${hue}, 45%, 32%)`,
-            fontFamily: "inherit"
-          }, label),
-          note ? h("text", {
-            x: x + w / 2,
-            y: y + hh / 2 + 11,
-            textAnchor: "middle",
-            dominantBaseline: "middle",
-            fontSize: 10,
-            fill: `hsl(${hue}, 30%, 40%)`,
-            opacity: 0.85,
-            fontFamily: "inherit"
-          }, note) : null
-        );
-      }
-      function SpritePart(props) {
-        const { sprite, label, pivotX } = props;
-        const [failed, setFailed] = useState(false);
-        const src = sprite && typeof sprite.src === "string" ? sprite.src : "";
-        const url = src ? `${ROUTE8}/pack/${encodeURIComponent(src)}` : "";
-        useEffect(() => {
-          if (!url || typeof Image !== "function") return void 0;
-          let alive = true;
-          const probe = new Image();
-          probe.onerror = () => {
-            if (alive) setFailed(true);
-          };
-          probe.src = url;
-          return () => {
-            alive = false;
-          };
-        }, [url]);
-        const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : null;
-        if (!src) {
-          return h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: "\u7F3A\u56FE" });
-        }
-        if (!rect || !(rect[2] > 0 && rect[3] > 0)) {
-          return h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: "rect \u65E0\u6548" });
-        }
-        if (failed) {
-          return h(Placeholder, { rect, label, note: "\u56FE\u7247\u52A0\u8F7D\u5931\u8D25" });
-        }
-        const MAX_PART_PX = 4e3;
-        const [x, y, rawW, rawH] = rect;
-        const w = Math.min(MAX_PART_PX, Math.max(1, rawW));
-        const hh = Math.min(MAX_PART_PX, Math.max(1, rawH));
-        const repeat = sprite && sprite.repeat && typeof sprite.repeat === "object" ? sprite.repeat : null;
-        const count = repeat ? clampNumber6(repeat.count, 1, 40, 1) : 1;
-        const stepX = repeat && Number.isFinite(Number(repeat.dx)) ? Number(repeat.dx) : 0;
-        const stepY = repeat && Number.isFinite(Number(repeat.dy)) ? Number(repeat.dy) : 0;
-        const images = [];
-        for (let index = 0; index < count; index += 1) {
-          images.push(h("image", {
-            key: `piece-${index}`,
-            href: url,
-            x: index * stepX,
-            y: index * stepY,
-            width: w,
-            height: hh,
-            preserveAspectRatio: "none",
-            draggable: false,
-            onError: () => setFailed(true)
-          }));
-        }
-        return h(
-          "g",
-          { transform: spriteTransform(sprite, pivotX).transform, className: "fh-sprite-part" },
-          count === 1 ? images[0] : images
-        );
-      }
-      function SelectedBox(props) {
-        const { sprite, onResizeStart, pivotX } = props;
-        const geo = spriteTransform(sprite, pivotX);
-        const rect = geo.rect;
-        if (!rect || !(rect[2] > 0 && rect[3] > 0)) return null;
-        const resizable = typeof onResizeStart === "function";
-        return h(
-          "g",
-          { transform: geo.transform },
-          h("rect", {
-            x: -3,
-            y: -3,
-            width: rect[2] + 6,
-            height: rect[3] + 6,
-            fill: "none",
-            stroke: "#e07a2f",
-            strokeWidth: 2,
-            strokeDasharray: "7 5",
-            pointerEvents: "none"
-          }),
-          resizable ? h("rect", {
-            className: "fh-resize-handle",
-            // flipX 时局部 x 方向是镜像的，手柄要放在「视觉上」的右下角
-            x: sprite && sprite.flipX === true ? 10 : rect[2] - 10,
-            y: rect[3] - 10,
-            width: 14,
-            height: 14,
-            rx: 3,
-            fill: "#e07a2f",
-            stroke: "#fff",
-            strokeWidth: 2,
-            style: { cursor: "nwse-resize" },
-            onPointerDown: (event) => {
-              if (typeof event.stopPropagation === "function") event.stopPropagation();
-              onResizeStart(event);
-            }
-          }) : null
-        );
-      }
-      function unionSprite(def) {
-        const rects = (def.parts || []).map((part) => part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null).filter(Boolean);
-        if (rects.length === 0) return null;
-        const x0 = Math.min(...rects.map((r) => r[0]));
-        const y0 = Math.min(...rects.map((r) => r[1]));
-        const x1 = Math.max(...rects.map((r) => r[0] + r[2]));
-        const y1 = Math.max(...rects.map((r) => r[1] + r[3]));
-        const first = def.parts.find((part) => part && part.sprite && !part.preset);
-        const sprite = { rect: [x0, y0, x1 - x0, y1 - y0] };
-        if (first && first.sprite) {
-          if (first.sprite.attach) sprite.attach = first.sprite.attach;
-          if (Number.isFinite(Number(first.sprite.skew))) sprite.skew = Number(first.sprite.skew);
-        }
-        return sprite;
-      }
-      function furnitureItems(defs, home, t, actions, edit) {
-        const items = [];
-        const editing = !!(edit && edit.on);
-        for (const def of defs) {
-          const surf = def.surface && typeof def.surface === "object" ? def.surface : null;
-          let surfacePivot;
-          if (surf) {
-            const xs = def.parts.map((item) => item && item.sprite && Array.isArray(item.sprite.rect) ? Number(item.sprite.rect[0]) : NaN).filter((value) => Number.isFinite(value));
-            if (xs.length > 0) surfacePivot = Math.min(...xs);
-          }
-          const editAsOne = def.editAsOne === true;
-          const followMap = /* @__PURE__ */ Object.create(null);
-          for (const part of def.parts) {
-            if (!part || !part.sprite) continue;
-            const follow = part.follow;
-            if (follow && typeof follow === "object" && typeof follow.of === "string" && followMap[follow.of]) {
-              const base = followMap[follow.of];
-              const w = Number(part.sprite.rect && part.sprite.rect[2]) || Number(base[2]);
-              const h2 = Number(part.sprite.rect && part.sprite.rect[3]) || Number(base[3]);
-              const x = base[0] + (Number(follow.x) || 0) * base[2] - w / 2;
-              const y = base[1] + (Number(follow.y) || 0) * base[3] - h2;
-              part.sprite = { ...part.sprite, rect: [x, y, w, h2] };
-            }
-            followMap[part.id] = part.sprite.rect;
-          }
-          for (const part of def.parts) {
-            if (!part || !partVisible(part, home)) continue;
-            const partKey = editAsOne ? "*" : part.id || "part";
-            const partLabel = part.id ? `${def.id}:${part.id}` : def.id;
-            let content;
-            let partWithAnchor = part;
-            if (part.anchor) {
-              const target = defs.find((item) => item && item.id === part.anchor);
-              const targetPart = target && Array.isArray(target.parts) ? part.anchorPart ? target.parts.find((item) => item && item.id === part.anchorPart) : target.parts.find((item) => item && item.sprite && Array.isArray(item.sprite.rect)) : null;
-              if (targetPart && Array.isArray(targetPart.sprite && targetPart.sprite.rect)) {
-                partWithAnchor = { ...part, anchorRect: targetPart.sprite.rect };
-              }
-            }
-            if (part.preset) {
-              content = PRESETS[part.preset] ? h(PRESETS[part.preset], { home, part: partWithAnchor }) : h(Placeholder, { rect: [40, 60, 200, 120], label: partLabel, note: `\u672A\u77E5 preset: ${part.preset}` });
-            } else {
-              const spriteForRender = surf && part.sprite && !part.sprite.attach && typeof surf.attach === "string" ? { ...part.sprite, attach: surf.attach } : part.sprite;
-              content = h(SpritePart, { sprite: spriteForRender, label: partLabel, pivotX: surfacePivot });
-            }
-            if (!content) continue;
-            const offset = partOffsetTransform(part);
-            const inner = offset ? h("g", { transform: offset }, content) : content;
-            const click = def.click && typeof def.click === "object" ? def.click : null;
-            const label = t(`scene.${def.id}`);
-            let onActivate;
-            if (editing) {
-              onActivate = () => actions.select(def.id, partKey);
-            } else if (click) {
-              onActivate = () => {
-                if (click.type === "toggle") actions.toggle(click.key);
-                else if (click.type === "scene") actions.gotoScene && actions.gotoScene(click.id);
-                else actions.interact(click.id, def.id);
-              };
-            }
-            const selected = editing && edit.selected && edit.selected.defId === def.id && edit.selected.partId === partKey;
-            const locked = def.locked === true;
-            const node = h(
-              PropGroup,
-              {
-                className: `fh-prop-${def.id}${selected ? " fh-prop-selected" : ""}${locked ? " fh-prop-locked" : ""}`,
-                label,
-                focusable: editing && !locked,
-                onActivate,
-                onPointerDown: editing && !locked && typeof actions.dragStart === "function" ? (event) => actions.dragStart(def.id, partKey, event) : void 0
-              },
-              inner
-            );
-            items.push({
-              key: `${def.id}:${partKey}`,
-              z: Number(part.z) || 0,
-              layer: part.layer === "light" ? "light" : "scene",
-              node
-            });
-            if (selected) {
-              items.push({
-                key: `${def.id}:${partKey}:sel`,
-                z: 9990,
-                node: h(SelectedBox, {
-                  sprite: editAsOne ? unionSprite(def) : part.sprite,
-                  pivotX: surfacePivot,
-                  onResizeStart: editing && typeof actions.resizeStart === "function" ? (event) => actions.resizeStart(def.id, partKey, event) : void 0
-                })
-              });
-            }
-          }
-        }
-        return items;
-      }
-      function Ambient() {
-        return h("rect", {
-          className: "fh-ambient",
-          x: 0,
-          y: 0,
-          width: geom4.canvasW,
-          height: geom4.canvasH,
-          pointerEvents: "none"
-        });
-      }
-      function curtainLightFactor(props) {
-        const conf = sceneRef4.value && sceneRef4.value.curtainLight ? sceneRef4.value.curtainLight : null;
-        if (!props) return 1;
-        if (props.curtainBlueClosed) return conf && Number.isFinite(Number(conf.blue)) ? Number(conf.blue) : 0.42;
-        if (props.curtainWhiteClosed) return conf && Number.isFinite(Number(conf.white)) ? Number(conf.white) : 0.94;
-        return 1;
-      }
-      function roomLightState(home, clock) {
-        const conf = sceneRef4.value && sceneRef4.value.roomLight ? sceneRef4.value.roomLight : null;
-        if (conf && conf.mode === "prop" && typeof conf.prop === "string") {
-          return !!(home && home.world && home.world.props && home.world.props[conf.prop]);
-        }
-        return roomLightOn(home, clock);
-      }
-      function roomLightOn(home, clock) {
-        const id = String(home && home.character && home.character.behaviorId || "");
-        if (eventIdMatches4("sleep", id) || eventIdMatches4("nap", id)) return false;
-        const period = home && home.world && typeof home.world.period === "string" ? home.world.period : clock ? clock.period : "";
-        if (period === "night" || period === "deepNight") return true;
-        return clock ? clock.daylight < 0.25 : false;
-      }
-      function RoomGlow() {
-        return h(
-          "g",
-          { className: "fh-room-glow", pointerEvents: "none" },
-          h("ellipse", {
-            cx: geom4.canvasW / 2,
-            cy: geom4.canvasH * 0.46,
-            rx: geom4.canvasW * 0.62,
-            ry: geom4.canvasH * 0.58,
-            fill: "url(#fh-room-light)",
-            opacity: 0.55
-          })
-        );
-      }
-      function SceneSvg(props) {
-        const { home, views, t, now, onProp, onToggle, edit, onSelect, onDragStart, onResizeStart, onScene, zoom } = props;
-        const propsState = home.world.props;
-        const clock = timeSnapshot4(new Date(now || Date.now()), localeRef5.value);
-        const bid = home.character && home.character.behaviorId;
-        const bmap = home.world && typeof home.world.map === "string" ? home.world.map : "";
-        const currentBehavior = behaviorByKey5(bid, bmap) || defaultBehavior5(bmap);
-        const anchorRef = currentBehavior ? currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : "") : "";
-        const characterAnchor = anchorRef ? resolveAnchor(anchorRef) : null;
-        const sceneLightConf = sceneRef4.value && sceneRef4.value.light ? sceneRef4.value.light : null;
-        const screenGlows = (furnitureRef5.value || []).map((def) => {
-          const spec = def && def.screenGlow && typeof def.screenGlow === "object" ? def.screenGlow : null;
-          if (!spec) return null;
-          const part = (def.parts || []).find((item) => item && item.sprite && Array.isArray(item.sprite.rect));
-          if (!part) return null;
-          const propKey = typeof spec.prop === "string" && spec.prop !== "" ? spec.prop : "tvOn";
-          const behaviorId = typeof spec.behavior === "string" && spec.behavior !== "" ? spec.behavior : "watch_tv";
-          const on = !!(propsState[propKey] === true || home.character && behaviorKind4(home.character.behaviorId) === behaviorKind4(behaviorId));
-          if (!on) return null;
-          return { id: def.id, spec, rect: part.sprite.rect };
-        }).filter(Boolean);
-        const roomLitNow = roomLightState(home, clock);
-        const curtainFactor = curtainLightFactor(propsState);
-        const lightDay = clampNumber6(clock.daylight * curtainFactor, 0, 1, 0);
-        const sceneLights = sceneLightConf ? Array.isArray(sceneLightConf.sources) ? sceneLightConf.sources : sceneLightConf.window ? [sceneLightConf.window] : [] : [];
-        const sceneId = sceneRef4.value && typeof sceneRef4.value.id === "string" ? sceneRef4.value.id : "";
-        const homeMap = home.world && typeof home.world.map === "string" ? home.world.map : "";
-        const petHere = !homeMap || !sceneId || homeMap === sceneId;
-        const characterZ = characterAnchor ? characterAnchor.z : CHARACTER_Z;
-        const effectsOnFlag = !(sceneRef4.value && sceneRef4.value.effects === false);
-        const currentSceneId = sceneId;
-        const liveFurniture = (furnitureRef5.value || []).filter((def) => {
-          if (!def || !def.__scene) return true;
-          return !currentSceneId || def.__scene === currentSceneId;
-        });
-        const parts = furnitureItems(liveFurniture, home, t, { interact: onProp, toggle: onToggle, select: onSelect, dragStart: onDragStart, resizeStart: onResizeStart, gotoScene: onScene }, edit);
-        const sceneParts = parts.filter((item) => item.layer !== "light");
-        const lightParts = parts.filter((item) => item.layer === "light");
-        if (roomLitNow) {
-          lightParts.push({ key: "room-light", z: -1e3, node: h(RoomGlow) });
-        }
-        for (const glow of screenGlows) {
-          lightParts.push({
-            key: `screen-glow:${glow.id}`,
-            z: 200,
-            node: h(TVGlow, { spec: glow.spec, rect: glow.rect, on: true, day: clock.daylight, roomLit: roomLitNow })
-          });
-        }
-        const cam = geom4.camera || { mode: "fixed", windowW: geom4.canvasW, windowH: geom4.canvasH, follow: 1 };
-        const zoomValue = clampNumber6(Number(zoom), 0.3, 1, 1);
-        const baseWinW = Math.min(cam.windowW, geom4.canvasW);
-        const baseWinH = Math.min(cam.windowH, geom4.canvasH);
-        const camWindowW = zoom === "fit" ? geom4.canvasW : Math.min(geom4.canvasW, Math.max(200, baseWinW / zoomValue));
-        const camWindowH = zoom === "fit" ? geom4.canvasH : Math.min(geom4.canvasH, Math.max(150, baseWinH / zoomValue));
-        let camX = 0;
-        let camY = 0;
-        if (cam.mode !== "fixed") {
-          const spot = spotOf(currentBehavior);
-          const charX = characterAnchor ? characterAnchor.x : project3(spot.fx, spot.fy)[0];
-          const charY = characterAnchor ? characterAnchor.y : project3(spot.fx, spot.fy)[1];
-          const follow = cam.follow || 1;
-          if (geom4.canvasW > camWindowW) {
-            const raw = (charX - camWindowW / 2) * follow;
-            camX = Math.max(0, Math.min(geom4.canvasW - camWindowW, raw));
-          }
-          if (geom4.canvasH > camWindowH) {
-            const raw = (charY - camWindowH * 0.62) * follow;
-            camY = Math.max(0, Math.min(geom4.canvasH - camWindowH, raw));
-          }
-          camX = Math.round(camX * 100) / 100;
-          camY = Math.round(camY * 100) / 100;
-        }
-        const effectsOn = effectsOnFlag;
-        const items = [
-          effectsOn ? { key: "windowLight", z: DECOR_Z.windowLight, node: h(WindowLight, { specs: sceneLights, day: lightDay, period: clock.period }) } : null,
-          ...sceneParts,
-          ...petHere ? [{ key: "character", z: characterZ, node: h(CharacterNode, { home, views, now, t, anchor: characterAnchor }) }] : [],
-          effectsOn ? { key: "ambient", z: OVERLAY_Z, node: h(Ambient) } : null
-        ];
-        const orderedItems = items.filter(Boolean).sort((a, b) => a.z - b.z || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-        lightParts.sort((a, b) => a.z - b.z || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-        const cameraStyle = {
-          transform: `translate(${-camX}px, ${-camY}px)`,
-          transition: cam.mode === "fixed" ? "none" : "transform 430ms cubic-bezier(.33, .8, .3, 1)"
-        };
-        return h(
-          "svg",
-          {
-            viewBox: `0 0 ${camWindowW} ${camWindowH}`,
-            preserveAspectRatio: "xMidYMid slice",
-            className: "fh-scene",
-            role: "img",
-            "aria-label": t("scene.aria")
-          },
-          h(RoomDefs),
-          h(
-            "g",
-            { className: "fh-camera", style: cameraStyle, "data-camera": cam.mode },
-            h(Backdrop),
-            orderedItems.filter((item) => item.key !== "ambient").map((item) => h("g", { key: item.key, "data-z": item.z }, item.node)),
-            // 光源层：画在环境光之上，所以夜里是「亮」的，不会被压暗
-            effectsOn && lightParts.length > 0 ? h("g", { className: "fh-lights" }, lightParts.map((item) => h("g", { key: item.key, "data-z": item.z }, item.node))) : null
-          ),
-          // 环境光不跟着镜头动，始终铺满可视窗口
-          orderedItems.filter((item) => item.key === "ambient").map((item) => h("g", { key: item.key, "data-z": item.z }, item.node))
-        );
-      }
+      runtime2.useState = useState;
+      runtime2.useEffect = useEffect;
+      const BUILD_REV = "81f5b38c";
       function useNow(intervalMs) {
         const [now, setNow] = useState(Date.now());
         useEffect(() => {
@@ -7121,9 +7218,9 @@
         }, [index, view.key, frames]);
         const frame = frames[index % frames.length];
         const cell = view.cell || frame.rect;
-        const sceneOverride = sceneRef4.value && Number.isFinite(sceneRef4.value.characterHeight) ? Number(sceneRef4.value.characterHeight) : 0;
-        const sceneScale = sceneRef4.value && Number.isFinite(sceneRef4.value.characterScale) && Number(sceneRef4.value.characterScale) > 0 ? Number(sceneRef4.value.characterScale) : 1;
-        const charHeight = (sceneOverride > 0 ? sceneOverride : (geom4.wall || 280) * 0.62) * sceneScale;
+        const sceneOverride = sceneRef6.value && Number.isFinite(sceneRef6.value.characterHeight) ? Number(sceneRef6.value.characterHeight) : 0;
+        const sceneScale = sceneRef6.value && Number.isFinite(sceneRef6.value.characterScale) && Number(sceneRef6.value.characterScale) > 0 ? Number(sceneRef6.value.characterScale) : 1;
+        const charHeight = (sceneOverride > 0 ? sceneOverride : (geom8.wall || 280) * 0.62) * sceneScale;
         const baseHeight = charHeight * (Number(view.scale) > 0 ? Number(view.scale) : 1);
         const height = baseHeight - (Number(frame.squash) > 0 ? Number(frame.squash) : 0);
         const width = height * (cell.w / cell.h);
@@ -7179,12 +7276,12 @@
       function CharacterNode(props) {
         const { home, views, now, t, anchor } = props;
         const character = home.character;
-        const behavior = behaviorByKey5(character.behaviorId, home.world && home.world.map) || defaultBehavior5(home.world && home.world.map);
-        const spot = SPOTS5[behavior.spot] || SPOTS5.center;
+        const behavior = behaviorByKey6(character.behaviorId, home.world && home.world.map) || defaultBehavior6(home.world && home.world.map);
+        const spot = SPOTS6[behavior.spot] || SPOTS6.center;
         const emote = character.emote && character.emote.until > now ? character.emote : null;
-        const sleeping = !emote && (eventIdMatches4("sleep", character.behaviorId || "") || eventIdMatches4("nap", character.behaviorId || ""));
-        const targetX = anchor ? anchor.x : project3(spot.fx, spot.fy)[0];
-        const targetY = anchor ? anchor.y : project3(spot.fx, spot.fy)[1];
+        const sleeping = !emote && (eventIdMatches5("sleep", character.behaviorId || "") || eventIdMatches5("nap", character.behaviorId || ""));
+        const targetX = anchor ? anchor.x : project6(spot.fx, spot.fy)[0];
+        const targetY = anchor ? anchor.y : project6(spot.fx, spot.fy)[1];
         const [place, setPlace] = useState({ x: targetX, y: targetY });
         const [visible, setVisible] = useState(true);
         const placeRef = useRef({ x: targetX, y: targetY });
@@ -7210,11 +7307,11 @@
         }
         const view = views[tag] || views.idle;
         const swingElapsed = home && home.character ? Date.now() - Number(home.character.since) : 0;
-        const __curBeh = home && home.character ? behaviorByKey5(home.character.behaviorId, home.world && home.world.map) : null;
+        const __curBeh = home && home.character ? behaviorByKey6(home.character.behaviorId, home.world && home.world.map) : null;
         const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS3;
         const seatedForSwing = !!(home && home.character && __curBeh && __curBeh.composite === true && Number.isFinite(swingElapsed) && swingElapsed >= __compDelay);
         const blankCharacter = String(view && view.key || "") === "blank" || seatedForSwing;
-        const characterNode = view && !blankCharacter ? h(CharacterSprite, { view }) : blankCharacter ? null : h(Placeholder, {
+        const characterNode = view && !blankCharacter ? h(CharacterSprite, { view }) : blankCharacter ? null : h(Placeholder2, {
           rect: [-45, -135, 90, 135],
           label: home.characterName || "character",
           note: "\u7F3A\u89D2\u8272\u56FE"
@@ -7237,8 +7334,8 @@
               className: "fh-character-shadow",
               cx: 0,
               cy: 0,
-              rx: (geom4.wall || 280) * 0.09,
-              ry: (geom4.wall || 280) * 0.024,
+              rx: (geom8.wall || 280) * 0.09,
+              ry: (geom8.wall || 280) * 0.024,
               fill: "url(#fh-shadow)"
             }),
             // 偏头：每次点互动物重挂一次，动画才会重新播
@@ -7263,8 +7360,8 @@
             const wrapped = wrapBubbleText(text, { fontSize, maxWidth: 250, maxLines: 3 });
             const boxW = Math.max(90, Math.min(282, wrapped.width + padX * 2));
             const boxH = wrapped.lines.length * lineHeight + padY * 2;
-            const bubbleScale = sceneRef4.value && Number.isFinite(sceneRef4.value.characterScale) && Number(sceneRef4.value.characterScale) > 0 ? Number(sceneRef4.value.characterScale) : 1;
-            const top = -Math.round((sceneRef4.value && Number.isFinite(sceneRef4.value.characterHeight) ? sceneRef4.value.characterHeight : (geom4.wall || 280) * 0.62) * bubbleScale) - 18 - boxH;
+            const bubbleScale = sceneRef6.value && Number.isFinite(sceneRef6.value.characterScale) && Number(sceneRef6.value.characterScale) > 0 ? Number(sceneRef6.value.characterScale) : 1;
+            const top = -Math.round((sceneRef6.value && Number.isFinite(sceneRef6.value.characterHeight) ? sceneRef6.value.characterHeight : (geom8.wall || 280) * 0.62) * bubbleScale) - 18 - boxH;
             return h(
               "g",
               { className: "fh-say", pointerEvents: "none" },
@@ -7351,10 +7448,10 @@
       }
       function RoomStage(props) {
         const { home, views, now, t, actions, edit, onSelect, onDragStart, onResizeStart, zoom, sceneKey } = props;
-        const clock = timeSnapshot4(new Date(now), localeRef5.value);
-        const roomLit = roomLightState(home, clock);
+        const clock = timeSnapshot5(new Date(now), localeRef6.value);
+        const roomLit = roomLightState3(home, clock);
         const worldProps = home.world.props || {};
-        const curtainFactor = curtainLightFactor(worldProps);
+        const curtainFactor = curtainLightFactor3(worldProps);
         const daylightEff = clock.daylight * curtainFactor;
         const ambientAlpha = (0.01 + (1 - daylightEff) * 0.14) * (roomLit ? 0.4 : 1);
         return h(
@@ -7364,22 +7461,22 @@
             "data-period": home.world.period,
             "data-season": home.world.season || "",
             // 注意：要看的是「当前正在看的房间」，不是她所在的房间，否则切到花园看也不会变色
-            "data-map": sceneRef4.value && sceneRef4.value.id || home.world.map || "",
+            "data-map": sceneRef6.value && sceneRef6.value.id || home.world.map || "",
             "data-room-light": roomLit ? "on" : "off",
             "data-edit": edit && edit.on ? "on" : "off",
             style: {
               aspectRatio: (() => {
-                if (zoom === "fit") return `${geom4.canvasW} / ${geom4.canvasH}`;
+                if (zoom === "fit") return `${geom8.canvasW} / ${geom8.canvasH}`;
                 const z = Number(zoom);
                 const k = Number.isFinite(z) && z > 0 ? z : 1;
-                const w = Math.min(geom4.canvasW, (geom4.camera && geom4.camera.windowW ? geom4.camera.windowW : geom4.canvasW) / k);
-                const h2 = Math.min(geom4.canvasH, (geom4.camera && geom4.camera.windowH ? geom4.camera.windowH : geom4.canvasH) / k);
+                const w = Math.min(geom8.canvasW, (geom8.camera && geom8.camera.windowW ? geom8.camera.windowW : geom8.canvasW) / k);
+                const h2 = Math.min(geom8.canvasH, (geom8.camera && geom8.camera.windowH ? geom8.camera.windowH : geom8.canvasH) / k);
                 return `${w} / ${h2}`;
               })(),
               "--fh-ambient-alpha": ambientAlpha.toFixed(3)
             }
           },
-          h(SceneSvg, {
+          h(SceneSvg2, {
             // 切房间时强制重挂载：万一家具数据换了而某类节点没被 diff 掉（残留旧房间的窗），
             // 重建整棵场景树最稳；代价只是切场景那一下动画从头开始。
             key: sceneKey || "scene",
@@ -7440,10 +7537,10 @@
       function StatusCard(props) {
         const { home, now, t } = props;
         const character = home.character;
-        const behavior = behaviorByKey5(character.behaviorId, home.world && home.world.map) || defaultBehavior5(home.world && home.world.map);
+        const behavior = behaviorByKey6(character.behaviorId, home.world && home.world.map) || defaultBehavior6(home.world && home.world.map);
         const total = Math.max(1, character.until - character.since);
-        const elapsed = clamp013((now - character.since) / total);
-        const sleeping = eventIdMatches4("sleep", character.behaviorId || "") || eventIdMatches4("nap", character.behaviorId || "");
+        const elapsed = clamp014((now - character.since) / total);
+        const sleeping = eventIdMatches5("sleep", character.behaviorId || "") || eventIdMatches5("nap", character.behaviorId || "");
         const remain = Math.max(0, Math.ceil((character.until - now) / 1e3));
         return h(
           "section",
@@ -7907,7 +8004,7 @@
         const saveLabel = saveState === "saved" ? t("head.saved") : saveState === "saving" ? t("head.saving") : saveState === "offline" ? t("head.offline") : t("head.pending");
         const weatherNow = weather || clock && clock.weather || "clear";
         const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText4(t(`weather.${weatherNow}`))) : null;
-        const moonInfo = moonPhase3();
+        const moonInfo = moonPhase4();
         const moonChip = h(Chip, {
           title: `${Math.round(moonInfo.illumination * 100)}%`
         }, fillText4(t("moon.chip", { name: t(`moon.${moonPhaseKey3(moonInfo)}`) })));
@@ -8538,7 +8635,7 @@
             return {
               behavior: character ? character.behaviorId : "?",
               herIndex: typeof swingState4.frameIndex === "number" ? swingState4.frameIndex : -1,
-              chairPhase: home ? swingPhaseOf3(home, Date.now()) : "?",
+              chairPhase: home ? swingPhaseOf4(home, Date.now()) : "?",
               table: Array.isArray(swingState4.phaseTable) ? swingState4.phaseTable.slice() : null,
               offset: typeof SWING_PHASE_OFFSET3 === "number" ? SWING_PHASE_OFFSET3 : null,
               leadMs: typeof SWING_CHAIR_LEAD_MS === "number" ? SWING_CHAIR_LEAD_MS : null,
@@ -8617,13 +8714,13 @@
             const home = snapshot.home || {};
             const world = home.world || {};
             const character = home.character || {};
-            const clockNow = timeSnapshot4(new Date(snapshot.now || Date.now()), localeRef5.value);
+            const clockNow = timeSnapshot5(new Date(snapshot.now || Date.now()), localeRef6.value);
             const map = meta.map || "room";
-            const behaviorLabel = t(`behavior.${behaviorKind4(character.behaviorId) || "idle"}`);
+            const behaviorLabel = t(`behavior.${behaviorKind5(character.behaviorId) || "idle"}`);
             const lines = [
               `${map} \xB7 ${clockNow.dateText} ${clockNow.clock} \xB7 ${t(`season.${world.season || "autumn"}`)} ${t(`period.${clockNow.period || "day"}`)} \xB7 ${world.temperature ?? "?"}\xB0C`,
               `\u884C\u4E3A ${behaviorLabel} \xB7 \u7CBE\u529B ${Math.round(character.energy || 0)} \xB7 \u9971\u8179 ${Math.round(character.satiety || 0)} \xB7 \u5FC3\u60C5 ${Math.round(character.mood || 0)}`,
-              `\u5BB6\u5177 ${(furnitureRef5.value || []).length} \xB7 \u7F29\u653E ${String(zoom)} \xB7 pack ${meta.pack && meta.pack.version || "?"}`,
+              `\u5BB6\u5177 ${(furnitureRef7.value || []).length} \xB7 \u7F29\u653E ${String(zoom)} \xB7 pack ${meta.pack && meta.pack.version || "?"}`,
               `client ${BUILD_REV} \xB7 host ${meta.hostRev || "?"}`
             ];
             if (typeof window !== "undefined") {
@@ -8675,7 +8772,7 @@
         };
         const now = useNow(1e3);
         const t = translate;
-        const clock = timeSnapshot4(new Date(snapshot.now || now), localeRef5.value);
+        const clock = timeSnapshot5(new Date(snapshot.now || now), localeRef6.value);
         const actions = useMemo(() => ({
           interact: (target, furnitureId) => store2.interact(target, furnitureId),
           gotoScene: (id) => {
@@ -8687,7 +8784,7 @@
           openCharacter: () => store2.interact("pat")
         }), [store2]);
         const selectPart = (defId, partId) => {
-          const def = furnitureRef5.value.find((item) => item.id === defId);
+          const def = furnitureRef7.value.find((item) => item.id === defId);
           const part = def && (partId === "*" ? def.parts.find((item) => item && item.sprite && !item.preset) : def.parts.find((item) => (item.id || "part") === partId));
           const isSprite = !!(part && part.sprite && !part.preset);
           setEdit((prev) => ({ ...prev, selected: { defId, partId, isSprite }, status: "" }));
@@ -8758,7 +8855,7 @@
           const target = event.currentTarget;
           const svg = target && target.ownerSVGElement;
           if (!svg || typeof svg.getScreenCTM !== "function" || typeof DOMPoint !== "function") return;
-          const def = furnitureRef5.value.find((item) => item.id === defId);
+          const def = furnitureRef7.value.find((item) => item.id === defId);
           const part = def && def.parts.find((item) => (item.id || "part") === partId);
           const rect = part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null;
           if (!rect) return;
@@ -8853,14 +8950,14 @@
             window.removeEventListener("pointercancel", onUp);
           };
         }, [dragging, store2]);
-        const objects = (furnitureRef5.value || []).map((def) => ({
+        const objects = (furnitureRef7.value || []).map((def) => ({
           id: def.id,
           label: def.name && (def.name.zh || def.name.en) || def.id,
           parts: def.parts ? def.parts.length : 0
         }));
         const selectedInfo = (() => {
           if (!edit.selected) return "";
-          const def = furnitureRef5.value.find((item) => item.id === edit.selected.defId);
+          const def = furnitureRef7.value.find((item) => item.id === edit.selected.defId);
           if (def && edit.selected.partId === "*") {
             return `${def.id} \xB7 \u6574\u4EF6\uFF08${def.parts.length} \u4E2A\u90E8\u4EF6\uFF09`;
           }
@@ -8872,7 +8969,7 @@
         })();
         const selectedSprite = (() => {
           if (!edit.selected) return null;
-          const def = furnitureRef5.value.find((item) => item.id === edit.selected.defId);
+          const def = furnitureRef7.value.find((item) => item.id === edit.selected.defId);
           if (!def) return null;
           if (edit.selected.partId === "*") {
             const first = def.parts.find((item) => item && item.sprite && !item.preset);
@@ -8941,7 +9038,7 @@
                 setEdit((prev) => ({ ...prev, on: next, selected: null, status: "" }));
               },
               settingsOn: settingsOpen,
-              weather: snapshot.home ? currentWeather4(snapshot.home) : "clear",
+              weather: snapshot.home ? currentWeather5(snapshot.home) : "clear",
               onToggleSettings: () => {
                 const next = !settingsOpen;
                 if (next && snapshot.home) {
@@ -9037,7 +9134,7 @@
             onOpenSource: openSource,
             selectedId: edit.selected ? edit.selected.defId : "",
             onPickObject: (id) => {
-              const def = furnitureRef5.value.find((item) => item.id === id);
+              const def = furnitureRef7.value.find((item) => item.id === id);
               if (!def) return;
               const partId = def.editAsOne === true ? "*" : def.parts[0] && (def.parts[0].id || "part") || "part";
               selectPart(id, partId);
@@ -9049,7 +9146,7 @@
             canUndo: typeof store2.canUndo === "function" ? store2.canUndo() : false,
             onUndo: undo,
             skew: selectedSprite ? Number(selectedSprite.skew) || 0 : null,
-            proj: geom4.ky && geom4.kx ? geom4.ky / geom4.kx : 0.375,
+            proj: geom8.ky && geom8.kx ? geom8.ky / geom8.kx : 0.375,
             onSkew: (value) => {
               if (edit.selected) store2.setPartSkew(edit.selected.defId, edit.selected.partId, value);
             },
@@ -9094,7 +9191,7 @@
               }
               const id = store2.duplicateFurniture(edit.selected.defId);
               if (!id) return;
-              const def = furnitureRef5.value.find((item) => item.id === id);
+              const def = furnitureRef7.value.find((item) => item.id === id);
               const first = def && def.parts[0];
               setEdit((prev) => ({
                 ...prev,
@@ -9133,15 +9230,15 @@
             mapId: snapshot.meta && snapshot.meta.map || "bedroom",
             onOpenSource: openSource,
             draft,
-            spots: Object.keys(SPOTS5),
+            spots: Object.keys(SPOTS6),
             anims: Object.keys(ANIM_TAGS3),
             vocabs: Object.keys(WEIGHT_VOCAB3),
-            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID4[id] || behaviorByKey5(id, mapId))),
+            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID4[id] || behaviorByKey6(id, mapId))),
             onChange: (patch) => setDraft((prev) => prev ? { ...prev, ...patch } : prev),
             onApply: () => {
               if (!draft) return;
               const ok = store2.updateEvent(draft.id, draft);
-              setDraft(cloneEvent(BEHAVIOR_BY_ID4[draft.id] || behaviorByKey5(draft.id, mapId)));
+              setDraft(cloneEvent(BEHAVIOR_BY_ID4[draft.id] || behaviorByKey6(draft.id, mapId)));
               setEdit((prev) => ({
                 ...prev,
                 status: ok ? `${draft.id} \u5DF2\u5E94\u7528\uFF08\u8FD8\u6CA1\u5199\u76D8\uFF09` : "\u5E94\u7528\u5931\u8D25\uFF1A\u4E8B\u4EF6 id \u4E0D\u5339\u914D"
@@ -9169,9 +9266,9 @@
                 zoom
               }),
               h("div", { className: "fh-controls" }, (() => {
-                const lang = localeRef5.value;
+                const lang = localeRef6.value;
                 const props2 = snapshot.home.world.props || {};
-                const declared = normalizeControls(sceneRef4.value && sceneRef4.value.controls);
+                const declared = normalizeControls2(sceneRef6.value && sceneRef6.value.controls);
                 if (declared.length === 0) {
                   return [
                     h(
@@ -9198,19 +9295,19 @@
                 return declared.map((item) => {
                   if (item.kind === "toggle") {
                     const on = !!props2[item.prop];
-                    let text = localizeText(item.label, lang);
+                    let text = localizeText2(item.label, lang);
                     if (item.variants) {
                       const variant = on ? item.variants.on : item.variants.off;
-                      if (variant) text = localizeText(variant, lang);
+                      if (variant) text = localizeText2(variant, lang);
                     } else if (item.suffix) {
                       text = `${text} ${on ? t("state.on") : t("state.off")}`;
                     }
                     return h("button", { key: item.key, type: "button", className: `fh-toggle${on ? " is-on" : ""}`, "aria-pressed": on, onClick: () => actions.toggle(item.prop) }, text);
                   }
                   if (item.kind === "event") {
-                    return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact(item.id) }, localizeText(item.label, lang));
+                    return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact(item.id) }, localizeText2(item.label, lang));
                   }
-                  return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact("reset") }, localizeText(item.label, lang));
+                  return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact("reset") }, localizeText2(item.label, lang));
                 });
               })()),
               h("p", { className: "fh-hint" }, shotTip || t("room.hint"))
@@ -9236,10 +9333,11 @@
         return h(
           "div",
           { className: "fh-panel" },
-          h("style", null, CSS2),
+          h("style", null, CSS3),
           h("div", { className: "fh-scroll" }, body)
         );
       }
+      runtime2.CharacterNode = CharacterNode;
       const store = new HomeStore6();
       function readLocale(ctx) {
         try {
@@ -9252,12 +9350,12 @@
       return {
         inject: ["slots"],
         apply(ctx) {
-          localeRef5.value = readLocale(ctx);
-          const translate = makeTranslate5(localeRef5.value);
+          localeRef6.value = readLocale(ctx);
+          const translate = makeTranslate5(localeRef6.value);
           const localeSubscribe = (listener) => {
             try {
               return ctx.locale.subscribe(() => {
-                localeRef5.value = readLocale(ctx);
+                localeRef6.value = readLocale(ctx);
                 listener();
               });
             } catch {
@@ -9265,7 +9363,7 @@
               };
             }
           };
-          const t = (key, params) => makeTranslate5(localeRef5.value)(key, params);
+          const t = (key, params) => makeTranslate5(localeRef6.value)(key, params);
           runtime2.t = t;
           const remoteProbe = { direct: "not-tried", sessionService: "not-fired", inject: "not-fired" };
           try {
@@ -9344,8 +9442,8 @@
           if (typeof window !== "undefined") {
             try {
               window.__fhDebug = () => ({
-                scene: sceneRef4.value && sceneRef4.value.id ? sceneRef4.value.id : null,
-                furniture: (furnitureRef5.value || []).map((def) => def && def.id || "?"),
+                scene: sceneRef6.value && sceneRef6.value.id ? sceneRef6.value.id : null,
+                furniture: (furnitureRef7.value || []).map((def) => def && def.id || "?"),
                 herMap: store.home && store.home.world ? store.home.world.map : null,
                 viewedMap: store.meta ? store.meta.map : null,
                 mapPath: store.mapPath || null,
@@ -9360,11 +9458,11 @@
                 // 玩偶诊断：家具表里有没有、visibleWhen 算出来是显示还是隐藏
                 whaleToy: (() => {
                   try {
-                    const def = (furnitureRef5.value || []).find((item) => item && item.id === "whale_toy");
+                    const def = (furnitureRef7.value || []).find((item) => item && item.id === "whale_toy");
                     if (!def || !Array.isArray(def.parts) || !def.parts[0]) return "not-in-scene";
                     const part = def.parts[0];
                     return {
-                      visible: partVisible(part, store.home),
+                      visible: partVisible2(part, store.home),
                       rect: part.sprite && part.sprite.rect,
                       z: part.z,
                       src: part.sprite && part.sprite.src,
@@ -9412,7 +9510,7 @@
                 name: "sidebar.panellist",
                 id: PANEL_ID3,
                 order: 40,
-                label: () => makeTranslate5(localeRef5.value)("panel.title"),
+                label: () => makeTranslate5(localeRef6.value)("panel.title"),
                 locale: NS3
               }, SidebarIcon);
             } catch (error) {
@@ -9435,9 +9533,9 @@
           loadReplies: loadReplies3,
           setActivity: setActivity4,
           activityWeightMul: activityWeightMul3,
-          furnitureItems,
-          normalizeControls,
-          localizeText,
+          furnitureItems: furnitureItems3,
+          normalizeControls: normalizeControls2,
+          localizeText: localizeText2,
           fillText: fillText4,
           stepHome: stepHome4,
           settleOffline: settleOffline4,
@@ -9449,7 +9547,7 @@
           pushLog: pushLog5,
           pickBehavior: pickBehavior3,
           enterBehavior: enterBehavior4,
-          timeSnapshot: timeSnapshot4,
+          timeSnapshot: timeSnapshot5,
           buildAnimationView: buildAnimationView4,
           formatSpan: (minutes) => formatSpan(makeTranslate5("zh"), minutes),
           makeTranslate: makeTranslate5,
@@ -9468,33 +9566,33 @@
           applyScene: applyScene3,
           applyBackground: applyBackground3,
           applyFurniture: applyFurniture5,
-          furnitureRef: furnitureRef5,
+          furnitureRef: furnitureRef7,
           DEFAULT_FURNITURE: DEFAULT_FURNITURE3,
-          partVisible,
-          partOffsetTransform,
-          spriteTransform,
-          SelectedBox,
-          SceneSvg,
-          resolveAnchor,
-          normalizeAnchor,
-          roomLightOn,
+          partVisible: partVisible2,
+          partOffsetTransform: partOffsetTransform2,
+          spriteTransform: spriteTransform2,
+          SelectedBox: SelectedBox2,
+          SceneSvg: SceneSvg2,
+          resolveAnchor: resolveAnchor3,
+          normalizeAnchor: normalizeAnchor2,
+          roomLightOn: roomLightOn2,
           resolveDataPath: resolveDataPath3,
-          project: project3,
-          geom: geom4,
-          gardenBody,
-          moonPhase: moonPhase3,
+          project: project6,
+          geom: geom8,
+          gardenBody: gardenBody2,
+          moonPhase: moonPhase4,
           weatherOf: weatherOf3,
           outdoorTempOf: outdoorTempOf3,
           outdoorComfortOf: outdoorComfortOf3,
           weatherCodeToId: weatherCodeToId3,
-          currentWeather: currentWeather4,
-          swingPhaseOf: swingPhaseOf3,
+          currentWeather: currentWeather5,
+          swingPhaseOf: swingPhaseOf4,
           blendIndoorTemp: blendIndoorTemp3,
           moonPhaseKey: moonPhaseKey3,
-          constellationsForSeason,
-          moonLitPath: moonLitPath3,
-          bgRef: bgRef2,
-          sceneRef: sceneRef4
+          constellationsForSeason: constellationsForSeason2,
+          moonLitPath: moonLitPath4,
+          bgRef: bgRef3,
+          sceneRef: sceneRef6
         }
       };
     }

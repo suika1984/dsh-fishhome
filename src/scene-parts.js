@@ -1,3 +1,15 @@
+import * as __env from './env.js'
+const { ROUTE } = __env
+import * as __styles from './styles.js'
+const { CSS } = __styles
+import * as __model from './model.js'
+const { SPOTS, clampNumber, currentWeather, daylight, eventIdMatches, moonLitPath, moonPhase, swingPhaseOf } = __model
+import * as __scene_data from './scene-data.js'
+const { furnitureRef, geom, sceneRef } = __scene_data
+import * as __scene_art from './scene-art.js'
+const { DeskGlow, DeskView, NightLampGlow, NightLampView, PlantView, RugView, ShelfView } = __scene_art
+
+import { runtime } from './runtime.js'
     /* ======================================================================
      * 家具绘制：锚点、可见性、变形、精灵、选中框、排序、环境光
      * ==================================================================== */
@@ -9,7 +21,7 @@
      *   { kind: 'reset', label }                                      回到屋子中间
      */
 
-    function normalizeControls(raw) {
+    export function normalizeControls(raw) {
       if (!Array.isArray(raw)) return []
       const out = []
       raw.forEach((item, index) => {
@@ -27,12 +39,12 @@
       return out
     }
 
-    function PropGroup(props) {
+    export function PropGroup(props) {
       const { className, label, onActivate, onPointerDown, focusable, children } = props
-      if (typeof onActivate !== 'function') return h('g', { className }, children)
+      if (typeof onActivate !== 'function') return runtime.h('g', { className }, children)
       // 只有编辑模式才让家具可聚焦：平时点家具只是互动，不该拿到焦点（否则会画出描边/焦点框）
       const canFocus = focusable === true
-      return h(
+      return runtime.h(
         'g',
         {
           className: `fh-prop ${className}`,
@@ -62,7 +74,7 @@
      * 带 _glow 的是「光源」：数据里配 layer: "light"，会画在环境光之上。
      */
     /** 朔望月：29.530588853 天。取 2000-01-06 18:14 UTC 的新月作为基准 */
-    function sunAltitude(hour, latDeg) {
+    export function sunAltitude(hour, latDeg) {
       const rad = Math.PI / 180
       const date = new Date()
       const start = new Date(date.getFullYear(), 0, 0)
@@ -86,7 +98,7 @@
      * 只依赖纬度（决定昼长），正午固定取当地 12:00 —— 因此任何时区都成立，
      * 也不再需要把城市/时区硬编码进代码。
      */
-    function sunMoonWindow(kind, nowMs, lat) {
+    export function sunMoonWindow(kind, nowMs, lat) {
       const date = new Date(nowMs)
       const dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000)
       const latRad = (Number(lat) || 35) * Math.PI / 180
@@ -109,7 +121,7 @@
       return { rise, set, dayOfYear }
     }
 
-    function gardenBody(kind, nowMs, band, latitude) {
+    export function gardenBody(kind, nowMs, band, latitude) {
       const ms = Number.isFinite(nowMs) ? nowMs : Date.now()
       const date = new Date(ms)
       const hour = date.getHours() + date.getMinutes() / 60
@@ -170,7 +182,7 @@
      * 季节星座：挑的是「当季天黑后好认」的几个——黄道星座 + 北半球常见星座。
      * 坐标是归一化的 0~1（左上角原点），画的时候乘天空带尺寸。
      */
-    const SEASON_CONSTELLATIONS = {
+    export const SEASON_CONSTELLATIONS = {
       spring: [
         { id: 'leo', name: '狮子座', box: [0.08, 0.18, 0.24, 0.5], stars: [[0.1, 0.82], [0.05, 0.55], [0.3, 0.62], [0.48, 0.85], [0.7, 0.6], [0.86, 0.42], [0.66, 0.2]], lines: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]] },
         { id: 'virgo', name: '室女座', box: [0.42, 0.3, 0.22, 0.42], stars: [[0.1, 0.7], [0.35, 0.45], [0.55, 0.6], [0.8, 0.35], [0.6, 0.15]], lines: [[0, 1], [1, 2], [2, 3], [3, 4]] },
@@ -194,7 +206,7 @@
     }
 
     /** 固定随机种子：同一季节的星场不会每天乱跳 */
-    function seededRandom(seed) {
+    export function seededRandom(seed) {
       let value = seed % 2147483647
       if (value <= 0) value += 2147483646
       return () => {
@@ -203,29 +215,29 @@
       }
     }
 
-    const SEASON_SEED = { spring: 11, summer: 37, autumn: 59, winter: 83 }
-    const WEATHER_SEED = { overcast: 5, drizzle: 17, rain: 23, snow: 41 }
+    export const SEASON_SEED = { spring: 11, summer: 37, autumn: 59, winter: 83 }
+    export const WEATHER_SEED = { overcast: 5, drizzle: 17, rain: 23, snow: 41 }
 
     /** 某个季节的星座列表（测试直接调） */
-    function constellationsForSeason(season) {
+    export function constellationsForSeason(season) {
       return SEASON_CONSTELLATIONS[season] || SEASON_CONSTELLATIONS.spring
     }
 
-    const PRESETS = {
+    export const PRESETS = {
       // 占位锚点：不画任何东西，但部件带 rect，可以被 animations 的 part 引用
       none: () => null,
-      desk: (props) => h(DeskView, { lamp: props.home.world.props.deskLamp }),
-      desk_glow: (props) => h(DeskGlow, {
+      desk: (props) => runtime.h(DeskView, { lamp: props.home.world.props.deskLamp }),
+      desk_glow: (props) => runtime.h(DeskGlow, {
         lamp: props.home.world.props.deskLamp,
         // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
         glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp ||
           (props.home.character && eventIdMatches('work', props.home.character.behaviorId || '')),
       }),
-      shelf: () => h(ShelfView, null),
-      rug: () => h(RugView, null),
-      plant: () => h(PlantView, null),
-      night_lamp: (props) => h(NightLampView, { lamp: props.home.world.props.bedLamp }),
-      night_lamp_glow: (props) => h(NightLampGlow, { lamp: props.home.world.props.bedLamp }),
+      shelf: () => runtime.h(ShelfView, null),
+      rug: () => runtime.h(RugView, null),
+      plant: () => runtime.h(PlantView, null),
+      night_lamp: (props) => runtime.h(NightLampView, { lamp: props.home.world.props.bedLamp }),
+      night_lamp_glow: (props) => runtime.h(NightLampGlow, { lamp: props.home.world.props.bedLamp }),
       // 花园天气：阴天 / 小雨 / 大雨 / 雪。只在花园用，别的房间不画。
       garden_weather: (props) => {
         const world = props && props.home && props.home.world ? props.home.world : {}
@@ -247,7 +259,7 @@
           for (let i = 0; i < count; i += 1) {
             const x = random() * (W + 120) - 60
             const y = random() * (H + 40) - 40
-            drops.push(h('line', {
+            drops.push(runtime.h('line', {
               key: `drop-${i}`,
               x1: x.toFixed(1),
               y1: y.toFixed(1),
@@ -265,7 +277,7 @@
             const x = random() * W
             const y = random() * (H + 30) - 30
             const r = 1 + random() * 2.2
-            drops.push(h('circle', {
+            drops.push(runtime.h('circle', {
               key: `flake-${i}`,
               cx: x.toFixed(1),
               cy: y.toFixed(1),
@@ -276,9 +288,9 @@
           }
         }
         const falling = weather !== 'overcast'
-        return h('g', { className: `fh-weather fh-weather-${weather}`, 'data-weather': weather, pointerEvents: 'none' },
-          h('rect', { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }),
-          h('g', { className: falling ? 'fh-weather-fall' : undefined }, drops),
+        return runtime.h('g', { className: `fh-weather fh-weather-${weather}`, 'data-weather': weather, pointerEvents: 'none' },
+          runtime.h('rect', { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }),
+          runtime.h('g', { className: falling ? 'fh-weather-fall' : undefined }, drops),
         )
       },
       // 花园：夜间光照衰减。白天不画，夜里以「墙面灯笼」为中心向外压暗，
@@ -300,16 +312,16 @@
           ? rawLamps.map((lamp) => [rect[0] + lamp[0] * rect[2], rect[1] + lamp[1] * rect[3]])
           : rawLamps.map((lamp) => [lamp[0] * W, lamp[1] * H])
         const radius = Number(part.radius) > 0 ? Number(part.radius) : 0.62
-        return h('g', { className: 'fh-garden-night', 'data-dark': dark.toFixed(2), pointerEvents: 'none' },
-          h('defs', null,
-            h('radialGradient', { id: 'fh-garden-night-grad', cx: '50%', cy: '42%', r: `${Math.round(radius * 100)}%` },
-              h('stop', { offset: '0%', stopColor: '#fff0d2', stopOpacity: 0 }),
-              h('stop', { offset: '40%', stopColor: '#3a3350', stopOpacity: 0.18 }),
-              h('stop', { offset: '72%', stopColor: '#241f38', stopOpacity: 0.46 }),
-              h('stop', { offset: '100%', stopColor: '#151228', stopOpacity: 0.72 }),
+        return runtime.h('g', { className: 'fh-garden-night', 'data-dark': dark.toFixed(2), pointerEvents: 'none' },
+          runtime.h('defs', null,
+            runtime.h('radialGradient', { id: 'fh-garden-night-grad', cx: '50%', cy: '42%', r: `${Math.round(radius * 100)}%` },
+              runtime.h('stop', { offset: '0%', stopColor: '#fff0d2', stopOpacity: 0 }),
+              runtime.h('stop', { offset: '40%', stopColor: '#3a3350', stopOpacity: 0.18 }),
+              runtime.h('stop', { offset: '72%', stopColor: '#241f38', stopOpacity: 0.46 }),
+              runtime.h('stop', { offset: '100%', stopColor: '#151228', stopOpacity: 0.72 }),
             ),
           ),
-          h('rect', {
+          runtime.h('rect', {
             x: 0,
             y: 0,
             width: W,
@@ -319,8 +331,8 @@
             style: { mixBlendMode: 'multiply' },
           }),
           // 门口/墙灯的暖光池（screen 叠加，越靠近灯越亮）
-          h('g', { opacity: dark * 0.85, style: { mixBlendMode: 'screen' } },
-            lamps.map((lamp, index) => h('circle', {
+          runtime.h('g', { opacity: dark * 0.85, style: { mixBlendMode: 'screen' } },
+            lamps.map((lamp, index) => runtime.h('circle', {
               key: `lamp-${index}`,
               cx: rect ? lamp[0] : lamp[0] * W,
               cy: rect ? lamp[1] : lamp[1] * H,
@@ -369,7 +381,7 @@
           const v = 0.8 * speed * (0.75 + rnd() * 0.6)
           const span = W + w0 * 2
           const x0 = ((now * v + rnd() * span) % span) - w0
-          nodes.push(h('image', {
+          nodes.push(runtime.h('image', {
             key: `cloud-${i}`,
             href: `${ROUTE}/pack/${encodeURIComponent(src)}`,
             x: x0.toFixed(1),
@@ -380,7 +392,7 @@
             preserveAspectRatio: 'none',
           }))
         }
-        return h('g', { className: 'fh-garden-clouds', 'data-count': count }, nodes)
+        return runtime.h('g', { className: 'fh-garden-clouds', 'data-count': count }, nodes)
       },
       // 花园：星空 + 当季星座（只在天空带里画，天亮了自动淡出）
       garden_stars: (props) => {
@@ -402,7 +414,7 @@
           const x = random() * W
           const y = random() * band * 0.92 + band * 0.04
           const r = 0.6 + random() * 1.4
-          dots.push(h('circle', {
+          dots.push(runtime.h('circle', {
             key: `star-${i}`,
             cx: x.toFixed(1),
             cy: y.toFixed(1),
@@ -421,8 +433,8 @@
           const oy = Math.min(by * band, Math.max(0, band - side * 0.95))
           const point = (p) => [ox + p[0] * side, oy + p[1] * side]
           const pts = item.stars.map(point)
-          shapes.push(h('g', { key: `line-${item.id}`, className: 'fh-constellation', opacity: 0.16 * nightness },
-            item.lines.map((pair, k) => h('line', {
+          shapes.push(runtime.h('g', { key: `line-${item.id}`, className: 'fh-constellation', opacity: 0.16 * nightness },
+            item.lines.map((pair, k) => runtime.h('line', {
               key: `l${k}`,
               x1: pts[pair[0]][0].toFixed(1),
               y1: pts[pair[0]][1].toFixed(1),
@@ -433,7 +445,7 @@
             })),
           ))
           pts.forEach((p, k) => {
-            shapes.push(h('circle', {
+            shapes.push(runtime.h('circle', {
               key: `star-${item.id}-${k}`,
               cx: p[0].toFixed(1),
               cy: p[1].toFixed(1),
@@ -443,7 +455,7 @@
             }))
           })
         })
-        return h('g', { className: 'fh-garden-stars', 'data-season': season }, dots, shapes)
+        return runtime.h('g', { className: 'fh-garden-stars', 'data-season': season }, dots, shapes)
       },
       // 花园：整块天空（按时段取渐变）
       garden_sky: (props) => {
@@ -466,13 +478,13 @@
         const warm = season === 'winter' && daytime
           ? { color: '#ffc98a', opacity: warmStrength[period] || 0.14 }
           : null
-        return h('g', null,
-          h('rect', { x: 0, y: 0, width: W, height: H, fill: `url(#fh-sky-${period || 'noon'})` }),
+        return runtime.h('g', null,
+          runtime.h('rect', { x: 0, y: 0, width: W, height: H, fill: `url(#fh-sky-${period || 'noon'})` }),
           // 冬天的阳光偏黄：只染地平线附近，天空本身仍保持蓝色
           season === 'winter' && daytime
-            ? h('rect', { x: 0, y: H * 0.55, width: W, height: H * 0.45, fill: '#ffcf9a', opacity: warmStrength[period] || 0.14, className: 'fh-sky-warm-band' })
+            ? runtime.h('rect', { x: 0, y: H * 0.55, width: W, height: H * 0.45, fill: '#ffcf9a', opacity: warmStrength[period] || 0.14, className: 'fh-sky-warm-band' })
             : null,
-          veil ? h('rect', { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }) : null,
+          veil ? runtime.h('rect', { x: 0, y: 0, width: W, height: H, fill: veil.color, opacity: veil.opacity }) : null,
         )
       },
       garden_sun: (props) => {
@@ -484,7 +496,7 @@
         const body = gardenBody('sun', undefined, props && props.part ? props.part.band : 0, lat)
         if (!body) return null
         const seasonNow = props && props.home && props.home.world ? props.home.world.season : ''
-        return h('g', {
+        return runtime.h('g', {
           className: 'fh-garden-sun',
           'data-band': typeof lat === 'number' ? (props.part && props.part.band) || 'auto' : 'auto',
           opacity: body.alpha,
@@ -496,7 +508,7 @@
           },
         },
           // 晴天太阳：预制眩光贴图（黑底）+ screen 混合 —— 纯黑处完全透明，亮部与天空相加
-          h('image', {
+          runtime.h('image', {
             className: 'fh-garden-sun-flare',
             href: `${ROUTE}/pack/${encodeURIComponent('sun-flare.png')}?v=3`,   // 带版本号，避免浏览器缓存旧贴图
             x: body.x - body.r * 4.6,
@@ -527,12 +539,12 @@
         const lit = info.illumination < 0.02
           ? null
           : info.illumination > 0.98
-            ? h('circle', { cx: body.x, cy: body.y, r, fill: '#f2f7ff', opacity: body.alpha })
-            : h('path', { d: moonLitPath(body.x, body.y, r, info), fill: '#f2f7ff', opacity: body.alpha })
-        return h('g', { className: 'fh-garden-moon', 'data-phase': info.phase.toFixed(2) },
-          h('circle', { cx: body.x, cy: body.y, r: body.r * 3.6, fill: 'url(#fh-moon-light)', opacity: glowAlpha }),
+            ? runtime.h('circle', { cx: body.x, cy: body.y, r, fill: '#f2f7ff', opacity: body.alpha })
+            : runtime.h('path', { d: moonLitPath(body.x, body.y, r, info), fill: '#f2f7ff', opacity: body.alpha })
+        return runtime.h('g', { className: 'fh-garden-moon', 'data-phase': info.phase.toFixed(2) },
+          runtime.h('circle', { cx: body.x, cy: body.y, r: body.r * 3.6, fill: 'url(#fh-moon-light)', opacity: glowAlpha }),
           // 暗面：很淡的冷灰，让"被遮住的那半"也能看出轮廓
-          h('circle', { cx: body.x, cy: body.y, r, fill: '#7d8bab', opacity: body.alpha * 0.45 }),
+          runtime.h('circle', { cx: body.x, cy: body.y, r, fill: '#7d8bab', opacity: body.alpha * 0.45 }),
           lit,
         )
       },
@@ -544,9 +556,9 @@
         const cx = r[0] + r[2] / 2
         const cy = r[1] + r[3] * 0.45
         const radius = Math.max(r[2], r[3]) * 1.4
-        return h('g', { className: 'fh-candle-glow', pointerEvents: 'none' },
-          h('circle', { cx, cy, r: radius, fill: 'url(#fh-lamp-glow)', opacity: 0.5 }),
-          h('circle', { cx, cy, r: radius * 0.45, fill: 'url(#fh-lamp-glow)', opacity: 0.35 }),
+        return runtime.h('g', { className: 'fh-candle-glow', pointerEvents: 'none' },
+          runtime.h('circle', { cx, cy, r: radius, fill: 'url(#fh-lamp-glow)', opacity: 0.5 }),
+          runtime.h('circle', { cx, cy, r: radius * 0.45, fill: 'url(#fh-lamp-glow)', opacity: 0.35 }),
         )
       },
       // 通用灯罩发光：位置取 part.rect（灯罩光晕 + 地面光池），客厅落地灯用
@@ -556,18 +568,18 @@
         if (!r) return null
         const cx = r[0] + r[2] / 2
         const headY = r[1] + r[3] * 0.16
-        return h('g', { className: 'fh-lamp-glow', pointerEvents: 'none' },
-          h('circle', { cx, cy: headY, r: Math.max(r[2], 70) * 1.25, fill: 'url(#fh-lamp-glow)', opacity: 0.7 }),
-          h('ellipse', { cx, cy: r[1] + r[3], rx: r[2] * 2.2, ry: r[2] * 0.55, fill: 'url(#fh-lamp-glow)', opacity: 0.45 }),
+        return runtime.h('g', { className: 'fh-lamp-glow', pointerEvents: 'none' },
+          runtime.h('circle', { cx, cy: headY, r: Math.max(r[2], 70) * 1.25, fill: 'url(#fh-lamp-glow)', opacity: 0.7 }),
+          runtime.h('ellipse', { cx, cy: r[1] + r[3], rx: r[2] * 2.2, ry: r[2] * 0.55, fill: 'url(#fh-lamp-glow)', opacity: 0.45 }),
         )
       },
     }
 
     // 装饰件（窗、挂画、窗光）不属于家具，顺序固定；角色和夜色叠加各占一个固定 z
     /** 装饰件的固定层级（屏幕光已改由家具 screenGlow 声明，画在光源层） */
-    const DECOR_Z = { windowLight: 7 }
-    const CHARACTER_Z = 100
-    const OVERLAY_Z = 10000
+    export const DECOR_Z = { windowLight: 7 }
+    export const CHARACTER_Z = 100
+    export const OVERLAY_Z = 10000
 
     /* ======================================================================
      * 互动物锚点：家具可以挂 interactionAnchors，事件用 "bed:sleep" 引用。
@@ -575,7 +587,7 @@
      * ==================================================================== */
 
     /** 归一化一个锚点定义 */
-    function normalizeAnchor(raw) {
+    export function normalizeAnchor(raw) {
       const source = raw && typeof raw === 'object' ? raw : {}
       const position = source.position && typeof source.position === 'object' ? source.position : {}
       const facing = typeof source.facing === 'string' && source.facing !== '' ? source.facing : 'front'
@@ -600,7 +612,7 @@
     }
 
     /** "bed:sleep" -> { furnitureId: 'bed', anchorId: 'sleep' } */
-    function parseAnchorRef(ref) {
+    export function parseAnchorRef(ref) {
       if (typeof ref !== 'string' || ref === '') return null
       const parts = ref.split(':')
       return {
@@ -614,7 +626,7 @@
      * 部件内的比例坐标 → 画布坐标，和实际绘制用同一套变换
      * （skew / flipX / rotate / part.offset 都会影响落点，忽略它们角色就会站偏）
      */
-    function anchorPointOnPart(part, pivotX, fx, fy) {
+    export function anchorPointOnPart(part, pivotX, fx, fy) {
       const sprite = part && part.sprite ? part.sprite : {}
       const rect = Array.isArray(sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100]
       const [x, y, w, h] = rect
@@ -656,7 +668,7 @@
       return [sx, sy]
     }
 
-    function resolveAnchor(ref) {
+    export function resolveAnchor(ref) {
       const parsed = parseAnchorRef(ref)
       if (!parsed) return null
       const def = furnitureRef.value.find((item) => item && item.id === parsed.furnitureId)
@@ -704,11 +716,11 @@
 
     /** part 的可见条件：家具状态 / 角色当前事件 */
     /** 行为 -> 落脚点（兜底 center） */
-    function spotOf(behavior) {
+    export function spotOf(behavior) {
       return (behavior && SPOTS[behavior.spot]) || SPOTS.center
     }
 
-    function partVisible(part, home) {
+    export function partVisible(part, home) {
       const when = part && part.visibleWhen
       if (!when || typeof when !== 'object') return true
       // 或条件：any: [ {...}, {...} ]，任意一条成立就画（用来做「台灯开着 或 正在用电脑」）
@@ -751,7 +763,7 @@
     }
 
     /** part 的地板偏移 → 屏幕位移；preset 内部的绘制坐标不用动 */
-    function partOffsetTransform(part) {
+    export function partOffsetTransform(part) {
       const offset = part && part.offset
       if (!offset || typeof offset !== 'object') return null
       const fx = Number(offset.fx) || 0
@@ -765,7 +777,7 @@
      * 旋转永远绕「支点」做（默认底边中点 = 落地接触点，也可选 rect 中心），
      * 这样调角度时家具不会整体漂走。
      */
-    function spriteTransform(sprite, pivotX) {
+    export function spriteTransform(sprite, pivotX) {
       const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100]
       const [x, y, w, hh] = rect
       // attach：贴在哪个面上，畸变（斜率）自动等于该面的斜率，不用手填
@@ -799,7 +811,7 @@
     }
 
     /** 由字符串算一个稳定的色相，占位块之间颜色不同、同一件每次一样 */
-    function labelHue(label) {
+    export function labelHue(label) {
       let hash = 0
       for (let i = 0; i < label.length; i += 1) hash = (hash * 31 + label.charCodeAt(i)) % 360
       return hash
@@ -809,15 +821,15 @@
      * 缺图占位块：半透明填色 + 虚线框 + 文字。
      * 用来在还没画素材时先把位置、大小、遮挡顺序调对。
      */
-    function Placeholder(props) {
+    export function Placeholder(props) {
       const { rect, label, note } = props
       const [x, y, w, hh] = rect
       const hue = labelHue(label)
       const fontSize = Math.max(11, Math.min(18, Math.round(w / 12)))
-      return h(
+      return runtime.h(
         'g',
         { className: 'fh-placeholder' },
-        h('rect', {
+        runtime.h('rect', {
           x,
           y,
           width: w,
@@ -828,7 +840,7 @@
           strokeWidth: 2,
           strokeDasharray: '8 5',
         }),
-        h('text', {
+        runtime.h('text', {
           x: x + w / 2,
           y: y + hh / 2 - (note ? 7 : 0),
           textAnchor: 'middle',
@@ -838,7 +850,7 @@
           fontFamily: 'inherit',
         }, label),
         note
-          ? h('text', {
+          ? runtime.h('text', {
             x: x + w / 2,
             y: y + hh / 2 + 11,
             textAnchor: 'middle',
@@ -856,13 +868,13 @@
      * 一张素材图；没有 src、rect 无效、或者图片 404，都退成占位块，
      * 这样不用等美术也能把逻辑跑通。
      */
-    function SpritePart(props) {
+    export function SpritePart(props) {
       const { sprite, label, pivotX } = props
-      const [failed, setFailed] = useState(false)
+      const [failed, setFailed] = runtime.useState(false)
       const src = sprite && typeof sprite.src === 'string' ? sprite.src : ''
       const url = src ? `${ROUTE}/pack/${encodeURIComponent(src)}` : ''
       // 先探一次图片，404 就把这一格换成占位块（<image onError> 在个别场景不触发）
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (!url || typeof Image !== 'function') return undefined
         let alive = true
         const probe = new Image()
@@ -876,13 +888,13 @@
       }, [url])
       const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : null
       if (!src) {
-        return h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: '缺图' })
+        return runtime.h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: '缺图' })
       }
       if (!rect || !(rect[2] > 0 && rect[3] > 0)) {
-        return h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: 'rect 无效' })
+        return runtime.h(Placeholder, { rect: rect || [40, 60, 160, 120], label, note: 'rect 无效' })
       }
       if (failed) {
-        return h(Placeholder, { rect, label, note: '图片加载失败' })
+        return runtime.h(Placeholder, { rect, label, note: '图片加载失败' })
       }
       // 坏 rect（比如编辑器里拖出个几万像素）会让浏览器按尺寸分配超大纹理，直接渲崩，这里硬性夹住
       const MAX_PART_PX = 4000
@@ -896,7 +908,7 @@
       const stepY = repeat && Number.isFinite(Number(repeat.dy)) ? Number(repeat.dy) : 0
       const images = []
       for (let index = 0; index < count; index += 1) {
-        images.push(h('image', {
+        images.push(runtime.h('image', {
           key: `piece-${index}`,
           href: url,
           x: index * stepX,
@@ -908,7 +920,7 @@
           onError: () => setFailed(true),
         }))
       }
-      return h(
+      return runtime.h(
         'g',
         { transform: spriteTransform(sprite, pivotX).transform, className: 'fh-sprite-part' },
         count === 1 ? images[0] : images,
@@ -917,17 +929,17 @@
 
     /** 把家具定义展开成可排序的绘制项：每个 part 一项，带自己的 z */
     /** 编辑器选中件的虚线框（只有素材图知道自己的屏幕矩形），跟着镜像/旋转一起走 */
-    function SelectedBox(props) {
+    export function SelectedBox(props) {
       const { sprite, onResizeStart, pivotX } = props
       const geo = spriteTransform(sprite, pivotX)
       const rect = geo.rect
       if (!rect || !(rect[2] > 0 && rect[3] > 0)) return null
       const resizable = typeof onResizeStart === 'function'
       // geo.transform 里已经把 rect 的左上角 translate 过了，所以框要画在「局部坐标」(0,0) 起
-      return h(
+      return runtime.h(
         'g',
         { transform: geo.transform },
-        h('rect', {
+        runtime.h('rect', {
           x: -3,
           y: -3,
           width: rect[2] + 6,
@@ -939,7 +951,7 @@
           pointerEvents: 'none',
         }),
         resizable
-          ? h('rect', {
+          ? runtime.h('rect', {
             className: 'fh-resize-handle',
             // flipX 时局部 x 方向是镜像的，手柄要放在「视觉上」的右下角
             x: sprite && sprite.flipX === true ? 10 : rect[2] - 10,
@@ -961,7 +973,7 @@
     }
 
     /** 整件编辑时，把各部件的 rect 并成一个外框（用于画选中框） */
-    function unionSprite(def) {
+    export function unionSprite(def) {
       const rects = (def.parts || [])
         .map((part) => (part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null))
         .filter(Boolean)
@@ -979,7 +991,7 @@
       return sprite
     }
 
-    function furnitureItems(defs, home, t, actions, edit) {
+    export function furnitureItems(defs, home, t, actions, edit) {
       const items = []
       const editing = !!(edit && edit.on)
       for (const def of defs) {
@@ -1031,17 +1043,17 @@
           }
           if (part.preset) {
             content = PRESETS[part.preset]
-              ? h(PRESETS[part.preset], { home, part: partWithAnchor })
-              : h(Placeholder, { rect: [40, 60, 200, 120], label: partLabel, note: `未知 preset: ${part.preset}` })
+              ? runtime.h(PRESETS[part.preset], { home, part: partWithAnchor })
+              : runtime.h(Placeholder, { rect: [40, 60, 200, 120], label: partLabel, note: `未知 preset: ${part.preset}` })
           } else {
             const spriteForRender = surf && part.sprite && !part.sprite.attach && typeof surf.attach === 'string'
               ? { ...part.sprite, attach: surf.attach }
               : part.sprite
-            content = h(SpritePart, { sprite: spriteForRender, label: partLabel, pivotX: surfacePivot })
+            content = runtime.h(SpritePart, { sprite: spriteForRender, label: partLabel, pivotX: surfacePivot })
           }
           if (!content) continue
           const offset = partOffsetTransform(part)
-          const inner = offset ? h('g', { transform: offset }, content) : content
+          const inner = offset ? runtime.h('g', { transform: offset }, content) : content
           const click = def.click && typeof def.click === 'object' ? def.click : null
           const label = t(`scene.${def.id}`)
           let onActivate
@@ -1057,7 +1069,7 @@
           const selected = editing && edit.selected &&
             edit.selected.defId === def.id && edit.selected.partId === partKey
           const locked = def.locked === true
-          const node = h(
+          const node = runtime.h(
             PropGroup,
             {
               className: `fh-prop-${def.id}${selected ? ' fh-prop-selected' : ''}${locked ? ' fh-prop-locked' : ''}`,
@@ -1080,7 +1092,7 @@
             items.push({
               key: `${def.id}:${partKey}:sel`,
               z: 9990,
-              node: h(SelectedBox, {
+              node: runtime.h(SelectedBox, {
                 sprite: editAsOne ? unionSprite(def) : part.sprite,
                 pivotX: surfacePivot,
                 onResizeStart: editing && typeof actions.resizeStart === 'function'
@@ -1099,8 +1111,8 @@
      * 颜色和浓度都由 CSS 变量控制（.fh-stage 上按时间段设置），
      * 这样「氛围」可以在样式里调，不用改渲染代码。
      */
-    function Ambient() {
-      return h('rect', {
+    export function Ambient() {
+      return runtime.h('rect', {
         className: 'fh-ambient',
         x: 0,
         y: 0,
@@ -1120,7 +1132,7 @@
      *   否则沿用「天黑自动开」的老逻辑（卧室吸顶灯）
      */
     /** 窗帘挡光系数：scene.curtainLight 可调，默认蓝帘挡得多、白纱几乎不挡 */
-    function curtainLightFactor(props) {
+    export function curtainLightFactor(props) {
       const conf = sceneRef.value && sceneRef.value.curtainLight ? sceneRef.value.curtainLight : null
       if (!props) return 1
       if (props.curtainBlueClosed) return conf && Number.isFinite(Number(conf.blue)) ? Number(conf.blue) : 0.42
@@ -1128,7 +1140,7 @@
       return 1
     }
 
-    function roomLightState(home, clock) {
+    export function roomLightState(home, clock) {
       const conf = sceneRef.value && sceneRef.value.roomLight ? sceneRef.value.roomLight : null
       if (conf && conf.mode === 'prop' && typeof conf.prop === 'string') {
         return !!(home && home.world && home.world.props && home.world.props[conf.prop])
@@ -1136,7 +1148,7 @@
       return roomLightOn(home, clock)
     }
 
-    function roomLightOn(home, clock) {
+    export function roomLightOn(home, clock) {
       // 事件 id 拆分后是 sleep_bedroom / nap_bedroom，用前缀判断
       const id = String((home && home.character && home.character.behaviorId) || '')
       if (eventIdMatches('sleep', id) || eventIdMatches('nap', id)) return false
@@ -1150,11 +1162,11 @@
     }
 
     /** 吸顶灯的光池：铺满整间屋子，画在光源层里 */
-    function RoomGlow() {
-      return h(
+    export function RoomGlow() {
+      return runtime.h(
         'g',
         { className: 'fh-room-glow', pointerEvents: 'none' },
-        h('ellipse', {
+        runtime.h('ellipse', {
           cx: geom.canvasW / 2,
           cy: geom.canvasH * 0.46,
           rx: geom.canvasW * 0.62,

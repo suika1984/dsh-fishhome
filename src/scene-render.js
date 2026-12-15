@@ -1,7 +1,23 @@
+import { runtime } from './runtime.js'
+import * as __locale from './locale.js'
+const { localeRef } = __locale
+import * as __model from './model.js'
+const { behaviorByKey, behaviorKind, clampNumber, daylight, defaultBehavior, timeSnapshot } = __model
+import * as __scene_geom from './scene-geom.js'
+const { project } = __scene_geom
+import * as __scene_data from './scene-data.js'
+const { furnitureRef, geom, sceneRef } = __scene_data
+import * as __scene_art from './scene-art.js'
+const { Backdrop, RoomDefs } = __scene_art
+import * as __scene_light from './scene-light.js'
+const { TVGlow, WindowLight } = __scene_light
+import * as __scene_parts from './scene-parts.js'
+const { Ambient, CHARACTER_Z, DECOR_Z, OVERLAY_Z, RoomGlow, curtainLightFactor, furnitureItems, resolveAnchor, roomLightState, spotOf } = __scene_parts
+
     /* ======================================================================
      * 场景合成入口 SceneSvg
      * ==================================================================== */
-    function SceneSvg(props) {
+    export function SceneSvg(props) {
       const { home, views, t, now, onProp, onToggle, edit, onSelect, onDragStart, onResizeStart, onScene, zoom } = props
       const propsState = home.world.props
       const clock = timeSnapshot(new Date(now || Date.now()), localeRef.value)
@@ -57,14 +73,14 @@
       const lightParts = parts.filter((item) => item.layer === 'light')
       // 房间灯的光池也走场景配置：客厅由「客厅灯」开关决定，卧室仍是天黑自动
       if (roomLitNow) {
-        lightParts.push({ key: 'room-light', z: -1000, node: h(RoomGlow) })
+        lightParts.push({ key: 'room-light', z: -1000, node: runtime.h(RoomGlow) })
       }
       // 电视屏幕光：放光源层，否则会被电视精灵本身盖住
       for (const glow of screenGlows) {
         lightParts.push({
           key: `screen-glow:${glow.id}`,
           z: 200,
-          node: h(TVGlow, { spec: glow.spec, rect: glow.rect, on: true, day: clock.daylight, roomLit: roomLitNow }),
+          node: runtime.h(TVGlow, { spec: glow.spec, rect: glow.rect, on: true, day: clock.daylight, roomLit: roomLitNow }),
         })
       }
 
@@ -98,12 +114,12 @@
       // 场景层：会互相遮挡的件，按 z 升序画；环境光在最上面压一层
       const effectsOn = effectsOnFlag
       const items = [
-        effectsOn ? { key: 'windowLight', z: DECOR_Z.windowLight, node: h(WindowLight, { specs: sceneLights, day: lightDay, period: clock.period }) } : null,
+        effectsOn ? { key: 'windowLight', z: DECOR_Z.windowLight, node: runtime.h(WindowLight, { specs: sceneLights, day: lightDay, period: clock.period }) } : null,
         ...sceneParts,
         ...(petHere
-          ? [{ key: 'character', z: characterZ, node: h(CharacterNode, { home, views, now, t, anchor: characterAnchor }) }]
+          ? [{ key: 'character', z: characterZ, node: runtime.h(runtime.CharacterNode, { home, views, now, t, anchor: characterAnchor }) }]
           : []),
-        effectsOn ? { key: 'ambient', z: OVERLAY_Z, node: h(Ambient) } : null,
+        effectsOn ? { key: 'ambient', z: OVERLAY_Z, node: runtime.h(Ambient) } : null,
       ]
       // 注意：filter/sort 返回新数组，必须赋回去，否则 z 排序等于没做
       const orderedItems = items.filter(Boolean).sort((a, b) => a.z - b.z || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
@@ -114,7 +130,7 @@
         transition: cam.mode === 'fixed' ? 'none' : 'transform 430ms cubic-bezier(.33, .8, .3, 1)',
       }
 
-      return h(
+      return runtime.h(
         'svg',
         {
           viewBox: `0 0 ${camWindowW} ${camWindowH}`,
@@ -123,18 +139,18 @@
           role: 'img',
           'aria-label': t('scene.aria'),
         },
-        h(RoomDefs),
-        h(
+        runtime.h(RoomDefs),
+        runtime.h(
           'g',
           { className: 'fh-camera', style: cameraStyle, 'data-camera': cam.mode },
-          h(Backdrop),
-          orderedItems.filter((item) => item.key !== 'ambient').map((item) => h('g', { key: item.key, 'data-z': item.z }, item.node)),
+          runtime.h(Backdrop),
+          orderedItems.filter((item) => item.key !== 'ambient').map((item) => runtime.h('g', { key: item.key, 'data-z': item.z }, item.node)),
           // 光源层：画在环境光之上，所以夜里是「亮」的，不会被压暗
           effectsOn && lightParts.length > 0
-            ? h('g', { className: 'fh-lights' }, lightParts.map((item) => h('g', { key: item.key, 'data-z': item.z }, item.node)))
+            ? runtime.h('g', { className: 'fh-lights' }, lightParts.map((item) => runtime.h('g', { key: item.key, 'data-z': item.z }, item.node)))
             : null,
         ),
         // 环境光不跟着镜头动，始终铺满可视窗口
-        orderedItems.filter((item) => item.key === 'ambient').map((item) => h('g', { key: item.key, 'data-z': item.z }, item.node)),
+        orderedItems.filter((item) => item.key === 'ambient').map((item) => runtime.h('g', { key: item.key, 'data-z': item.z }, item.node)),
       )
     }

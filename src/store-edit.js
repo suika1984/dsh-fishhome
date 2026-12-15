@@ -1,8 +1,20 @@
+import * as __env from './env.js'
+const { ROUTE } = __env
+import * as __model from './model.js'
+const { BEHAVIORS, applyEvents } = __model
+import * as __scene_data from './scene-data.js'
+const { DEFAULT_FURNITURE, applyFurniture, furnitureRef, geom } = __scene_data
+import * as __store_save from './store-save.js'
+const { cloneJson, fetchJson, spriteRectSignature, stripRuntimeKeys } = __store_save
+import * as __store from './store.js'
+const { HomeStore } = __store
+
+
     /* ======================================================================
      * 布局编辑：改部件、撤销、增删家具、写回 data/
      * ==================================================================== */
 
-    const EDIT_METHODS = {
+    export const EDIT_METHODS = {
       /** 选中件的 part 拿一份深拷贝改完再整体替换，保证 React 能看出变化 */
       updatePart(defId, partId, mutate) {
         const defs = cloneJson(furnitureRef.value)

@@ -1,8 +1,24 @@
+import * as __env from './env.js'
+const { LS_KEY, ROUTE } = __env
+import * as __locale from './locale.js'
+const { localeRef, makeTranslate } = __locale
+import * as __model from './model.js'
+const { SPOTS, applyEvents, behaviorByKey, currentWeather, defaultBehavior, fillText, pushLog } = __model
+import * as __scene_geom from './scene-geom.js'
+const { project } = __scene_geom
+import * as __scene_data from './scene-data.js'
+const { applyBackground, applyFurniture, applyScene, furnitureRef, resolveDataPath, sceneRef } = __scene_data
+import * as __store_save from './store-save.js'
+const { EVENT_IDS, cloneJson, fetchJson } = __store_save
+import * as __store from './store.js'
+const { HomeStore } = __store
+
+
     /* ======================================================================
      * 场景切换：地图列表 / 载入 / 她人在哪个房间
      * ==================================================================== */
 
-    const SCENE_METHODS = {
+    export const SCENE_METHODS = {
       /**
        * 读场景定义（scene.json + background.json）。
        * 读不到就退回内置默认房间，不让整块面板挂掉。

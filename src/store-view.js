@@ -1,3 +1,20 @@
+import { runtime } from './runtime.js'
+import * as __env from './env.js'
+const { NOTE_MARK, OFFLINE_MIN_GAP_MS, ROUTE, SAVE_DEBOUNCE_MS, SESSION_FLAP_MS, SLEEP_ROOM, USER_PRIORITY_MS, WORK_NUDGE_MS } = __env
+import * as __locale from './locale.js'
+const { localeRef, makeTranslate } = __locale
+import * as __model from './model.js'
+const { BEHAVIORS, BEHAVIOR_BY_ID, DEFAULT_PROPS, behaviorByKey, behaviorKey, behaviorKind, buildAnimationView, clampNumber, compositePhaseTables, defaultBehavior, enterBehavior, eventIdMatches, matchReply, normalizeActivity, normalizeHome, pickSay, pushLog, refusalText, requestAccepted, setActivity, stepHome, swingState, timeSnapshot } = __model
+import * as __model_offline from './model-offline.js'
+const { settleOffline } = __model_offline
+import * as __scene_data from './scene-data.js'
+const { furnitureRef, sceneRef } = __scene_data
+import * as __store_save from './store-save.js'
+const { fetchJson, readSave, writeSave } = __store_save
+import * as __store from './store.js'
+const { HomeStore } = __store
+
+
     /* ======================================================================
      * 动画视图、时钟推进、行为调度与互动
      * ==================================================================== */
@@ -6,7 +23,7 @@
      * 活动快照的指纹：只有它变了才需要重渲染 / 重算权重。
      * （之前漏了函数体，applyActivity 每 5 秒抛 ReferenceError，导致会话权重从来没生效过）
      */
-    function activitySignature(snapshot) {
+    export function activitySignature(snapshot) {
       if (!snapshot) return ''
       const counters = snapshot.counters || {}
       const recent = Array.isArray(snapshot.recent) ? snapshot.recent[snapshot.recent.length - 1] : null
@@ -30,7 +47,7 @@
       ].join('|')
     }
 
-    const VIEW_METHODS = {
+    export const VIEW_METHODS = {
       buildViews() {
         const assets = (this.meta && this.meta.pack && this.meta.pack.assets) || {}
         const cell = this.meta && this.meta.pack ? this.meta.pack.canvas : null
@@ -165,7 +182,7 @@
           try {
             const t = makeTranslate(localeRef.value)
             const key = d.say[Math.floor(Math.random() * d.say.length)]
-            const text = t(key)
+            const text = runtime.t(key)
             if (text && text !== key) c.say = { text, until: now + 4200 }
           } catch { /* 文案取不到就跳过 */ }
         }
@@ -319,7 +336,7 @@
           if (Math.random() < 0.45) {
             try {
               const t = makeTranslate(localeRef.value)
-              const text = t('say.sleepTalk')
+              const text = runtime.t('say.sleepTalk')
               if (text && text !== 'say.sleepTalk') character.say = { text, until: now + 4200 }
             } catch { /* 取不到文案就只记日志 */ }
             pushLog(this.home, now, 'dream', { variant: 'talk' })
@@ -632,7 +649,7 @@
         let name = ''
         try {
           const t = makeTranslate(localeRef.value)
-          const text = t(`map.${map}`)
+          const text = runtime.t(`map.${map}`)
           name = text && text !== `map.${map}` ? text : ''
         } catch { /* 忽略 */ }
         const next = name || map
@@ -648,7 +665,7 @@
         let name = ''
         try {
           const t = makeTranslate(localeRef.value)
-          const text = t(`map.${map}`)
+          const text = runtime.t(`map.${map}`)
           name = text && text !== `map.${map}` ? text : ''
         } catch { /* 忽略 */ }
         const next = name || map

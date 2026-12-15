@@ -21,17 +21,24 @@ import { build } from 'esbuild'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 /** 已经是 ESM 的叶子模块（按 import 引入，不参与拼接） */
-const MODULES = ['src/env.js', 'src/locale.js', 'src/styles.js', 'src/model.js', 'src/model-offline.js']
+const MODULES = [
+  'src/runtime.js',
+  'src/env.js',
+  'src/locale.js',
+  'src/styles.js',
+  'src/model.js',
+  'src/model-offline.js',
+  'src/scene-geom.js',
+  'src/scene-data.js',
+  'src/store-save.js',
+  'src/store.js',
+  'src/store-scene.js',
+  'src/store-edit.js',
+  'src/store-view.js',
+]
 
 /** 仍然拼接的片段：合并顺序即加载顺序。 */
 const ORDER = [
-  'src/store-save.js',   // 存档读写 + 角色包载入
-  'src/store.js',        // HomeStore 核心（状态 / 订阅 / 启动）
-  'src/store-scene.js',  // 场景切换
-  'src/store-edit.js',   // 布局编辑与写回
-  'src/store-view.js',   // 动画视图 / 时钟 / 行为调度
-  'src/scene-data.js',   // 场景 / 背景 / 家具数据加载
-  'src/scene-geom.js',   // 等距几何
   'src/scene-art.js',    // 内置画法 preset
   'src/scene-light.js',  // 光影（窗光 / 屏幕光）
   'src/scene-parts.js',  // 家具绘制、锚点、排序
@@ -48,8 +55,8 @@ const body = ORDER.map(read).join('\n')
 function exportNames(file) {
   const text = read(file)
   const names = new Set()
-  for (const m of text.matchAll(/^ {4}export\s+(?:const|let|function)\s+(\w+)/gm)) names.add(m[1])
-  for (const m of text.matchAll(/^export\s+(?:const|let|function)\s+(\w+)/gm)) names.add(m[1])
+  for (const m of text.matchAll(/^ {4}export\s+(?:async\s+)?(?:const|let|function|class)\s+(\w+)/gm)) names.add(m[1])
+  for (const m of text.matchAll(/^export\s+(?:async\s+)?(?:const|let|function|class)\s+(\w+)/gm)) names.add(m[1])
   return [...names]
 }
 
@@ -71,6 +78,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
 ${moduleDestructure}
+    runtime.h = h
     const BUILD_REV = __BUILD_REV__
 ${body}
   },

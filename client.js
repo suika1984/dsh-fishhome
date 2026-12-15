@@ -5,6 +5,13 @@
       __defProp(target, name, { get: all[name], enumerable: true });
   };
 
+  // src/runtime.js
+  var runtime_exports = {};
+  __export(runtime_exports, {
+    runtime: () => runtime
+  });
+  var runtime = { h: null, t: null };
+
   // src/env.js
   var env_exports = {};
   __export(env_exports, {
@@ -2086,17 +2093,17 @@
     const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase));
     const side = info.waxing ? 1 : -1;
     const bulge = info.illumination < 0.5 ? 1 : -1;
-    const points = [];
+    const points2 = [];
     for (let i = 0; i <= N; i += 1) {
       const t = -Math.PI / 2 + Math.PI * i / N;
-      points.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
+      points2.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
     }
     for (let i = N; i >= 0; i -= 1) {
       const t = -Math.PI / 2 + Math.PI * i / N;
       const dy = Math.sin(t);
-      points.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
+      points2.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
     }
-    return `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
+    return `M${points2.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
   }
   function daylight(hour) {
     const x = (hour - 6) / 12;
@@ -3314,6 +3321,2092 @@
     return true;
   }
 
+  // src/scene-geom.js
+  var scene_geom_exports = {};
+  __export(scene_geom_exports, {
+    PALETTE: () => PALETTE,
+    gradientVector: () => gradientVector,
+    isoBox: () => isoBox,
+    points: () => points,
+    project: () => project,
+    raise: () => raise
+  });
+
+  // src/scene-data.js
+  var scene_data_exports = {};
+  __export(scene_data_exports, {
+    DEFAULT_BACKGROUND: () => DEFAULT_BACKGROUND,
+    DEFAULT_FURNITURE: () => DEFAULT_FURNITURE,
+    DEFAULT_ROOM: () => DEFAULT_ROOM,
+    applyBackground: () => applyBackground,
+    applyFurniture: () => applyFurniture,
+    applyScene: () => applyScene,
+    bgRef: () => bgRef,
+    furnitureRef: () => furnitureRef,
+    geom: () => geom,
+    resolveDataPath: () => resolveDataPath,
+    sceneRef: () => sceneRef
+  });
+  var { SPOTS: SPOTS3, clampNumber: clampNumber3 } = model_exports;
+  var DEFAULT_ROOM = {
+    cols: 12,
+    rows: 12,
+    wallHeight: 280,
+    canvas: [1e3, 643],
+    margin: { x: 24, top: 4 },
+    projection: 0.375
+  };
+  var geom = {
+    canvasW: 1e3,
+    canvasH: 643,
+    cols: 12,
+    rows: 12,
+    wall: 280,
+    kx: 39.67,
+    ky: 14.88,
+    cx: 500,
+    cy: 284,
+    camera: { mode: "fixed", windowW: 1e3, windowH: 643, follow: 1 }
+  };
+  var sceneRef = { value: null };
+  var bgRef = { value: null };
+  function resolveDataPath(baseFile, relative) {
+    if (typeof relative !== "string" || relative === "") return baseFile;
+    if (relative.startsWith("/")) return relative.replace(/^\/+/, "");
+    const baseDir = baseFile.includes("/") ? baseFile.slice(0, baseFile.lastIndexOf("/") + 1) : "";
+    const out = [];
+    for (const part of `${baseDir}${relative}`.split("/")) {
+      if (part === "" || part === ".") continue;
+      if (part === "..") out.pop();
+      else out.push(part);
+    }
+    return out.join("/");
+  }
+  function applyScene(scene) {
+    const room = scene && typeof scene === "object" && scene.room && typeof scene.room === "object" ? scene.room : DEFAULT_ROOM;
+    const cols = clampNumber3(room.cols, 4, 64, DEFAULT_ROOM.cols);
+    const rows = clampNumber3(room.rows, 4, 64, DEFAULT_ROOM.rows);
+    const wall = clampNumber3(room.wallHeight, 60, 1200, DEFAULT_ROOM.wallHeight);
+    const canvas = Array.isArray(room.canvas) ? room.canvas : DEFAULT_ROOM.canvas;
+    const canvasW = clampNumber3(canvas[0], 400, 4e3, DEFAULT_ROOM.canvas[0]);
+    const canvasH = clampNumber3(canvas[1], 300, 4e3, DEFAULT_ROOM.canvas[1]);
+    const margin = room.margin && typeof room.margin === "object" ? room.margin : DEFAULT_ROOM.margin;
+    const mx = clampNumber3(margin.x, 0, 240, DEFAULT_ROOM.margin.x);
+    const top = clampNumber3(margin.top, 0, 240, DEFAULT_ROOM.margin.top);
+    const kx = (canvasW - 2 * mx) / (cols + rows);
+    geom.canvasW = canvasW;
+    geom.canvasH = canvasH;
+    geom.cols = cols;
+    geom.rows = rows;
+    geom.wall = wall;
+    geom.kx = kx;
+    geom.ky = kx * clampNumber3(Number(room && room.projection), 0.3, 0.6, 0.5);
+    geom.cx = mx + rows * kx;
+    geom.cy = top + wall;
+    const cameraRaw = room.camera && typeof room.camera === "object" ? room.camera : {};
+    const mode = cameraRaw.mode === "follow" || cameraRaw.mode === "soft" ? cameraRaw.mode : "fixed";
+    const winW = clampNumber3(Array.isArray(cameraRaw.window) ? cameraRaw.window[0] : cameraRaw.window, 200, canvasW, canvasW);
+    const winH = clampNumber3(Array.isArray(cameraRaw.window) ? cameraRaw.window[1] : cameraRaw.window, 150, canvasH, canvasH);
+    geom.camera = { mode, windowW: winW, windowH: winH, follow: clampNumber3(cameraRaw.follow, 0, 1, mode === "soft" ? 0.35 : 1) };
+    sceneRef.value = scene && typeof scene === "object" ? scene : null;
+    const spots = scene && typeof scene === "object" && scene.spots && typeof scene.spots === "object" ? scene.spots : null;
+    if (spots) {
+      for (const key of Object.keys(spots)) {
+        const spot = spots[key];
+        if (!spot || typeof spot !== "object") continue;
+        const fx = Number(spot.fx);
+        const fy = Number(spot.fy);
+        if (!Number.isFinite(fx) || !Number.isFinite(fy)) continue;
+        SPOTS3[key] = { fx, fy, scale: 1 };
+      }
+    }
+    return geom;
+  }
+  applyScene(null);
+  var DEFAULT_BACKGROUND = {
+    layers: [
+      {
+        id: "floor",
+        kind: "floor",
+        fill: { type: "linear", angle: 90, stops: [{ at: 0, color: "#ddcaac" }, { at: 1, color: "#c9b18d" }] },
+        grid: { color: "#b89f7c", opacity: 0.35, step: 1 }
+      },
+      {
+        id: "wall_left",
+        kind: "wall",
+        side: "fx0",
+        fill: { type: "linear", angle: 27, stops: [{ at: 0, color: "#efe0cb" }, { at: 1, color: "#ead9c2" }] },
+        trim: { top: { color: "#8a6748", height: 18 }, base: { color: "#c4a887", height: 9 } }
+      },
+      {
+        id: "wall_right",
+        kind: "wall",
+        side: "fy0",
+        fill: { type: "linear", angle: 27, stops: [{ at: 0, color: "#f3e6d3" }, { at: 1, color: "#e6d4bb" }] },
+        trim: { top: { color: "#6f5137", height: 18 }, base: { color: "#cdb392", height: 9 } }
+      }
+    ],
+    renderOrder: ["floor", "wall_left", "wall_right"]
+  };
+  bgRef.value = DEFAULT_BACKGROUND;
+  function applyBackground(bg) {
+    if (!bg || typeof bg !== "object" || !Array.isArray(bg.layers)) return bgRef.value;
+    const layers = bg.layers.filter((layer) => layer && typeof layer.id === "string" && (layer.kind === "floor" || layer.kind === "wall"));
+    if (layers.length === 0) return bgRef.value;
+    const renderOrder = Array.isArray(bg.renderOrder) && bg.renderOrder.length > 0 ? bg.renderOrder : layers.map((layer) => layer.id);
+    bgRef.value = { layers, renderOrder };
+    return bgRef.value;
+  }
+  var DEFAULT_FURNITURE = [
+    { id: "rug", parts: [{ id: "body", preset: "rug", z: 5 }] },
+    {
+      id: "desk",
+      parts: [
+        { id: "body", preset: "desk", z: 70 },
+        {
+          id: "glow",
+          preset: "desk_glow",
+          layer: "light",
+          z: 70,
+          visibleWhen: { state: { deskLamp: true } }
+        }
+      ],
+      click: { type: "event", id: "work" }
+    },
+    { id: "shelf", parts: [{ id: "body", preset: "shelf", z: 80 }], click: { type: "event", id: "read" } },
+    {
+      id: "bed",
+      parts: [{
+        id: "frame",
+        z: 85,
+        sprite: { src: "bed.png", rect: [451, 189, 390, 307], skew: -0.14, flipX: true }
+      }],
+      click: { type: "event", id: "bed" }
+    },
+    {
+      id: "night_lamp",
+      parts: [
+        { id: "body", preset: "night_lamp", z: 95 },
+        {
+          id: "glow",
+          preset: "night_lamp_glow",
+          layer: "light",
+          z: 95,
+          visibleWhen: { state: { bedLamp: true } }
+        }
+      ],
+      click: { type: "toggle", key: "bedLamp" }
+    },
+    { id: "plant", parts: [{ id: "body", preset: "plant", z: 120 }] }
+  ];
+  var furnitureRef = { value: DEFAULT_FURNITURE };
+  function applyFurniture(defs) {
+    if (!Array.isArray(defs)) return furnitureRef.value;
+    if (defs.length === 0) {
+      furnitureRef.value = [];
+      return furnitureRef.value;
+    }
+    const clean = defs.filter((def) => def && typeof def.id === "string" && Array.isArray(def.parts) && def.parts.length > 0);
+    if (clean.length === 0) return furnitureRef.value;
+    furnitureRef.value = clean;
+    return furnitureRef.value;
+  }
+
+  // src/scene-geom.js
+  var { clampNumber: clampNumber4 } = model_exports;
+  var { geom: geom2 } = scene_data_exports;
+  function project(fx, fy) {
+    return [geom2.cx + (fx - fy) * geom2.kx, geom2.cy + (fx + fy) * geom2.ky];
+  }
+  function points(list) {
+    return list.map((p) => `${Math.round(p[0] * 10) / 10},${Math.round(p[1] * 10) / 10}`).join(" ");
+  }
+  function raise(p, dy) {
+    return [p[0], p[1] - dy];
+  }
+  function isoBox(fx0, fy0, fx1, fy1, height, palette) {
+    const a = project(fx0, fy0);
+    const b = project(fx1, fy0);
+    const c = project(fx1, fy1);
+    const d = project(fx0, fy1);
+    const hh = height;
+    return runtime.h(
+      "g",
+      null,
+      runtime.h("polygon", {
+        points: points([raise(d, hh), raise(c, hh), c, d]),
+        fill: palette.left,
+        stroke: palette.stroke || "rgba(80,52,30,0.16)",
+        strokeWidth: palette.strokeWidth || 1
+      }),
+      runtime.h("polygon", {
+        points: points([raise(b, hh), raise(c, hh), c, b]),
+        fill: palette.right,
+        stroke: palette.stroke || "rgba(80,52,30,0.16)",
+        strokeWidth: palette.strokeWidth || 1
+      }),
+      runtime.h("polygon", {
+        points: points([raise(a, hh), raise(b, hh), raise(c, hh), raise(d, hh)]),
+        fill: palette.top,
+        stroke: palette.stroke || "rgba(80,52,30,0.16)",
+        strokeWidth: palette.strokeWidth || 1
+      })
+    );
+  }
+  var PALETTE = {
+    floorA: "#ddcaac",
+    floorB: "#c9b18d",
+    floorLine: "#b89f7c",
+    wallLeft: "#ead9c2",
+    wallRight: "#f3e6d3",
+    wallTrim: "#8a6748",
+    wallTrimDark: "#6f5137",
+    woodTop: "#c99a6d",
+    woodRight: "#a87a52",
+    woodLeft: "#8a6039",
+    bedTop: "#d6ab7c",
+    cream: "#fbf7ef",
+    linen: "#f7f2e6",
+    blanket: "#a9cde9",
+    blanketDeep: "#7fb0d8",
+    rug: "#d9c6a6",
+    rugDark: "#c3ac89",
+    plant: "#6f9a63",
+    plantDark: "#4f7a49",
+    metal: "#7b6a58",
+    screen: "#8fd0e8",
+    glass: "#f8fbff"
+  };
+  function gradientVector(angle) {
+    const rad = clampNumber4(angle, 0, 360, 90) * Math.PI / 180;
+    const dx = Math.cos(rad) / 2;
+    const dy = Math.sin(rad) / 2;
+    return { x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy };
+  }
+
+  // src/store-save.js
+  var store_save_exports = {};
+  __export(store_save_exports, {
+    EVENT_IDS: () => EVENT_IDS,
+    cloneJson: () => cloneJson,
+    fetchJson: () => fetchJson2,
+    loadCharacterActions: () => loadCharacterActions2,
+    loadReplies: () => loadReplies2,
+    readLocalSave: () => readLocalSave,
+    readSave: () => readSave2,
+    spriteRectSignature: () => spriteRectSignature,
+    stripRuntimeKeys: () => stripRuntimeKeys,
+    writeLocalSave: () => writeLocalSave,
+    writeSave: () => writeSave2
+  });
+
+  // src/store.js
+  var store_exports = {};
+  __export(store_exports, {
+    HomeStore: () => HomeStore
+  });
+  var { ROUTE: ROUTE3, TICK_MS: TICK_MS3 } = env_exports;
+  var { normalizeHome: normalizeHome3 } = model_exports;
+  var { settleOffline: settleOffline2 } = model_offline_exports;
+  var { fetchJson, loadCharacterActions, loadReplies, readSave, writeSave } = store_save_exports;
+  var HomeStore = class {
+    constructor() {
+      this.home = null;
+      this.activity = null;
+      this.replies = { rules: [], fallback: [] };
+      this.clientSessions = null;
+      this.activityBusy = false;
+      this.meta = null;
+      this.animations = null;
+      this.packViews = null;
+      this.phase = "loading";
+      this.error = null;
+      this.sceneWarning = null;
+      this.saveState = "idle";
+      this.mapPath = null;
+      this.furnitureSource = null;
+      this.sceneDoc = null;
+      this.sceneSource = null;
+      this.sceneDirty = false;
+      this.removedFurniture = [];
+      this.history = [];
+      this.historyKey = "";
+      this.historyAt = 0;
+      this.listeners = /* @__PURE__ */ new Set();
+      this.timer = null;
+      this.saveTimer = null;
+      this.saving = false;
+      this.pendingSave = false;
+      this.snapshot = {
+        phase: "loading",
+        error: null,
+        home: null,
+        now: Date.now(),
+        meta: null,
+        views: null,
+        saveState: "idle",
+        lastSavedAt: 0
+      };
+    }
+    subscribe(listener) {
+      this.listeners.add(listener);
+      return () => {
+        this.listeners.delete(listener);
+      };
+    }
+    getSnapshot() {
+      return this.snapshot;
+    }
+    publish() {
+      this.snapshot = {
+        phase: this.phase,
+        error: this.error,
+        home: this.home,
+        now: Date.now(),
+        meta: this.meta,
+        views: this.packViews,
+        activity: this.activity,
+        saveState: this.saveState,
+        lastSavedAt: this.lastSavedAt || 0
+      };
+      for (const listener of this.listeners) listener(this.snapshot);
+    }
+    start() {
+      if (this.timer !== null) return;
+      this.timer = setInterval(() => this.tick(), TICK_MS3);
+      void this.boot();
+    }
+    stop() {
+      if (this.timer !== null) clearInterval(this.timer);
+      if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+      this.timer = null;
+      this.saveTimer = null;
+      if (this.home) void writeSave(this.home);
+    }
+    async boot() {
+      this.phase = "loading";
+      this.error = null;
+      this.publish();
+      try {
+        const meta = await fetchJson(`${ROUTE3}/api/meta`);
+        if (!meta || !meta.ok) throw new Error("\u5BB6\u56ED\u670D\u52A1\u6CA1\u6709\u54CD\u5E94");
+        this.meta = meta;
+        const savedEarly = await readSave();
+        const herMap = savedEarly && savedEarly.world && typeof savedEarly.world.map === "string" ? savedEarly.world.map : "";
+        const remembered = this.currentMap();
+        meta.map = herMap || remembered || meta.map;
+        meta.mapPath = `maps/${meta.map}/scene.json`;
+        await this.loadScene(meta);
+        if (meta.pack) {
+          this.animations = await loadCharacterActions(meta.pack);
+          this.replies = await loadReplies();
+          void this.restoreNoteTarget();
+          this.packWarning = null;
+        } else {
+          this.animations = [];
+          this.packWarning = "\u89D2\u8272\u5305\u6CA1\u6709\u5C31\u7EEA\uFF1A\u89D2\u8272\u5148\u7528\u5360\u4F4D\u5757";
+        }
+        this.packViews = this.buildViews();
+        const saved = savedEarly;
+        const now = Date.now();
+        this.home = normalizeHome3(saved, now, meta.characterName);
+        if (!this.home.world.map) this.home.world.map = meta.map || "bedroom";
+        settleOffline2(this.home, now);
+        this.lastSavedAt = meta.savedAt || 0;
+        this.phase = "ready";
+        this.publish();
+        this.scheduleSave();
+      } catch (error) {
+        this.phase = "error";
+        this.error = error instanceof Error ? error.message : String(error);
+        this.publish();
+      }
+    }
+  };
+
+  // src/store-save.js
+  var { LS_KEY: LS_KEY3, ROUTE: ROUTE4 } = env_exports;
+  var { normalizeReplies: normalizeReplies3 } = model_exports;
+  var { applyFurniture: applyFurniture2 } = scene_data_exports;
+  var { HomeStore: HomeStore2 } = store_exports;
+  async function fetchJson2(url, init) {
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 8e3) : null;
+    try {
+      const response = await fetch(url, {
+        ...init,
+        signal: controller ? controller.signal : void 0,
+        headers: { accept: "application/json", ...init && init.headers ? init.headers : {} }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return await response.json();
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+  }
+  async function loadReplies2() {
+    try {
+      const payload = await fetchJson2(`${ROUTE4}/data/replies.json`);
+      return normalizeReplies3(payload);
+    } catch {
+      return { rules: [], fallback: [] };
+    }
+  }
+  async function readSave2() {
+    try {
+      const payload = await fetchJson2(`${ROUTE4}/api/state`);
+      if (payload && payload.state) return payload.state;
+      if (payload && payload.corrupt) return readLocalSave();
+    } catch {
+      return readLocalSave();
+    }
+    return readLocalSave();
+  }
+  function readLocalSave() {
+    try {
+      const raw = window.localStorage.getItem(LS_KEY3);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.kind === "fishhome-state" ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  function writeLocalSave(home) {
+    try {
+      window.localStorage.setItem(LS_KEY3, JSON.stringify(home));
+    } catch {
+    }
+  }
+  async function loadCharacterActions2(pack) {
+    const stamp = `${pack && typeof pack.version === "string" && pack.version !== "" ? `?v=${encodeURIComponent(pack.version)}` : "?"}${pack && pack.version ? "&" : ""}t=${Math.floor(Date.now() / 6e4)}`;
+    try {
+      const index = await fetchJson2(`${ROUTE4}/pack/actions/index.json${stamp}`);
+      const names = Array.isArray(index && index.actions) ? index.actions : [];
+      const list = [];
+      for (const name of names) {
+        if (typeof name !== "string" || name === "") continue;
+        try {
+          const action = await fetchJson2(`${ROUTE4}/pack/actions/${encodeURIComponent(name)}.json${stamp}`);
+          if (!action || !Array.isArray(action.frames) || action.frames.length === 0) continue;
+          list.push({
+            id: `action:${action.id || name}`,
+            name: action.name || action.id || name,
+            tags: Array.isArray(action.tags) ? action.tags : [action.id || name],
+            // 动作可以自带显示格（图纸格子比例不同时用），必须带下去
+            cell: Array.isArray(action.cell) && action.cell.length >= 2 ? action.cell : void 0,
+            version: stamp ? stamp.slice(3) : void 0,
+            scale: Number(action.scale) > 0 ? Number(action.scale) : void 0,
+            randomStart: action.randomStart === true ? true : void 0,
+            hold: action.hold === true ? true : void 0,
+            groupSize: Number(action.groupSize) > 1 ? Number(action.groupSize) : void 0,
+            bubble: action.bubble && typeof action.bubble === "object" ? action.bubble : void 0,
+            frames: action.frames.map((frame) => ({
+              asset: frame.asset || action.asset || "sheet",
+              rect: frame.rect,
+              durationMs: frame.durationMs,
+              squash: Number(frame.squash) > 0 ? Number(frame.squash) : 0,
+              // 秋千用：这一帧对应哪个相位（front/center/back），别在映射时丢掉
+              phase: typeof frame.phase === "string" && frame.phase !== "" ? frame.phase : void 0
+            }))
+          });
+        } catch {
+        }
+      }
+      if (list.length > 0) return list;
+    } catch {
+    }
+    try {
+      const animationsFile = encodeURIComponent(pack && pack.animations || "animations.json");
+      const animations = await fetchJson2(`${ROUTE4}/pack/${animationsFile}${stamp}`);
+      return Array.isArray(animations) ? animations : [];
+    } catch {
+      return [];
+    }
+  }
+  async function writeSave2(home) {
+    writeLocalSave(home);
+    try {
+      const response = await fetch(`${ROUTE4}/api/state`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(home)
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+  function spriteRectSignature(sprite) {
+    return Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number).join(",") : "";
+  }
+  var EVENT_IDS = ["idle", "read", "work", "window", "play", "stretch", "snack", "nap", "sleep"];
+  function cloneJson(value) {
+    return value === void 0 ? value : JSON.parse(JSON.stringify(value));
+  }
+  function stripRuntimeKeys(value) {
+    if (Array.isArray(value)) return value.map(stripRuntimeKeys);
+    if (value && typeof value === "object") {
+      const out = {};
+      for (const key of Object.keys(value)) {
+        if (key.startsWith("__")) continue;
+        out[key] = stripRuntimeKeys(value[key]);
+      }
+      return out;
+    }
+    return value;
+  }
+
+  // src/store-scene.js
+  var store_scene_exports = {};
+  __export(store_scene_exports, {
+    SCENE_METHODS: () => SCENE_METHODS
+  });
+  var { LS_KEY: LS_KEY4, ROUTE: ROUTE5 } = env_exports;
+  var { localeRef: localeRef3, makeTranslate: makeTranslate3 } = locale_exports;
+  var { SPOTS: SPOTS4, applyEvents: applyEvents3, behaviorByKey: behaviorByKey3, currentWeather: currentWeather3, defaultBehavior: defaultBehavior3, fillText: fillText3, pushLog: pushLog3 } = model_exports;
+  var { project: project2 } = scene_geom_exports;
+  var { applyBackground: applyBackground2, applyFurniture: applyFurniture3, applyScene: applyScene2, furnitureRef: furnitureRef2, resolveDataPath: resolveDataPath2, sceneRef: sceneRef2 } = scene_data_exports;
+  var { EVENT_IDS: EVENT_IDS2, cloneJson: cloneJson2, fetchJson: fetchJson3 } = store_save_exports;
+  var { HomeStore: HomeStore3 } = store_exports;
+  var SCENE_METHODS = {
+    /**
+     * 读场景定义（scene.json + background.json）。
+     * 读不到就退回内置默认房间，不让整块面板挂掉。
+     */
+    /** 点门出门：切到另一个场景（她自己留不留下由 bringPetHere 决定） */
+    async gotoScene(mapId2) {
+      if (typeof mapId2 !== "string" || mapId2 === "") return false;
+      const now = Date.now();
+      if (this.home) {
+        pushLog3(this.home, now, "roomOut", { map: mapId2 });
+        if (this.home.character) {
+          this.home.character.emote = { tag: "walk", until: now + 1400 };
+          const translate = makeTranslate3(localeRef3.value);
+          this.home.character.say = { text: fillText3(translate("door.leave"), this.home), until: now + 2600 };
+        }
+        this.publish();
+      }
+      await this.setMap(mapId2);
+      return true;
+    },
+    /** 当前场景 id（localStorage 记住，下次打开还是它） */
+    currentMap() {
+      try {
+        const saved = window.localStorage.getItem(`${LS_KEY4}:map`);
+        if (typeof saved === "string" && saved !== "") return saved;
+      } catch {
+      }
+      return "";
+    },
+    /** 切场景：重新拉 scene/background/furniture/events */
+    /**
+    * 拉一次真实天气（Host 负责请求 + 6h 缓存），把结果写进 props。
+    * 没开开关 / 没坐标 / 请求失败 → 什么都不改，花园继续用按日期摇号的天气。
+    */
+    async refreshWeather() {
+      const home = this.home;
+      if (!home || !home.world || !home.world.props) return false;
+      const props = home.world.props;
+      if (props.weatherEnabled !== true) return false;
+      const lat = Number(props.weatherLat);
+      const lon = Number(props.weatherLon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
+      const place = encodeURIComponent(String(props.weatherPlace || ""));
+      try {
+        const response = await fetch(ROUTE5 + "/api/weather?lat=" + lat + "&lon=" + lon + "&place=" + place, {
+          headers: { accept: "application/json" }
+        });
+        if (!response.ok) return false;
+        const data = await response.json();
+        if (!data || data.ok !== true) return false;
+        const hourly = Array.isArray(data.hourly) ? data.hourly : [];
+        let temp = Number(data.current && data.current.temp);
+        let code = Number(data.current && data.current.code);
+        if (hourly.length > 0) {
+          let hh = (/* @__PURE__ */ new Date()).getHours();
+          let mm = (/* @__PURE__ */ new Date()).getMinutes();
+          try {
+            if (data.timezone) {
+              const parts = (/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: data.timezone, hour12: false, hour: "2-digit", minute: "2-digit" });
+              const [h2, m2] = parts.split(":").map(Number);
+              if (Number.isFinite(h2) && Number.isFinite(m2)) {
+                hh = h2 % 24;
+                mm = m2;
+              }
+            }
+          } catch {
+          }
+          const hourOf = (entry) => Number(String(entry.hour || "").slice(0, 2));
+          const nowIndex = hourly.findIndex((entry) => hourOf(entry) === hh);
+          if (nowIndex >= 0) {
+            const a = hourly[nowIndex];
+            const b = hourly[nowIndex + 1] || a;
+            const k = Math.max(0, Math.min(1, mm / 60));
+            const ta = Number(a.temp);
+            const tb = Number(b.temp);
+            const ha = Number(a.code);
+            if (Number.isFinite(ta)) temp = Number.isFinite(tb) ? ta + (tb - ta) * k : ta;
+            if (Number.isFinite(ha)) code = ha;
+            const cloudA = Number(a.cloud);
+            if (Number.isFinite(cloudA)) props.liveCloud = cloudA;
+            const snowA = Number(a.snow);
+            if (Number.isFinite(snowA)) props.liveSnow = snowA;
+          }
+        }
+        if (!Number.isFinite(temp) || !Number.isFinite(code)) return false;
+        props.liveWeatherTemp = temp;
+        props.liveWeatherCode = code;
+        props.liveWeatherAt = Date.now();
+        home.world.weather = currentWeather3(home);
+        if (typeof this.publish === "function") this.publish();
+        if (typeof this.scheduleSave === "function") this.scheduleSave(800);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    /** 固定花园天气（调试/预览用），空字符串 = 恢复自动 */
+    setWeatherOverride(value) {
+      const next = value ? String(value) : "";
+      if (next) this.home.world.weatherOverride = next;
+      else delete this.home.world.weatherOverride;
+      this.home.world.weather = next || void 0;
+      if (typeof this.publish === "function") this.publish();
+    },
+    async setMap(mapId2) {
+      if (typeof mapId2 !== "string" || mapId2 === "") return false;
+      try {
+        window.localStorage.setItem(`${LS_KEY4}:map`, mapId2);
+      } catch {
+      }
+      this.history = [];
+      const loaded = await this.loadScene({ map: mapId2 });
+      if (loaded !== true) return false;
+      this.meta = { ...this.meta || {}, map: mapId2, mapPath: `maps/${mapId2}/scene.json` };
+      this.publish();
+      return true;
+    },
+    /** data/maps 下有哪些场景（Host 提供；老版本 Host 没有这个接口就只会返回当前场景） */
+    async loadMaps() {
+      try {
+        const data = await fetchJson3(`${ROUTE5}/api/maps`);
+        if (Array.isArray(data && data.maps) && data.maps.length > 0) return data.maps;
+      } catch {
+      }
+      try {
+        const fallback = await fetchJson3(`${ROUTE5}/data/maps/index.json`);
+        if (Array.isArray(fallback && fallback.maps) && fallback.maps.length > 0) return fallback.maps;
+      } catch {
+      }
+      return [];
+    },
+    /** 重新读一遍当前场景（改完 data/ 下的 JSON 后不用重启插件） */
+    async reloadScene() {
+      const mapId2 = this.sceneDoc && this.sceneDoc.id || this.home && this.home.world && this.home.world.map || this.meta && this.meta.map;
+      if (!mapId2 || typeof this.loadScene !== "function") return false;
+      try {
+        await this.loadScene(mapId2);
+        if (typeof this.publish === "function") this.publish();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    async loadScene(meta) {
+      const token = (this.sceneToken || 0) + 1;
+      this.sceneToken = token;
+      const alive = () => this.sceneToken === token;
+      const mapPath = typeof meta.mapPath === "string" && meta.mapPath !== "" ? meta.mapPath : `maps/${typeof meta.map === "string" && meta.map !== "" ? meta.map : "bedroom"}/scene.json`;
+      this.mapPath = mapPath;
+      try {
+        const scene = await fetchJson3(`${ROUTE5}/data/${mapPath}`);
+        if (!alive()) return false;
+        const bgFile = scene && typeof scene.background === "string" && scene.background !== "" ? scene.background : "background.json";
+        const bgPath = resolveDataPath2(mapPath, bgFile);
+        const bg = await fetchJson3(`${ROUTE5}/data/${bgPath}`);
+        if (!alive()) return false;
+        const list = scene && Array.isArray(scene.furniture) ? scene.furniture : [];
+        const defs = await Promise.all(list.map(async (id) => {
+          if (typeof id !== "string" || id === "") return null;
+          try {
+            return await fetchJson3(`${ROUTE5}/data/${resolveDataPath2(mapPath, `furniture/${id}.json`)}`);
+          } catch {
+            return null;
+          }
+        }));
+        if (!alive()) return false;
+        const eventList = scene && Array.isArray(scene.events) && scene.events.length > 0 ? scene.events : EVENT_IDS2;
+        const eventDefs = await Promise.all(eventList.map(async (id) => {
+          if (typeof id !== "string" || id === "") return null;
+          try {
+            return await fetchJson3(`${ROUTE5}/data/${resolveDataPath2(mapPath, `events/${id}.json`)}`);
+          } catch {
+            return null;
+          }
+        }));
+        if (!alive()) return false;
+        const loaded = defs.filter(Boolean);
+        const loadedEvents = eventDefs.filter(Boolean);
+        const sceneId = scene && typeof scene.id === "string" ? scene.id : "";
+        if (sceneId) for (const def of loaded) def.__scene = sceneId;
+        applyScene2(scene);
+        applyBackground2(bg);
+        applyFurniture3(loaded);
+        let allEvents = loadedEvents;
+        try {
+          const res = await fetchJson3(`${ROUTE5}/api/events`);
+          if (res && res.ok === true && Array.isArray(res.events) && res.events.length > 0) {
+            allEvents = res.events.map((item) => ({
+              ...item,
+              room: typeof item.room === "string" && item.room !== "" ? item.room : item.map
+            }));
+          }
+        } catch {
+        }
+        if (!alive()) return false;
+        applyEvents3(allEvents);
+        this.eventsGlobal = cloneJson2(allEvents);
+        if (this.home && this.home.world && scene && scene.id === this.home.world.map) {
+          this.home.world.mapName = scene.name && (scene.name.zh || scene.name.en) || scene.id;
+        }
+        this.furnitureSource = cloneJson2(loaded);
+        this.sceneDoc = cloneJson2(scene) || null;
+        this.sceneSource = cloneJson2(scene) || null;
+        this.sceneDirty = false;
+        this.removedFurniture = [];
+        this.eventsSource = cloneJson2(loadedEvents);
+        this.sceneWarning = null;
+        return true;
+      } catch (error) {
+        if (!alive()) return false;
+        applyScene2(null);
+        applyBackground2(null);
+        this.sceneWarning = error instanceof Error ? error.message : String(error);
+        return false;
+      }
+    },
+    furnitureUrl(id) {
+      return `${ROUTE5}/data/${resolveDataPath2(this.mapPath || "maps/bedroom/scene.json", `furniture/${id}.json`)}`;
+    },
+    /** 某个互动物在画面上的 x（用来决定往哪边偏头）。interact 的 target 和数据的 click 不是一套名字，这里做映射 */
+    targetScreenX(target) {
+      const aliases = {
+        desk: ["work", "desk"],
+        work: ["work", "desk"],
+        bookshelf: ["read", "shelf"],
+        read: ["read", "shelf"],
+        window: ["window", "curtainOpen"],
+        curtain: ["curtainOpen", "window"],
+        bed: ["bed"],
+        deskLamp: ["deskLamp", "lamp"],
+        bedLamp: ["bedLamp"],
+        whale: ["play", "whale"],
+        play: ["play", "whale"]
+      }[target] || [target];
+      for (const def of furnitureRef2.value) {
+        const click = def.click || {};
+        const keys = [def.id, click.id, click.key].filter(Boolean);
+        if (!keys.some((key) => aliases.includes(key))) continue;
+        const part = (def.parts || []).find((item) => item.sprite && Array.isArray(item.sprite.rect));
+        if (part) return Number(part.sprite.rect[0]) + Number(part.sprite.rect[2]) / 2;
+      }
+      return null;
+    },
+    /** 角色当前站在画面的 x */
+    characterScreenX() {
+      const behavior = behaviorByKey3(this.home.character.behaviorId, this.home.world && this.home.world.map) || defaultBehavior3(this.home.world && this.home.world.map);
+      const spot = SPOTS4[behavior.spot] || SPOTS4.center;
+      return project2(spot.fx, spot.fy)[0];
+    },
+    /** 往 target 偏一下头（dir = 1 右 / -1 左） */
+    leanToward(target) {
+      const targetX = typeof target === "number" ? target : this.targetScreenX(target);
+      const selfX = this.characterScreenX();
+      if (!Number.isFinite(targetX)) return;
+      const dir = targetX < selfX ? -1 : 1;
+      this.home.character.lean = { dir, until: Date.now() + 1200 };
+      this.home.character.face = dir;
+    },
+    /** 她当前所在的场景 id（存档里那个） */
+    petScene() {
+      return this.home && this.home.world ? this.home.world.map || "" : "";
+    },
+    /** 你正在看的场景 id */
+    viewScene() {
+      const sceneId = sceneRef2.value && typeof sceneRef2.value.id === "string" ? sceneRef2.value.id : "";
+      return sceneId || this.meta && this.meta.map || "";
+    },
+    /**
+     * 让大肥鱼到「你现在看的这个房间」来。
+     * 手动切场景不会调用它（你只是去别的房间看了一眼）；互动或点名才会。
+     */
+    bringPetHere() {
+      const view = this.viewScene();
+      if (!view || !this.home || !this.home.world) return false;
+      if (this.home.world.map === view) return false;
+      this.home.world.map = view;
+      const name = sceneRef2.value && sceneRef2.value.name;
+      this.home.world.mapName = name && (name.zh || name.en) || view;
+      const last = this.home.log && this.home.log[0];
+      if (!last || last.code !== "move" || Date.now() - last.at > 2 * 60 * 1e3) {
+        pushLog3(this.home, Date.now(), "move", null);
+      }
+      return true;
+    }
+  };
+  Object.assign(HomeStore3.prototype, SCENE_METHODS);
+
+  // src/store-edit.js
+  var store_edit_exports = {};
+  __export(store_edit_exports, {
+    EDIT_METHODS: () => EDIT_METHODS
+  });
+  var { ROUTE: ROUTE6 } = env_exports;
+  var { BEHAVIORS: BEHAVIORS3, applyEvents: applyEvents4 } = model_exports;
+  var { DEFAULT_FURNITURE: DEFAULT_FURNITURE2, applyFurniture: applyFurniture4, furnitureRef: furnitureRef3, geom: geom3 } = scene_data_exports;
+  var { cloneJson: cloneJson3, fetchJson: fetchJson4, spriteRectSignature: spriteRectSignature2, stripRuntimeKeys: stripRuntimeKeys2 } = store_save_exports;
+  var { HomeStore: HomeStore4 } = store_exports;
+  var EDIT_METHODS = {
+    /** 选中件的 part 拿一份深拷贝改完再整体替换，保证 React 能看出变化 */
+    updatePart(defId, partId, mutate) {
+      const defs = cloneJson3(furnitureRef3.value);
+      const def = defs.find((item) => item.id === defId);
+      if (!def) return false;
+      const part = def.parts.find((item) => (item.id || "part") === partId);
+      if (!part) return false;
+      mutate(part);
+      applyFurniture4(defs);
+      this.publish();
+      return true;
+    },
+    /**
+     * 同一件家具里的「状态变体」（比如书桌的关灯/开灯两张）在改位置、尺寸、角度、层级时
+     * 要整组一起改，否则切换状态会跳。
+     *
+     * 分组规则（按优先级）：
+     *   1. 显式写了 `sprite.group: "body"` → 同名 group 一起改（推荐，位置漂了也不会分家）
+     *   2. 没写 group → 退回到「rect 完全一样」的旧判定
+     *
+     * build(target) 返回 { sprite?, part? }：按目标算出要写的值，
+     * 整组都写同一份，所以即使某个变体之前漂了，改一次就对回一起。
+     */
+    applyToVariantGroup(defId, partId, build) {
+      const defs = cloneJson3(furnitureRef3.value);
+      const def = defs.find((item) => item.id === defId);
+      if (!def) return false;
+      if (partId === "*") {
+        this.pushHistory(`${defId}:*`);
+        for (const part of def.parts) {
+          const change2 = build(part);
+          if (!change2) continue;
+          if (change2.part) Object.assign(part, change2.part);
+          if (change2.sprite && part.sprite) Object.assign(part.sprite, change2.sprite);
+        }
+        applyFurniture4(defs);
+        this.publish();
+        return true;
+      }
+      const target = def.parts.find((item) => (item.id || "part") === partId);
+      if (!target) return false;
+      const targetSprite = target.sprite;
+      const group = targetSprite && typeof targetSprite.group === "string" ? targetSprite.group : "";
+      const signature = targetSprite ? spriteRectSignature2(targetSprite) : null;
+      const change = build(target);
+      if (!change) return false;
+      this.pushHistory(`${defId}:${partId}`);
+      const sameGroup = (part) => {
+        if (part === target) return true;
+        if (!targetSprite || !part.sprite) return false;
+        const partGroup = typeof part.sprite.group === "string" ? part.sprite.group : "";
+        if (group !== "" && partGroup === group) return true;
+        if (group === "" && partGroup === "" && signature !== "" && spriteRectSignature2(part.sprite) === signature) return true;
+        return false;
+      };
+      for (const part of def.parts) {
+        if (!sameGroup(part)) continue;
+        if (change.part) Object.assign(part, change.part);
+        if (change.sprite) {
+          if (!part.sprite) continue;
+          Object.assign(part.sprite, change.sprite);
+        }
+      }
+      applyFurniture4(defs);
+      this.publish();
+      return true;
+    },
+    /** 屏幕像素位移 → 素材图直接改 rect；preset 换算成地板 offset */
+    /** 拖拽过程中的实时移动：不写历史（进入拖拽时只记一次） */
+    movePartLive(defId, partId, dxPx, dyPx) {
+      const prev = this._suppressHistory;
+      this._suppressHistory = true;
+      try {
+        return this.movePart(defId, partId, dxPx, dyPx);
+      } finally {
+        this._suppressHistory = prev;
+      }
+    },
+    movePart(defId, partId, dxPx, dyPx) {
+      if (!Number.isFinite(dxPx) || !Number.isFinite(dyPx)) return false;
+      return this.applyToVariantGroup(defId, partId, (part) => {
+        if (part.sprite && Array.isArray(part.sprite.rect)) {
+          const rect = part.sprite.rect.map(Number);
+          return { sprite: { rect: [rect[0] + dxPx, rect[1] + dyPx, rect[2], rect[3]] } };
+        }
+        const fx = (dxPx / geom3.kx + dyPx / geom3.ky) / 2;
+        const fy = (dyPx / geom3.ky - dxPx / geom3.kx) / 2;
+        const offset = part.offset || { fx: 0, fy: 0 };
+        return {
+          part: {
+            offset: {
+              fx: Math.round(((Number(offset.fx) || 0) + fx) * 100) / 100,
+              fy: Math.round(((Number(offset.fy) || 0) + fy) * 100) / 100
+            }
+          }
+        };
+      });
+    },
+    movePartByGrid(defId, partId, dfx, dfy) {
+      if (!Number.isFinite(dfx) || !Number.isFinite(dfy)) return false;
+      return this.updatePart(defId, partId, (part) => {
+        const offset = part.offset || { fx: 0, fy: 0 };
+        part.offset = {
+          fx: Math.round(((Number(offset.fx) || 0) + dfx) * 100) / 100,
+          fy: Math.round(((Number(offset.fy) || 0) + dfy) * 100) / 100
+        };
+      });
+    },
+    bumpPartZ(defId, partId, delta) {
+      return this.applyToVariantGroup(defId, partId, (part) => ({
+        part: { z: (Number(part.z) || 0) + delta }
+      }));
+    },
+    /** 改之前先拍一张快照；同一个物件 600ms 内的连续改动合并成一步（拖拽/长按方向键不会塞满历史） */
+    pushHistory(...args) {
+      if (this._suppressHistory) return;
+      return this.pushHistoryInner(...args);
+    },
+    pushHistoryInner(key = "") {
+      const now = Date.now();
+      if (key && key === this.historyKey && now - this.historyAt < 600) {
+        this.historyAt = now;
+        return;
+      }
+      this.history.push({
+        furniture: cloneJson3(furnitureRef3.value),
+        removed: this.removedFurniture.slice()
+      });
+      if (this.history.length > 60) this.history.shift();
+      this.historyKey = key;
+      this.historyAt = now;
+    },
+    canUndo() {
+      return this.history.length > 0;
+    },
+    /**
+     * 用系统默认程序打开配置文件，或在资源管理器里定位。
+     * target 形如 data/maps/living/scene.json、pack/pet.json、save/state.json
+     */
+    /** data/… pack/… save/… → 绝对路径（DSH 的原生打开要绝对路径） */
+    absolutePathFor(target) {
+      const meta = this.meta || {};
+      const match = /^(data|pack|save)\/(.+)$/.exec(String(target || ""));
+      if (!match) return "";
+      const root = match[1] === "data" ? meta.dataDir : match[1] === "pack" ? meta.packDir : meta.saveDir;
+      if (typeof root !== "string" || root === "") return "";
+      const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
+      return `${base}/${match[2]}`;
+    },
+    async openPath(kind, target) {
+      const mode = kind === "folder" || kind === "reveal" ? kind : "file";
+      const absolute = this.absolutePathFor(target);
+      if (absolute !== "" && typeof this.openRemote === "function") {
+        let remoteTarget = absolute;
+        let remoteReveal = mode === "reveal";
+        if (mode === "folder") {
+          try {
+            const probe = await fetchJson4(`${ROUTE6}/api/probe`, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ path: target })
+            });
+            if (probe && probe.ok && probe.child) {
+              remoteTarget = String(probe.child).replace(/\\/g, "/");
+              remoteReveal = true;
+            }
+          } catch {
+          }
+        }
+        const remote = await this.openRemote(remoteTarget, remoteReveal);
+        if (remote === "ok") return { ok: true, error: "", openedWith: "dsh", absolute };
+        if (remote !== "unavailable") {
+          return { ok: false, error: `DSH \u539F\u751F\u6253\u5F00\u5931\u8D25\uFF1A${remote}`, openedWith: "", absolute };
+        }
+        this.lastOpenRemoteError = remote;
+      }
+      if (mode !== "file" && typeof this.openRemote !== "function") {
+        return {
+          ok: false,
+          error: "\u5F53\u524D\u73AF\u5883\u62FF\u4E0D\u5230 DSH \u7684\u539F\u751F\u6253\u5F00\u901A\u9053\uFF08ctx.remote\uFF09\uFF0C\u65E0\u6CD5\u6253\u5F00\u76EE\u5F55\uFF1B\u8DEF\u5F84\u5DF2\u590D\u5236",
+          openedWith: "",
+          absolute
+        };
+      }
+      try {
+        const payload = await fetchJson4(`${ROUTE6}/api/open`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ kind: mode, path: target })
+        });
+        const remoteNote = this.lastOpenRemoteError && this.lastOpenRemoteError !== "unavailable" ? ` \uFF5C DSH \u539F\u751F\u6253\u5F00\uFF1A${this.lastOpenRemoteError}` : "";
+        return {
+          ok: !!(payload && payload.ok),
+          error: payload && payload.error ? `${String(payload.error)}${remoteNote}` : "",
+          // electron / spawn / dry-run：看出到底走的哪条路（排查「提示成功但没窗口」）
+          openedWith: payload && payload.openedWith ? String(payload.openedWith) : "",
+          absolute: payload && payload.absolute ? String(payload.absolute) : ""
+        };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    /** 保存房间截图：把客户端栅格化的 PNG 交给 Host 落到 test/shots（本地调试用，不进仓库） */
+    async saveShot(payload) {
+      try {
+        const data = await fetchJson4(`${ROUTE6}/api/shot`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const ok = !!(data && data.ok);
+        return {
+          ok,
+          error: data && data.error ? String(data.error) : "",
+          file: data && data.file ? String(data.file) : "",
+          dir: data && data.dir ? String(data.dir) : ""
+        };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error), file: "", dir: "" };
+      }
+    },
+    /** 回退一步：家具表、删除清单、scene 清单一起回滚 */
+    undo() {
+      const snapshot = this.history.pop();
+      if (!snapshot) return false;
+      this.historyKey = "";
+      this.historyAt = 0;
+      this.removedFurniture = (snapshot.removed || []).slice();
+      applyFurniture4(snapshot.furniture);
+      this.syncSceneFurniture(snapshot.furniture.map((def) => def.id));
+      this.publish();
+      return true;
+    },
+    /** scene.json 的 furniture 清单跟着内存里的家具表走 */
+    syncSceneFurniture(ids) {
+      if (!this.sceneDoc) return;
+      this.sceneDoc.furniture = ids.slice();
+      this.sceneDirty = true;
+    },
+    /** 新建一件家具：先给个占位块（没有图），选中后可以用「换图」换成素材 */
+    addFurniture() {
+      this.pushHistory("add");
+      const defs = cloneJson3(furnitureRef3.value);
+      let index = 1;
+      let id = `item-${index}`;
+      while (defs.some((def) => def.id === id)) {
+        index += 1;
+        id = `item-${index}`;
+      }
+      defs.push({
+        id,
+        name: { zh: "\u65B0\u5BB6\u5177", en: "New item" },
+        type: "furniture",
+        parts: [
+          {
+            id: "body",
+            z: 90,
+            sprite: { rect: [430, 250, 160, 160] }
+          }
+        ]
+      });
+      this.removedFurniture = this.removedFurniture.filter((gone) => gone !== id);
+      applyFurniture4(defs);
+      this.syncSceneFurniture(defs.map((def) => def.id));
+      this.publish();
+      return id;
+    },
+    /** 复制一件家具：新 id 自动避让，精灵图往右前挪一格 */
+    duplicateFurniture(defId) {
+      const defs = cloneJson3(furnitureRef3.value);
+      const source = defs.find((def) => def.id === defId);
+      if (!source) return null;
+      this.pushHistory("duplicate");
+      let index = 1;
+      let id = `${defId}-copy`;
+      while (defs.some((def) => def.id === id)) {
+        index += 1;
+        id = `${defId}-copy${index}`;
+      }
+      const copy = cloneJson3(source);
+      copy.id = id;
+      for (const part of copy.parts || []) {
+        if (part.sprite && Array.isArray(part.sprite.rect)) {
+          const rect = part.sprite.rect.map(Number);
+          part.sprite.rect = [rect[0] + geom3.kx, rect[1] + geom3.ky, rect[2], rect[3]];
+        } else {
+          const offset = part.offset || { fx: 0, fy: 0 };
+          part.offset = { fx: Math.round(((Number(offset.fx) || 0) + 1) * 100) / 100, fy: offset.fy || 0 };
+        }
+      }
+      defs.push(copy);
+      this.removedFurniture = this.removedFurniture.filter((gone) => gone !== id);
+      applyFurniture4(defs);
+      this.syncSceneFurniture(defs.map((def) => def.id));
+      this.publish();
+      return id;
+    },
+    /**
+     * 复制「选中的部件」（比如石头路里的一块石头），不是整件家具。
+     * 新部件偏移一个等距格，id 自动避让。
+     */
+    duplicatePart(defId, partId) {
+      const defs = cloneJson3(furnitureRef3.value);
+      const def = defs.find((item) => item.id === defId);
+      if (!def || !Array.isArray(def.parts) || partId === "*") return null;
+      const index = def.parts.findIndex((part) => (part.id || "part") === partId);
+      if (index < 0) return null;
+      const source = def.parts[index];
+      this.pushHistory("duplicate-part");
+      const copy = cloneJson3(source);
+      let n = 1;
+      const baseId = source.id || "part";
+      let id = `${baseId}-copy`;
+      while (def.parts.some((part) => (part.id || "") === id)) {
+        n += 1;
+        id = `${baseId}-copy${n}`;
+      }
+      copy.id = id;
+      if (copy.sprite && Array.isArray(copy.sprite.rect)) {
+        const rect = copy.sprite.rect.map(Number);
+        copy.sprite.rect = [rect[0] + geom3.kx, rect[1] + geom3.ky, rect[2], rect[3]];
+      }
+      def.parts.splice(index + 1, 0, copy);
+      applyFurniture4(defs);
+      this.publish();
+      return { defId, partId: id };
+    },
+    /** 删除一件家具：先从内存里拿掉，保存时才真正删文件 */
+    removeFurniture(defId) {
+      this.pushHistory("remove");
+      const defs = cloneJson3(furnitureRef3.value);
+      const index = defs.findIndex((def) => def.id === defId);
+      if (index < 0) return false;
+      defs.splice(index, 1);
+      if (!this.removedFurniture.includes(defId)) this.removedFurniture.push(defId);
+      applyFurniture4(defs);
+      this.syncSceneFurniture(defs.map((def) => def.id));
+      this.publish();
+      return true;
+    },
+    /** 把当前家具定义逐件写回 data/（每件一个文件），并同步 scene.json / 删掉被移除的文件 */
+    async saveFurniture() {
+      const defs = furnitureRef3.value.map((def) => stripRuntimeKeys2(def));
+      let saved = 0;
+      for (const def of defs) {
+        if (!def || typeof def.id !== "string") continue;
+        const response = await fetch(this.furnitureUrl(def.id), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(def)
+        });
+        if (!response.ok) {
+          throw new Error(`\u4FDD\u5B58 ${def.id} \u5931\u8D25\uFF1AHTTP ${response.status}`);
+        }
+        saved += 1;
+      }
+      if (this.sceneDirty && this.sceneDoc) {
+        const response = await fetch(`${ROUTE6}/data/${this.mapPath || "maps/bedroom/scene.json"}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(this.sceneDoc)
+        });
+        if (!response.ok) throw new Error(`\u4FDD\u5B58 scene.json \u5931\u8D25\uFF1AHTTP ${response.status}`);
+        this.sceneSource = cloneJson3(this.sceneDoc);
+        this.sceneDirty = false;
+      }
+      for (const gone of this.removedFurniture.splice(0)) {
+        const response = await fetch(this.furnitureUrl(gone), { method: "DELETE" });
+        if (!response.ok && response.status !== 404) {
+          throw new Error(`\u5220\u9664 ${gone} \u5931\u8D25\uFF1AHTTP ${response.status}`);
+        }
+      }
+      this.furnitureSource = cloneJson3(defs);
+      return saved;
+    },
+    /** 放弃未保存的改动，回到上次读到的状态 */
+    discardFurniture() {
+      applyFurniture4(cloneJson3(this.furnitureSource || DEFAULT_FURNITURE2));
+      this.sceneDoc = cloneJson3(this.sceneSource);
+      this.sceneDirty = false;
+      this.removedFurniture = [];
+      this.publish();
+    },
+    /** 只对素材图有意义：绕支点转 deg 度 */
+    rotatePart(defId, partId, deg) {
+      if (!Number.isFinite(deg)) return false;
+      return this.applyToVariantGroup(defId, partId, (part) => {
+        if (!part.sprite) return null;
+        const next = (Number(part.sprite.rotate) || 0) + deg;
+        return { sprite: { rotate: Math.round(next * 10) / 10 } };
+      });
+    },
+    /** 平行四边形畸变：sprite.skew 存斜率（tan），0 = 正对镜头，0.375 = 跟墙/地平行 */
+    setPartSkew(defId, partId, value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return false;
+      const clamped = Math.max(-0.8, Math.min(0.8, num));
+      return this.applyToVariantGroup(defId, partId, (part) => {
+        if (!part.sprite) return null;
+        return { sprite: { skew: Math.round(clamped * 1e3) / 1e3 } };
+      });
+    },
+    /** 左右镜像 */
+    flipPart(defId, partId) {
+      return this.applyToVariantGroup(defId, partId, (part) => {
+        if (!part.sprite) return null;
+        return { sprite: { flipX: part.sprite.flipX !== true } };
+      });
+    },
+    /** 改素材图的显示尺寸（底边保持不动） */
+    resizePart(defId, partId, width, height) {
+      return this.applyToVariantGroup(defId, partId, (part) => {
+        if (!part.sprite || !Array.isArray(part.sprite.rect)) return null;
+        const rect = part.sprite.rect.map(Number);
+        const w = Math.max(8, Math.round(Number(width) || rect[2]));
+        const hh = Math.max(8, Math.round(Number(height) || rect[3]));
+        return { sprite: { rect: [rect[0], rect[1] + (rect[3] - hh), w, hh] } };
+      });
+    },
+    /**
+     * 换图：只换源、不动尺寸（尺寸自己用「尺寸」两个数字框调），
+     * 这样换状态图不会把调好的大小重置掉。
+     */
+    setPartImage(defId, partId, src) {
+      if (typeof src !== "string" || src === "") return false;
+      return this.updatePart(defId, partId, (part) => {
+        if (!part.sprite) return;
+        part.sprite.src = src;
+        if (!Array.isArray(part.sprite.rect)) part.sprite.rect = [320, 220, 200, 200];
+      });
+    },
+    /** 角色包目录里能用哪些图（换图下拉框） */
+    async loadPackFiles() {
+      if (Array.isArray(this.packFiles)) return this.packFiles;
+      try {
+        const data = await fetchJson4(`${ROUTE6}/api/pack-files`);
+        this.packFiles = Array.isArray(data.files) ? data.files : [];
+      } catch {
+        this.packFiles = [];
+      }
+      return this.packFiles;
+    },
+    /** 改称呼 / 自称 / 房间名：纯显示字段，立刻存档 */
+    updateProfile(patch) {
+      if (!this.home || !patch || typeof patch !== "object") return false;
+      const clean = (value, fallback, max) => {
+        if (typeof value !== "string") return fallback;
+        const trimmed = value.trim().slice(0, max);
+        return trimmed === "" ? fallback : trimmed;
+      };
+      const props = this.home.world.props;
+      if (typeof patch.weatherEnabled === "boolean") props.weatherEnabled = patch.weatherEnabled;
+      if (typeof patch.weatherPlace === "string") {
+        const place = patch.weatherPlace.trim().slice(0, 16);
+        props.weatherPlace = place === "" ? "\u6210\u90FD" : place;
+      }
+      for (const [key, fallback, max] of [["weatherLat", 30.5728, 90], ["weatherLon", 104.0668, 180]]) {
+        if (patch[key] === void 0) continue;
+        const value = Number(patch[key]);
+        if (Number.isFinite(value) && Math.abs(value) <= max) props[key] = value;
+        else if (String(patch[key]).trim() === "") props[key] = fallback;
+      }
+      this.home.characterName = clean(patch.characterName, this.home.characterName, 12);
+      this.home.selfName = clean(patch.selfName, this.home.selfName, 8);
+      this.home.roomName = clean(patch.roomName, this.home.roomName, 16);
+      this.home.userName = clean(patch.userName, this.home.userName, 8);
+      this.publish();
+      this.scheduleSave(600);
+      return true;
+    },
+    /** 改一个事件定义（内存里，保存才写盘） */
+    updateEvent(id, raw) {
+      if (!raw || typeof raw !== "object") return false;
+      const list = cloneJson3(BEHAVIORS3);
+      const place = raw.map || raw.room || "";
+      const index = list.findIndex((event) => event.id === id && (!place || (event.map || event.room) === place));
+      if (index < 0) return false;
+      list[index] = { ...raw, id };
+      applyEvents4(list);
+      this.publish();
+      return true;
+    },
+    /** 把事件表逐件写回 data/maps/<map>/events/*.json */
+    async saveEvents() {
+      let saved = 0;
+      for (const event of BEHAVIORS3) {
+        const place = event.map || event.room || (this.mapPath || "maps/bedroom/scene.json").split("/")[1] || "bedroom";
+        const response = await fetch(`${ROUTE6}/data/maps/${place}/events/${event.id}.json`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(event)
+        });
+        if (!response.ok) throw new Error(`\u4FDD\u5B58\u4E8B\u4EF6 ${event.id} \u5931\u8D25\uFF1AHTTP ${response.status}`);
+        saved += 1;
+      }
+      this.eventsSource = cloneJson3(BEHAVIORS3);
+      return saved;
+    }
+  };
+  Object.assign(HomeStore4.prototype, EDIT_METHODS);
+
+  // src/store-view.js
+  var store_view_exports = {};
+  __export(store_view_exports, {
+    VIEW_METHODS: () => VIEW_METHODS,
+    activitySignature: () => activitySignature
+  });
+  var { NOTE_MARK: NOTE_MARK3, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS4, ROUTE: ROUTE7, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS3, SESSION_FLAP_MS: SESSION_FLAP_MS3, SLEEP_ROOM: SLEEP_ROOM3, USER_PRIORITY_MS: USER_PRIORITY_MS3, WORK_NUDGE_MS: WORK_NUDGE_MS3 } = env_exports;
+  var { localeRef: localeRef4, makeTranslate: makeTranslate4 } = locale_exports;
+  var { BEHAVIORS: BEHAVIORS4, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID3, DEFAULT_PROPS: DEFAULT_PROPS3, behaviorByKey: behaviorByKey4, behaviorKey: behaviorKey3, behaviorKind: behaviorKind3, buildAnimationView: buildAnimationView3, clampNumber: clampNumber5, compositePhaseTables: compositePhaseTables3, defaultBehavior: defaultBehavior4, enterBehavior: enterBehavior3, eventIdMatches: eventIdMatches3, matchReply: matchReply3, normalizeActivity: normalizeActivity3, normalizeHome: normalizeHome4, pickSay: pickSay3, pushLog: pushLog4, refusalText: refusalText3, requestAccepted: requestAccepted3, setActivity: setActivity3, stepHome: stepHome3, swingState: swingState3, timeSnapshot: timeSnapshot3 } = model_exports;
+  var { settleOffline: settleOffline3 } = model_offline_exports;
+  var { furnitureRef: furnitureRef4, sceneRef: sceneRef3 } = scene_data_exports;
+  var { fetchJson: fetchJson5, readSave: readSave3, writeSave: writeSave3 } = store_save_exports;
+  var { HomeStore: HomeStore5 } = store_exports;
+  function activitySignature(snapshot) {
+    if (!snapshot) return "";
+    const counters = snapshot.counters || {};
+    const recent = Array.isArray(snapshot.recent) ? snapshot.recent[snapshot.recent.length - 1] : null;
+    const notes = snapshot.notes || {};
+    return [
+      snapshot.running,
+      counters.messages,
+      counters.tools,
+      counters.errors,
+      counters.workflows,
+      counters.subagents,
+      recent ? `${recent.at}:${recent.kind}` : "",
+      notes.mode,
+      notes.pending,
+      notes.injected,
+      notes.preview,
+      notes.pinned,
+      notes.targetFull,
+      notes.lastReply ? notes.lastReply.at : "",
+      Array.isArray(notes.sessions) ? notes.sessions.length : 0
+    ].join("|");
+  }
+  var VIEW_METHODS = {
+    buildViews() {
+      const assets = this.meta && this.meta.pack && this.meta.pack.assets || {};
+      const cell = this.meta && this.meta.pack ? this.meta.pack.canvas : null;
+      const animations = this.animations || [];
+      const views = {};
+      for (const anim of animations) {
+        const tags = Array.isArray(anim.tags) && anim.tags.length > 0 ? anim.tags : [anim.id];
+        for (const tag of tags) {
+          if (typeof tag !== "string" || views[tag]) continue;
+          const view = buildAnimationView3(animations, assets, tag, cell);
+          if (view) views[tag] = view;
+        }
+      }
+      for (const tag of ["idle", "walk", "read", "work", "play", "stretch", "sleep"]) {
+        if (views[tag]) continue;
+        const view = buildAnimationView3(animations, assets, tag, cell);
+        if (view) views[tag] = view;
+      }
+      const swingAnim = animations.find((anim) => anim && (anim.id === "swing" || anim.id === "action:swing" || Array.isArray(anim.tags) && anim.tags.includes("swing")));
+      if (swingAnim && Array.isArray(swingAnim.frames)) {
+        const table = swingAnim.frames.map((frame) => frame && frame.phase || "center");
+        if (table.some((p) => p !== "center")) swingState3.phaseTable = table;
+        swingState3.frameDurations = swingAnim.frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3);
+      }
+      for (const anim of animations) {
+        const frames = anim && anim.frames;
+        if (!Array.isArray(frames) || frames.length === 0) continue;
+        const table = frames.map((frame) => frame && frame.phase || "center");
+        if (!table.some((p) => p !== "center")) continue;
+        const entry = {
+          table,
+          durations: frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3)
+        };
+        if (anim.id) compositePhaseTables3[anim.id] = entry;
+        for (const tag of anim.tags || []) compositePhaseTables3[tag] = entry;
+        compositePhaseTables3[`anim:${anim.id}`] = entry;
+      }
+      if (!views.idle) {
+        const fallback = buildAnimationView3(animations, assets, "idle", cell);
+        if (fallback) views.idle = fallback;
+      }
+      return views;
+    },
+    tick() {
+      if (this.phase !== "ready" || !this.home) return;
+      const now = Date.now();
+      const gap = now - this.home.updatedAt;
+      if (gap > OFFLINE_MIN_GAP_MS4) {
+        settleOffline3(this.home, now);
+      } else {
+        stepHome3(this.home, now);
+      }
+      this.syncSleepRoom(now);
+      this.syncMealRoom(now);
+      this.releaseStaleWork(now);
+      this.syncMapName();
+      this.syncLights();
+      this.syncBehaviorRoom();
+      this.syncMapName();
+      this.syncSleepResume(now);
+      void this.refreshActivity();
+      this.publish();
+      this.scheduleSave();
+    },
+    /**
+     * 睡觉回卧室：床只在卧室，所以在别的房间睡着时把她送回卧室（她不在客厅/花园里"站着睡"）；
+     * 醒来后再回到你正在看的房间，免得早上看不见人。
+     */
+    /**
+     * 饿了就往客厅走（吃饭在客厅的 dining 位置）。
+     * 只在「没在睡觉/打盹」且饱腹低时切换，避免来回跳。
+     */
+    /**
+     * 会话早就结束了但她还坐在书桌前（敲键盘）→ 自己收工。
+     * sessionEnd 的处理会被「抖动/便条」跳过，这个看门狗兜底。
+     */
+    /**
+     * 饿醒后吃完要回去睡：等着她进入 meal，饱腹回到 60+ 且仍是夜里就接着睡。
+     */
+    syncSleepResume(now) {
+      if (!this.resumeSleepPending) return;
+      const home = this.home;
+      if (!home || !home.character) return;
+      const c = home.character;
+      if (now > (Number(this.resumeSleepDeadline) || 0)) {
+        this.resumeSleepPending = false;
+        this.sawMealAfterWake = false;
+        return;
+      }
+      if (behaviorKind3(c.behaviorId) === "meal" || behaviorKind3(c.behaviorId) === "snack") {
+        this.sawMealAfterWake = true;
+        return;
+      }
+      if (!this.sawMealAfterWake) return;
+      if (Number(c.satiety) < 60) return;
+      const hour = new Date(now).getHours();
+      if (hour >= 22 || hour < 6) this.forceBehavior("sleep");
+      this.resumeSleepPending = false;
+      this.sawMealAfterWake = false;
+    },
+    /**
+     * 「被打扰」的统一反应（数据和代码分离）：
+     *   disturb: { chance, hurry, say: [文案 key...], log, arg }
+     *   - hurry：把剩余时长压到这么多秒（吃饭时「马上吃完来陪你」）
+     *   - say：随机说一句（气泡）
+     *   - log：顺便记一条日志（比如做梦）
+     */
+    applyDisturb(behavior) {
+      const d = behavior && behavior.disturb;
+      if (!d || typeof d !== "object") return;
+      const home = this.home;
+      if (!home || !home.character) return;
+      const now = Date.now();
+      const c = home.character;
+      const chance = Number.isFinite(Number(d.chance)) ? Number(d.chance) : 1;
+      if (Math.random() > chance) return;
+      const hurry = Number(d.hurry);
+      if (Number.isFinite(hurry) && hurry > 0 && Number.isFinite(c.until)) {
+        c.until = Math.min(c.until, now + hurry * 1e3);
+      }
+      if (Array.isArray(d.say) && d.say.length > 0) {
+        try {
+          const t = makeTranslate4(localeRef4.value);
+          const key = d.say[Math.floor(Math.random() * d.say.length)];
+          const text = runtime.t(key);
+          if (text && text !== key) c.say = { text, until: now + 4200 };
+        } catch {
+        }
+      }
+      if (typeof d.log === "string" && d.log !== "") pushLog4(home, now, d.log, d.arg || null);
+    },
+    releaseStaleWork(now) {
+      const home = this.home;
+      if (!home || !home.character) return;
+      const character = home.character;
+      if (behaviorKind3(character.behaviorId) !== "work") return;
+      const running = Number(this.activity && this.activity.running || 0);
+      if (running > 0) return;
+      const since = Number(character.since) || 0;
+      if (now - since < 90 * 1e3) return;
+      const streakStart = Number(this.workStreakStart) || since;
+      if (now - streakStart > 90 * 60 * 1e3) {
+        this.workBreakUntil = now + 5 * 60 * 1e3;
+        this.workStreakStart = 0;
+      }
+      this.forceBehavior(this.behaviorForRoom("stretch"));
+    },
+    syncMealRoom(now) {
+      const home = this.home;
+      if (!home || !home.character || !home.world) return;
+      const bid = String(home.character.behaviorId || "");
+      if (eventIdMatches3("sleep", bid) || eventIdMatches3("nap", bid)) return;
+      const satiety = Number(home.character.satiety);
+      if (!Number.isFinite(satiety)) return;
+      if (satiety < 8) {
+        const behavior2 = home.character.behaviorId;
+        if (behavior2 === "sleep" || behavior2 === "nap") {
+          home.character.behaviorId = behaviorKey3(defaultBehavior4(home.world && home.world.map));
+          home.character.since = now;
+          home.character.until = now + 5 * 60 * 1e3;
+          home.character.lastEventId = null;
+          this.resumeSleepPending = true;
+          this.resumeSleepDeadline = now + 3 * 3600 * 1e3;
+          if (this.pushLog || true) {
+            if (typeof pushLog4 === "function") pushLog4(home, now, "hungryWake", null);
+          }
+        }
+      }
+      const behavior = home.character.behaviorId;
+      if (behavior === "sleep" || behavior === "nap") return;
+      const current = typeof home.world.map === "string" && home.world.map !== "" ? home.world.map : "living";
+      const viewing = this.currentMap ? this.currentMap() : current;
+      const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
+      const nearMeal = hourNow >= 7 && hourNow < 9.5 || hourNow >= 11 && hourNow < 14 || hourNow >= 17 && hourNow < 20;
+      if ((satiety < 35 || nearMeal && satiety < 85) && current !== "living") {
+        home.world.map = "living";
+        this.publish && this.publish();
+      }
+    },
+    syncSleepRoom(now) {
+      const home = this.home;
+      if (!home || !home.character || !home.world) return;
+      const sid = String(home.character.behaviorId || "");
+      const sleeping = eventIdMatches3("sleep", sid) || eventIdMatches3("nap", sid);
+      const current = typeof home.world.map === "string" && home.world.map !== "" ? home.world.map : SLEEP_ROOM3;
+      if (sleeping) {
+        const bidNow = String(home.character.behaviorId || "");
+        const wantHere = BEHAVIORS4.find((b) => b.kind === behaviorKind3(bidNow) && (b.room || b.map) === current);
+        if (wantHere && behaviorKey3(wantHere) !== bidNow) home.character.behaviorId = behaviorKey3(wantHere);
+        if (current !== SLEEP_ROOM3) {
+          home.world.map = SLEEP_ROOM3;
+          const swapped = BEHAVIORS4.find((b) => b.kind === behaviorKind3(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM3);
+          if (swapped) home.character.behaviorId = behaviorKey3(swapped);
+          pushLog4(home, now, "goBedroom", null);
+          this.lastSleeping = true;
+        }
+        return;
+      }
+      if (this.lastSleeping) {
+        this.lastSleeping = false;
+        const viewed = this.currentMap();
+        if (viewed && viewed !== home.world.map) {
+          home.world.map = viewed;
+          pushLog4(home, now, "backHere", null);
+        }
+      }
+    },
+    /**
+     * 取一次 DSH 会话活动，并按「开始/结束/出错」做一次性反应。
+     * Host 没有 webserver 或没有会话服务时，这里只会拿到空快照，静默降级。
+     */
+    async refreshActivity() {
+      if (this.activityBusy) return this.activity;
+      this.activityBusy = true;
+      try {
+        const payload = await fetchJson5(`${ROUTE7}/api/activity`);
+        const next = normalizeActivity3(payload);
+        if (next) this.applyActivity(next);
+      } catch {
+      } finally {
+        this.activityBusy = false;
+      }
+      return this.activity;
+    },
+    /** 会话里对便条的回复 → 让她在屋里说出来（气泡 + 日志） */
+    surfaceReply(reply) {
+      if (!reply || typeof reply.text !== "string" || reply.text === "") return;
+      if (this.lastReplyAt === reply.at) return;
+      this.lastReplyAt = reply.at;
+      const now = Date.now();
+      if (this.home && this.home.character) {
+        this.home.character.say = { text: reply.text, until: now + 9e3 };
+        this.publish();
+      }
+    },
+    /** 活动变化 → 她的反应（只在「状态跳变」时触发，避免每 5 秒刷屏） */
+    applyActivity(next) {
+      if (next.notes && next.notes.lastReply) this.surfaceReply(next.notes.lastReply);
+      const signature = activitySignature(next);
+      const unchanged = signature === this.activitySignature;
+      this.activitySignature = signature;
+      const previous = this.activity;
+      if (unchanged && previous) return;
+      this.activity = next;
+      setActivity3(next);
+      if (!this.home || !this.home.character) return;
+      const now = Date.now();
+      const character = this.home.character;
+      const wasRunning = previous ? previous.running : 0;
+      const nowRunning = next.running;
+      const passive = ["idle", "read", "stretch", "window"];
+      const sleepId = String(character.behaviorId || "");
+      const isSleeping = eventIdMatches3("sleep", sleepId) || eventIdMatches3("nap", sleepId);
+      if (isSleeping && nowRunning > 0 && wasRunning === 0) {
+        if (Math.random() < 0.45) {
+          try {
+            const t = makeTranslate4(localeRef4.value);
+            const text = runtime.t("say.sleepTalk");
+            if (text && text !== "say.sleepTalk") character.say = { text, until: now + 4200 };
+          } catch {
+          }
+          pushLog4(this.home, now, "dream", { variant: "talk" });
+        }
+        return;
+      }
+      const noteQuiet = now < (Number(this.noteQuietUntil) || 0);
+      if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true;
+      if (nowRunning > 0 && now >= (Number(this.workBreakUntil) || 0) && wasRunning === 0 && !noteQuiet) {
+        const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS3;
+        if (!flapping) {
+          this.lastSessionStartAt = now;
+          pushLog4(this.home, now, "sessionStart", null);
+        } else {
+          const stale = this.home.log.findIndex((entry) => entry.code === "sessionEnd");
+          if (stale >= 0 && now - this.home.log[stale].at < SESSION_FLAP_MS3) this.home.log.splice(stale, 1);
+        }
+        if (passive.includes(behaviorKind3(character.behaviorId))) {
+          this.lastWorkNudgeAt = now;
+          if (!this.workStreakStart) this.workStreakStart = now;
+          this.forceBehavior(this.behaviorForRoom("work"));
+        }
+      }
+      if (nowRunning > 0 && !noteQuiet && passive.includes(behaviorKind3(character.behaviorId))) {
+        const sinceNudge = now - (Number(this.lastWorkNudgeAt) || 0);
+        const sinceUserAction = now - (Number(this.lastUserActionAt) || 0);
+        if (sinceNudge > WORK_NUDGE_MS3 && sinceUserAction > USER_PRIORITY_MS3) {
+          this.lastWorkNudgeAt = now;
+          this.forceBehavior(this.behaviorForRoom("work"));
+        }
+      }
+      if (nowRunning === 0 && wasRunning > 0 && isSleeping) {
+        this.noteSuppressedSession = false;
+        return;
+      }
+      if (nowRunning === 0 && wasRunning > 0) {
+        const fromNote = this.noteSuppressedSession === true;
+        this.noteSuppressedSession = false;
+        const flapping = now - (Number(this.lastSessionEndAt) || 0) < SESSION_FLAP_MS3;
+        if (!flapping && !fromNote) {
+          this.lastSessionEndAt = now;
+          pushLog4(this.home, now, "sessionEnd", null);
+          character.mood = clampNumber5(character.mood + 4, 0, 100, character.mood);
+          if (eventIdMatches3("work", character.behaviorId || "")) this.forceBehavior(this.behaviorForRoom("stretch"));
+        }
+      }
+      const previousErrors = previous ? previous.counters.errors : 0;
+      if (next.counters.errors > previousErrors) {
+        pushLog4(this.home, now, "sessionError", null);
+        character.mood = clampNumber5(character.mood - 5, 0, 100, character.mood);
+      }
+    },
+    /**
+     * 小屋便条：跟她说一句话（L3）。
+     * 先在屋子里说出来（气泡 + 日志），再交给 Host 决定要不要送进当前会话。
+     */
+    async sendNote(text) {
+      const clean = typeof text === "string" ? text.trim() : "";
+      if (clean === "") return { ok: false, error: "\u7A7A\u4FBF\u6761" };
+      if (!this.home) return { ok: false, error: "\u8FD8\u6CA1\u51C6\u5907\u597D" };
+      const now = Date.now();
+      this.replyLocally(clean, now);
+      const targetId = this.activity && this.activity.notes && this.activity.notes.targetId || (this.home && typeof this.home.noteTarget === "string" ? this.home.noteTarget : "");
+      if (this.clientSessions && targetId) {
+        const delivered = await this.promptSession(targetId, `${NOTE_MARK3}${clean}`);
+        if (delivered) {
+          this.noteQuietUntil = Date.now() + 150 * 1e3;
+          void fetchJson5(`${ROUTE7}/api/note`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ text: clean, delivered: true, sessionId: targetId, clientSessions: true })
+          }).catch(() => {
+          });
+          pushLog4(this.home, now, "noteDelivered", null);
+          this.publish();
+          return { ok: true, delivered: true, target: targetId };
+        }
+      }
+      try {
+        const payload = await fetchJson5(`${ROUTE7}/api/note`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: clean, clientSessions: !!this.clientSessions, sessionId: targetId })
+        });
+        this.publish();
+        void this.refreshActivity();
+        return { ok: true, mode: payload && payload.mode ? payload.mode : "preview", pending: payload && payload.pending ? payload.pending : 0 };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { ok: false, error: message };
+      }
+    },
+    /** 在小屋里回一句（气泡 + 日志 + 可能的动作），不依赖会话 */
+    replyLocally(text, now) {
+      const character = this.home && this.home.character;
+      if (!character) return;
+      const reply = matchReply3(this.replies, text, localeRef4.value);
+      pushLog4(this.home, now, "noteQueued", null);
+      if (reply.text) pushLog4(this.home, now, "noteReply", { text: reply.text });
+      const passive = ["idle", "read", "stretch", "window"];
+      if (reply.behavior && passive.includes(behaviorKind3(character.behaviorId))) {
+        this.forceBehavior(reply.behavior);
+      }
+      character.say = { text: reply.text || text, until: now + 6e3 };
+    },
+    /** 用客户端 sessions 服务把一句话发进会话（等同在聊天框里发消息） */
+    async promptSession(sessionId, text) {
+      try {
+        let delivered = false;
+        await this.clientSessions.using(sessionId, { source: "gateway" }, async (reference) => {
+          const session = reference && reference.binding && reference.binding.session;
+          if (!session || typeof session.prompt !== "function") return;
+          const result = await session.prompt([{ type: "text", text }], "queue");
+          delivered = !!(result && result.ok);
+        });
+        return delivered;
+      } catch {
+        return false;
+      }
+    },
+    /** 设置里的下拉框：指定便条送进哪个会话（空 = 自动） */
+    async setNoteTarget(sessionId) {
+      const wanted = typeof sessionId === "string" ? sessionId : "";
+      try {
+        const payload = await fetchJson5(`${ROUTE7}/api/note-target`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sessionId: wanted })
+        });
+        const nextNotes = normalizeActivity3({ notes: payload });
+        if (nextNotes && nextNotes.notes) {
+          this.activity = { ...this.activity || normalizeActivity3({}), notes: nextNotes.notes };
+          this.publish();
+        }
+        if (this.home) {
+          this.home.noteTarget = wanted;
+          this.publish();
+          this.scheduleSave(400);
+        }
+        return { ok: true };
+      } catch (error) {
+        if (this.home && this.home.noteTarget === wanted) {
+          this.home.noteTarget = "";
+          this.publish();
+          this.scheduleSave(400);
+        }
+        return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+    /** 启动时把存档里记住的目标会话重新登记给 Host */
+    async restoreNoteTarget() {
+      const saved = this.home && typeof this.home.noteTarget === "string" ? this.home.noteTarget : "";
+      if (saved === "") return;
+      await this.setNoteTarget(saved);
+    },
+    /** 给面板用的活动快照（没有就是 null） */
+    activityView() {
+      return this.activity || null;
+    },
+    scheduleSave(delayMs) {
+      if (!this.home) return;
+      if (this.saveTimer !== null) return;
+      this.saveState = "dirty";
+      this.saveTimer = setTimeout(() => {
+        this.saveTimer = null;
+        void this.flushSave();
+      }, delayMs === void 0 ? SAVE_DEBOUNCE_MS3 : delayMs);
+    },
+    async flushSave() {
+      if (!this.home) return;
+      if (this.saving) {
+        this.pendingSave = true;
+        return;
+      }
+      this.saving = true;
+      this.saveState = "saving";
+      this.publish();
+      const ok = await writeSave3(this.home);
+      this.saving = false;
+      this.saveState = ok ? "saved" : "offline";
+      if (ok) this.lastSavedAt = Date.now();
+      if (this.pendingSave) {
+        this.pendingSave = false;
+        this.scheduleSave(1200);
+      }
+      this.publish();
+    },
+    async reload() {
+      if (this.phase === "error") {
+        void this.boot();
+        return;
+      }
+      try {
+        const saved = await readSave3();
+        if (!saved) return;
+        const now = Date.now();
+        this.home = normalizeHome4(saved, now, this.meta ? this.meta.characterName : void 0);
+        settleOffline3(this.home, now);
+        this.publish();
+      } catch {
+      }
+    },
+    toggleProp(key) {
+      if (!this.home || !(key in DEFAULT_PROPS3)) return;
+      const props = this.home.world.props;
+      props[key] = !props[key];
+      const SILENT = /* @__PURE__ */ new Set(["gardenSnow", "teaUmbrella"]);
+      if (!SILENT.has(key)) {
+        const code = `${key}${props[key] ? "On" : "Off"}`;
+        pushLog4(this.home, Date.now(), code, null);
+      }
+      if (key === "curtainOpen") {
+        this.home.log[0].code = props[key] ? "curtainOpen" : "curtainClose";
+      }
+      this.publish();
+      this.scheduleSave(1500);
+    },
+    /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+    /**
+     * 睡觉关灯：进入 sleep/nap 时把各屋的灯关掉，醒来恢复原状。
+     */
+    /**
+     * 行为所属房间必须和她所在房间一致。
+     * 她可能因为吃饭/睡觉等逻辑被搬到别的房间，但行为还留在旧房间 —
+     * 那样锚点（比如 idle_bedroom 的“窗边”）会在新房间里错误解析，看起来像站在奇怪的地方。
+     */
+    syncBehaviorRoom() {
+      const home = this.home;
+      if (!home || !home.character || !home.world) return;
+      const bid = String(home.character.behaviorId || "");
+      const map = typeof home.world.map === "string" ? home.world.map : "";
+      if (!bid || !map) return;
+      const cur = behaviorByKey4(bid, map);
+      const base = cur ? cur.base || cur.id : String(bid).replace(/^.*:/, "").replace(/_(bedroom|living|garden)$/, "");
+      if (!base) return;
+      const want = BEHAVIORS4.find((b) => (b.base || b.id) === base && (b.room || b.map) === map);
+      if (want && behaviorKey3(want) !== bid) home.character.behaviorId = behaviorKey3(want);
+    },
+    /**
+     * 取「她当前房间」里的同名事件（work → work_living），没有就退回原名。
+     * 会话开始/结束强制切行为时必须用它，否则会在客厅"凭空敲键盘"。
+     */
+    behaviorForRoom(base) {
+      const home = this.home;
+      const map = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
+      if (map) {
+        const found = BEHAVIORS4.find((b) => b.kind === base && (b.room || b.map) === map);
+        if (found) return behaviorKey3(found);
+      }
+      return base;
+    },
+    syncLights() {
+      const home = this.home;
+      if (!home || !home.world || !home.character) return;
+      const props = home.world.props;
+      if (!props) return;
+      const id = String(home.character.behaviorId || "");
+      const sleeping = eventIdMatches3("sleep", id) || eventIdMatches3("nap", id);
+      const KEYS = ["deskLamp", "bedLamp", "livingLamp"];
+      const watching = eventIdMatches3("watch_tv", id);
+      const inLiving = home.world.map === "living";
+      if (props.tvOn === true && !watching && (!inLiving || sleeping)) props.tvOn = false;
+      if (sleeping) {
+        if (!this.lightSnapshot) {
+          const snap = {};
+          for (const key of KEYS) snap[key] = props[key] === true;
+          this.lightSnapshot = snap;
+        }
+        for (const key of KEYS) props[key] = false;
+      } else if (this.lightSnapshot) {
+        const hour = (/* @__PURE__ */ new Date()).getHours();
+        const dark = hour >= 18 || hour < 7;
+        if (dark) {
+          for (const key of KEYS) props[key] = this.lightSnapshot[key] === true;
+        }
+        this.lightSnapshot = null;
+      }
+    },
+    syncMapName() {
+      const home = this.home;
+      if (!home || !home.world) return;
+      const map = home.world.map;
+      if (!map) return;
+      let name = "";
+      try {
+        const t = makeTranslate4(localeRef4.value);
+        const text = runtime.t(`map.${map}`);
+        name = text && text !== `map.${map}` ? text : "";
+      } catch {
+      }
+      const next = name || map;
+      if (home.world.mapName !== next) home.world.mapName = next;
+    },
+    /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
+    syncMapName() {
+      const home = this.home;
+      if (!home || !home.world) return;
+      const map = home.world.map;
+      if (!map) return;
+      let name = "";
+      try {
+        const t = makeTranslate4(localeRef4.value);
+        const text = runtime.t(`map.${map}`);
+        name = text && text !== `map.${map}` ? text : "";
+      } catch {
+      }
+      const next = name || map;
+      if (home.world.mapName !== next) home.world.mapName = next;
+    },
+    /**
+     * 同一个事件 id 在多个房间各有一份定义（比如 play）。
+     * 用户在当前房间点东西时，应当用「这个房间」的那一份，否则她会被带到别的房间去演。
+     */
+    preferLocalEvent(id) {
+      return false;
+    },
+    pullToViewedRoom() {
+      const view = typeof this.viewScene === "function" ? this.viewScene() : "";
+      if (!view || !this.home || !this.home.world) return false;
+      if (this.home.world.map === view) return false;
+      this.home.world.map = view;
+      const name = sceneRef3.value && sceneRef3.value.name;
+      this.home.world.mapName = name && (name.zh || name.en) || view;
+      return true;
+    },
+    interact(target, furnitureId) {
+      this.pullToViewedRoom();
+      if (!this.home) return;
+      const moved = this.bringPetHere();
+      const now = Date.now();
+      this.lastUserActionAt = now;
+      if (target && target !== "reset") this.leanToward(target);
+      const def = typeof furnitureId === "string" ? furnitureRef4.value.find((item) => item && item.id === furnitureId) : null;
+      const cycle = def && Array.isArray(def.animations) ? def.animations.filter((item) => item && typeof item.event === "string") : [];
+      if (cycle.length > 0) {
+        const key = def.id;
+        const index = Number(this.cycleIndex && this.cycleIndex[key]) || 0;
+        const next = cycle[index % cycle.length];
+        this.cycleIndex = this.cycleIndex || {};
+        this.cycleIndex[key] = (index + 1) % cycle.length;
+        this.preferLocalEvent(next.event);
+        return this.forceBehavior(next.event, { pull: true });
+      }
+      const props = this.home.world.props;
+      if (target === "desk" || target === "work") return this.forceBehavior("work", { pull: true });
+      if (target === "bed") {
+        const sleepy = this.home.character.energy < 42;
+        return this.forceBehavior(sleepy ? "sleep" : "nap", { pull: true });
+      }
+      if (target === "window") {
+        this.preferLocalEvent("window");
+        return this.forceBehavior("window", { pull: true });
+      }
+      if (target === "bookshelf" || target === "read") {
+        this.preferLocalEvent("read");
+        return this.forceBehavior("read", { pull: true });
+      }
+      if (target === "whale" || target === "play") {
+        this.preferLocalEvent("play");
+        return this.forceBehavior("play", { pull: true });
+      }
+      if (target === "deskLamp") return this.toggleProp("deskLamp");
+      if (target === "bedLamp") return this.toggleProp("bedLamp");
+      if (target === "curtain") return this.toggleProp("curtainOpen");
+      if (target === "pat") {
+        this.home.character.mood = Math.min(100, this.home.character.mood + 6);
+        this.home.character.patCount += 1;
+        this.home.character.emote = { tag: "stretch", until: now + 4200 };
+        const quietPat = now - (Number(this.home.character.lastSaidAt) || 0);
+        if (quietPat > 90 * 1e3 || Math.random() < 0.45) {
+          const n = 1 + Math.floor(Math.random() * 3);
+          this.home.character.say = { code: `pat${n}`, text: null, until: now + 2600 };
+          this.home.character.lastSaidAt = now;
+        }
+        pushLog4(this.home, now, "pat", null);
+        this.publish();
+        this.scheduleSave(1500);
+        return;
+      }
+      if (typeof target === "string" && behaviorByKey4(target, this.home.world && this.home.world.map)) {
+        this.preferLocalEvent(target);
+        return this.forceBehavior(target, { pull: true });
+      }
+      if (typeof target === "string" && Object.prototype.hasOwnProperty.call(DEFAULT_PROPS3, target)) {
+        return this.toggleProp(target);
+      }
+      if (target === "reset") {
+        this.forceBehavior("idle", { pull: true });
+      }
+    },
+    /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
+    forceBehavior(id, opts) {
+      if (!this.home) return false;
+      const mapNow = this.home.world && this.home.world.map;
+      const resolved = behaviorByKey4(id, mapNow);
+      if (resolved) id = behaviorKey3(resolved);
+      if (!BEHAVIOR_BY_ID3[id]) return false;
+      if (opts && opts.pull === true) this.pullToViewedRoom();
+      const current = behaviorByKey4(this.home.character && this.home.character.behaviorId, mapNow);
+      if (current && current.uninterruptible === true && current.id !== id) {
+        this.applyDisturb(current);
+        return false;
+      }
+      const behavior = BEHAVIOR_BY_ID3[id];
+      if (behavior && typeof behavior.room === "string" && behavior.room !== "" && this.home.world && this.home.world.map !== behavior.room) {
+        this.home.world.map = behavior.room;
+      }
+      const now = Date.now();
+      const clock = timeSnapshot3(new Date(now), localeRef4.value);
+      const character = this.home.character;
+      if (!requestAccepted3(behavior, character, clock, this.home.world.props)) {
+        const request = behavior.request || {};
+        const refuse = request.refuse || {};
+        const text = refusalText3(behavior, localeRef4.value);
+        if (text) character.say = { text, until: now + 3200 };
+        if (refuse.anim && (BEHAVIOR_BY_ID3[refuse.anim] || behaviorByKey4(refuse.anim, mapNow))) {
+          character.emote = { tag: refuse.anim, until: now + 3e3 };
+        }
+        if (Number.isFinite(refuse.mood) && refuse.mood !== 0) {
+          character.mood = Math.max(0, Math.min(100, Number(character.mood || 0) + refuse.mood));
+        }
+        this.publish();
+        this.scheduleSave(1200);
+        return false;
+      }
+      enterBehavior3(this.home, behavior, now);
+      const quietFor = now - (Number(character.lastSaidAt) || 0);
+      const shouldSay = behavior.say && (quietFor > 90 * 1e3 || Math.random() < behavior.say.chance);
+      if (shouldSay) {
+        const text = pickSay3(behavior, localeRef4.value);
+        if (text) {
+          character.say = { text, until: now + 3200 };
+          character.lastSaidAt = now;
+        }
+      }
+      this.publish();
+      this.scheduleSave(1500);
+      return true;
+    }
+  };
+  Object.assign(HomeStore5.prototype, VIEW_METHODS);
+
   // .build-entry.js
   window.__ModuleLoader__.load({
     id: "dsh-fishhome",
@@ -3321,2004 +5414,29 @@
       const React = require2("react");
       const h = React.createElement;
       const { useState, useEffect, useRef, useMemo } = React;
-      const { PANEL_ID: PANEL_ID3, NS: NS3, ROUTE: ROUTE3, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY3, TICK_MS: TICK_MS3, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS3, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS4, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY3, SLEEP_ROOM: SLEEP_ROOM3, SESSION_FLAP_MS: SESSION_FLAP_MS3, WORK_NUDGE_MS: WORK_NUDGE_MS3, USER_PRIORITY_MS: USER_PRIORITY_MS3, NOTE_MARK: NOTE_MARK3 } = env_exports;
-      const { ZH: ZH3, EN: EN3, localeRef: localeRef3, isZhLocale: isZhLocale3, readLocaleId: readLocaleId3, makeTranslate: makeTranslate3 } = locale_exports;
+      const { runtime: runtime2 } = runtime_exports;
+      const { PANEL_ID: PANEL_ID3, NS: NS3, ROUTE: ROUTE8, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY5, TICK_MS: TICK_MS4, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS4, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS5, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY3, SLEEP_ROOM: SLEEP_ROOM4, SESSION_FLAP_MS: SESSION_FLAP_MS4, WORK_NUDGE_MS: WORK_NUDGE_MS4, USER_PRIORITY_MS: USER_PRIORITY_MS4, NOTE_MARK: NOTE_MARK4 } = env_exports;
+      const { ZH: ZH3, EN: EN3, localeRef: localeRef5, isZhLocale: isZhLocale3, readLocaleId: readLocaleId3, makeTranslate: makeTranslate5 } = locale_exports;
       const { CSS: CSS2 } = styles_exports;
-      const { clampNumber: clampNumber3, clamp01: clamp013, pad2: pad23, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf3, currentWeather: currentWeather3, weatherCodeToId: weatherCodeToId3, blendIndoorTemp: blendIndoorTemp3, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, swingState: swingState3, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables3, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf3, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase3, moonPhaseKey: moonPhaseKey3, moonLitPath: moonLitPath3, daylight: daylight3, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot3, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS3, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID3, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB3, outdoorTempOf: outdoorTempOf3, outdoorComfortOf: outdoorComfortOf3, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS3, DEFAULT_PROPS: DEFAULT_PROPS3, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind3, behaviorKey: behaviorKey3, behaviorByKey: behaviorByKey3, defaultBehavior: defaultBehavior3, eventIdMatches: eventIdMatches3, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent3, normalizeSay: normalizeSay3, pickSay: pickSay3, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted3, refusalText: refusalText3, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents3, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies3, matchReply: matchReply3, activityRef: activityRef3, normalizeActivity: normalizeActivity3, setActivity: setActivity3, sleepGate: sleepGate3, activityWeightMul: activityWeightMul3, behaviorWeight: behaviorWeight3, pickBehavior: pickBehavior3, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog3, enterBehavior: enterBehavior3, createHome: createHome3, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText3, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome3, stepHome: stepHome3, ANIM_TAGS: ANIM_TAGS3, findAnimation: findAnimation3, buildAnimationView: buildAnimationView3 } = model_exports;
-      const { settleOfflineFast: settleOfflineFast2, settleOffline: settleOffline2 } = model_offline_exports;
-      const BUILD_REV = "8f714046";
-      async function fetchJson(url, init) {
-        const controller = typeof AbortController === "function" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 8e3) : null;
-        try {
-          const response = await fetch(url, {
-            ...init,
-            signal: controller ? controller.signal : void 0,
-            headers: { accept: "application/json", ...init && init.headers ? init.headers : {} }
-          });
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          return await response.json();
-        } finally {
-          if (timer !== null) clearTimeout(timer);
-        }
-      }
-      async function loadReplies() {
-        try {
-          const payload = await fetchJson(`${ROUTE3}/data/replies.json`);
-          return normalizeReplies3(payload);
-        } catch {
-          return { rules: [], fallback: [] };
-        }
-      }
-      async function readSave() {
-        try {
-          const payload = await fetchJson(`${ROUTE3}/api/state`);
-          if (payload && payload.state) return payload.state;
-          if (payload && payload.corrupt) return readLocalSave();
-        } catch {
-          return readLocalSave();
-        }
-        return readLocalSave();
-      }
-      function readLocalSave() {
-        try {
-          const raw = window.localStorage.getItem(LS_KEY3);
-          if (!raw) return null;
-          const parsed = JSON.parse(raw);
-          return parsed && parsed.kind === "fishhome-state" ? parsed : null;
-        } catch {
-          return null;
-        }
-      }
-      function writeLocalSave(home) {
-        try {
-          window.localStorage.setItem(LS_KEY3, JSON.stringify(home));
-        } catch {
-        }
-      }
-      async function loadCharacterActions(pack) {
-        const stamp = `${pack && typeof pack.version === "string" && pack.version !== "" ? `?v=${encodeURIComponent(pack.version)}` : "?"}${pack && pack.version ? "&" : ""}t=${Math.floor(Date.now() / 6e4)}`;
-        try {
-          const index = await fetchJson(`${ROUTE3}/pack/actions/index.json${stamp}`);
-          const names = Array.isArray(index && index.actions) ? index.actions : [];
-          const list = [];
-          for (const name of names) {
-            if (typeof name !== "string" || name === "") continue;
-            try {
-              const action = await fetchJson(`${ROUTE3}/pack/actions/${encodeURIComponent(name)}.json${stamp}`);
-              if (!action || !Array.isArray(action.frames) || action.frames.length === 0) continue;
-              list.push({
-                id: `action:${action.id || name}`,
-                name: action.name || action.id || name,
-                tags: Array.isArray(action.tags) ? action.tags : [action.id || name],
-                // 动作可以自带显示格（图纸格子比例不同时用），必须带下去
-                cell: Array.isArray(action.cell) && action.cell.length >= 2 ? action.cell : void 0,
-                version: stamp ? stamp.slice(3) : void 0,
-                scale: Number(action.scale) > 0 ? Number(action.scale) : void 0,
-                randomStart: action.randomStart === true ? true : void 0,
-                hold: action.hold === true ? true : void 0,
-                groupSize: Number(action.groupSize) > 1 ? Number(action.groupSize) : void 0,
-                bubble: action.bubble && typeof action.bubble === "object" ? action.bubble : void 0,
-                frames: action.frames.map((frame) => ({
-                  asset: frame.asset || action.asset || "sheet",
-                  rect: frame.rect,
-                  durationMs: frame.durationMs,
-                  squash: Number(frame.squash) > 0 ? Number(frame.squash) : 0,
-                  // 秋千用：这一帧对应哪个相位（front/center/back），别在映射时丢掉
-                  phase: typeof frame.phase === "string" && frame.phase !== "" ? frame.phase : void 0
-                }))
-              });
-            } catch {
-            }
-          }
-          if (list.length > 0) return list;
-        } catch {
-        }
-        try {
-          const animationsFile = encodeURIComponent(pack && pack.animations || "animations.json");
-          const animations = await fetchJson(`${ROUTE3}/pack/${animationsFile}${stamp}`);
-          return Array.isArray(animations) ? animations : [];
-        } catch {
-          return [];
-        }
-      }
-      async function writeSave(home) {
-        writeLocalSave(home);
-        try {
-          const response = await fetch(`${ROUTE3}/api/state`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(home)
-          });
-          return response.ok;
-        } catch {
-          return false;
-        }
-      }
-      function spriteRectSignature(sprite) {
-        return Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number).join(",") : "";
-      }
-      const EVENT_IDS = ["idle", "read", "work", "window", "play", "stretch", "snack", "nap", "sleep"];
-      function cloneJson(value) {
-        return value === void 0 ? value : JSON.parse(JSON.stringify(value));
-      }
-      function stripRuntimeKeys(value) {
-        if (Array.isArray(value)) return value.map(stripRuntimeKeys);
-        if (value && typeof value === "object") {
-          const out = {};
-          for (const key of Object.keys(value)) {
-            if (key.startsWith("__")) continue;
-            out[key] = stripRuntimeKeys(value[key]);
-          }
-          return out;
-        }
-        return value;
-      }
-      class HomeStore {
-        constructor() {
-          this.home = null;
-          this.activity = null;
-          this.replies = { rules: [], fallback: [] };
-          this.clientSessions = null;
-          this.activityBusy = false;
-          this.meta = null;
-          this.animations = null;
-          this.packViews = null;
-          this.phase = "loading";
-          this.error = null;
-          this.sceneWarning = null;
-          this.saveState = "idle";
-          this.mapPath = null;
-          this.furnitureSource = null;
-          this.sceneDoc = null;
-          this.sceneSource = null;
-          this.sceneDirty = false;
-          this.removedFurniture = [];
-          this.history = [];
-          this.historyKey = "";
-          this.historyAt = 0;
-          this.listeners = /* @__PURE__ */ new Set();
-          this.timer = null;
-          this.saveTimer = null;
-          this.saving = false;
-          this.pendingSave = false;
-          this.snapshot = {
-            phase: "loading",
-            error: null,
-            home: null,
-            now: Date.now(),
-            meta: null,
-            views: null,
-            saveState: "idle",
-            lastSavedAt: 0
-          };
-        }
-        subscribe(listener) {
-          this.listeners.add(listener);
-          return () => {
-            this.listeners.delete(listener);
-          };
-        }
-        getSnapshot() {
-          return this.snapshot;
-        }
-        publish() {
-          this.snapshot = {
-            phase: this.phase,
-            error: this.error,
-            home: this.home,
-            now: Date.now(),
-            meta: this.meta,
-            views: this.packViews,
-            activity: this.activity,
-            saveState: this.saveState,
-            lastSavedAt: this.lastSavedAt || 0
-          };
-          for (const listener of this.listeners) listener(this.snapshot);
-        }
-        start() {
-          if (this.timer !== null) return;
-          this.timer = setInterval(() => this.tick(), TICK_MS3);
-          void this.boot();
-        }
-        stop() {
-          if (this.timer !== null) clearInterval(this.timer);
-          if (this.saveTimer !== null) clearTimeout(this.saveTimer);
-          this.timer = null;
-          this.saveTimer = null;
-          if (this.home) void writeSave(this.home);
-        }
-        async boot() {
-          this.phase = "loading";
-          this.error = null;
-          this.publish();
-          try {
-            const meta = await fetchJson(`${ROUTE3}/api/meta`);
-            if (!meta || !meta.ok) throw new Error("\u5BB6\u56ED\u670D\u52A1\u6CA1\u6709\u54CD\u5E94");
-            this.meta = meta;
-            const savedEarly = await readSave();
-            const herMap = savedEarly && savedEarly.world && typeof savedEarly.world.map === "string" ? savedEarly.world.map : "";
-            const remembered = this.currentMap();
-            meta.map = herMap || remembered || meta.map;
-            meta.mapPath = `maps/${meta.map}/scene.json`;
-            await this.loadScene(meta);
-            if (meta.pack) {
-              this.animations = await loadCharacterActions(meta.pack);
-              this.replies = await loadReplies();
-              void this.restoreNoteTarget();
-              this.packWarning = null;
-            } else {
-              this.animations = [];
-              this.packWarning = "\u89D2\u8272\u5305\u6CA1\u6709\u5C31\u7EEA\uFF1A\u89D2\u8272\u5148\u7528\u5360\u4F4D\u5757";
-            }
-            this.packViews = this.buildViews();
-            const saved = savedEarly;
-            const now = Date.now();
-            this.home = normalizeHome3(saved, now, meta.characterName);
-            if (!this.home.world.map) this.home.world.map = meta.map || "bedroom";
-            settleOffline2(this.home, now);
-            this.lastSavedAt = meta.savedAt || 0;
-            this.phase = "ready";
-            this.publish();
-            this.scheduleSave();
-          } catch (error) {
-            this.phase = "error";
-            this.error = error instanceof Error ? error.message : String(error);
-            this.publish();
-          }
-        }
-      }
-      const SCENE_METHODS = {
-        /**
-         * 读场景定义（scene.json + background.json）。
-         * 读不到就退回内置默认房间，不让整块面板挂掉。
-         */
-        /** 点门出门：切到另一个场景（她自己留不留下由 bringPetHere 决定） */
-        async gotoScene(mapId2) {
-          if (typeof mapId2 !== "string" || mapId2 === "") return false;
-          const now = Date.now();
-          if (this.home) {
-            pushLog3(this.home, now, "roomOut", { map: mapId2 });
-            if (this.home.character) {
-              this.home.character.emote = { tag: "walk", until: now + 1400 };
-              const translate = makeTranslate3(localeRef3.value);
-              this.home.character.say = { text: fillText3(translate("door.leave"), this.home), until: now + 2600 };
-            }
-            this.publish();
-          }
-          await this.setMap(mapId2);
-          return true;
-        },
-        /** 当前场景 id（localStorage 记住，下次打开还是它） */
-        currentMap() {
-          try {
-            const saved = window.localStorage.getItem(`${LS_KEY3}:map`);
-            if (typeof saved === "string" && saved !== "") return saved;
-          } catch {
-          }
-          return "";
-        },
-        /** 切场景：重新拉 scene/background/furniture/events */
-        /**
-        * 拉一次真实天气（Host 负责请求 + 6h 缓存），把结果写进 props。
-        * 没开开关 / 没坐标 / 请求失败 → 什么都不改，花园继续用按日期摇号的天气。
-        */
-        async refreshWeather() {
-          const home = this.home;
-          if (!home || !home.world || !home.world.props) return false;
-          const props = home.world.props;
-          if (props.weatherEnabled !== true) return false;
-          const lat = Number(props.weatherLat);
-          const lon = Number(props.weatherLon);
-          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
-          const place = encodeURIComponent(String(props.weatherPlace || ""));
-          try {
-            const response = await fetch(ROUTE3 + "/api/weather?lat=" + lat + "&lon=" + lon + "&place=" + place, {
-              headers: { accept: "application/json" }
-            });
-            if (!response.ok) return false;
-            const data = await response.json();
-            if (!data || data.ok !== true) return false;
-            const hourly = Array.isArray(data.hourly) ? data.hourly : [];
-            let temp = Number(data.current && data.current.temp);
-            let code = Number(data.current && data.current.code);
-            if (hourly.length > 0) {
-              let hh = (/* @__PURE__ */ new Date()).getHours();
-              let mm = (/* @__PURE__ */ new Date()).getMinutes();
-              try {
-                if (data.timezone) {
-                  const parts = (/* @__PURE__ */ new Date()).toLocaleString("en-US", { timeZone: data.timezone, hour12: false, hour: "2-digit", minute: "2-digit" });
-                  const [h2, m2] = parts.split(":").map(Number);
-                  if (Number.isFinite(h2) && Number.isFinite(m2)) {
-                    hh = h2 % 24;
-                    mm = m2;
-                  }
-                }
-              } catch {
-              }
-              const hourOf = (entry) => Number(String(entry.hour || "").slice(0, 2));
-              const nowIndex = hourly.findIndex((entry) => hourOf(entry) === hh);
-              if (nowIndex >= 0) {
-                const a = hourly[nowIndex];
-                const b = hourly[nowIndex + 1] || a;
-                const k = Math.max(0, Math.min(1, mm / 60));
-                const ta = Number(a.temp);
-                const tb = Number(b.temp);
-                const ha = Number(a.code);
-                if (Number.isFinite(ta)) temp = Number.isFinite(tb) ? ta + (tb - ta) * k : ta;
-                if (Number.isFinite(ha)) code = ha;
-                const cloudA = Number(a.cloud);
-                if (Number.isFinite(cloudA)) props.liveCloud = cloudA;
-                const snowA = Number(a.snow);
-                if (Number.isFinite(snowA)) props.liveSnow = snowA;
-              }
-            }
-            if (!Number.isFinite(temp) || !Number.isFinite(code)) return false;
-            props.liveWeatherTemp = temp;
-            props.liveWeatherCode = code;
-            props.liveWeatherAt = Date.now();
-            home.world.weather = currentWeather3(home);
-            if (typeof this.publish === "function") this.publish();
-            if (typeof this.scheduleSave === "function") this.scheduleSave(800);
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        /** 固定花园天气（调试/预览用），空字符串 = 恢复自动 */
-        setWeatherOverride(value) {
-          const next = value ? String(value) : "";
-          if (next) this.home.world.weatherOverride = next;
-          else delete this.home.world.weatherOverride;
-          this.home.world.weather = next || void 0;
-          if (typeof this.publish === "function") this.publish();
-        },
-        async setMap(mapId2) {
-          if (typeof mapId2 !== "string" || mapId2 === "") return false;
-          try {
-            window.localStorage.setItem(`${LS_KEY3}:map`, mapId2);
-          } catch {
-          }
-          this.history = [];
-          const loaded = await this.loadScene({ map: mapId2 });
-          if (loaded !== true) return false;
-          this.meta = { ...this.meta || {}, map: mapId2, mapPath: `maps/${mapId2}/scene.json` };
-          this.publish();
-          return true;
-        },
-        /** data/maps 下有哪些场景（Host 提供；老版本 Host 没有这个接口就只会返回当前场景） */
-        async loadMaps() {
-          try {
-            const data = await fetchJson(`${ROUTE3}/api/maps`);
-            if (Array.isArray(data && data.maps) && data.maps.length > 0) return data.maps;
-          } catch {
-          }
-          try {
-            const fallback = await fetchJson(`${ROUTE3}/data/maps/index.json`);
-            if (Array.isArray(fallback && fallback.maps) && fallback.maps.length > 0) return fallback.maps;
-          } catch {
-          }
-          return [];
-        },
-        /** 重新读一遍当前场景（改完 data/ 下的 JSON 后不用重启插件） */
-        async reloadScene() {
-          const mapId2 = this.sceneDoc && this.sceneDoc.id || this.home && this.home.world && this.home.world.map || this.meta && this.meta.map;
-          if (!mapId2 || typeof this.loadScene !== "function") return false;
-          try {
-            await this.loadScene(mapId2);
-            if (typeof this.publish === "function") this.publish();
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        async loadScene(meta) {
-          const token = (this.sceneToken || 0) + 1;
-          this.sceneToken = token;
-          const alive = () => this.sceneToken === token;
-          const mapPath = typeof meta.mapPath === "string" && meta.mapPath !== "" ? meta.mapPath : `maps/${typeof meta.map === "string" && meta.map !== "" ? meta.map : "bedroom"}/scene.json`;
-          this.mapPath = mapPath;
-          try {
-            const scene = await fetchJson(`${ROUTE3}/data/${mapPath}`);
-            if (!alive()) return false;
-            const bgFile = scene && typeof scene.background === "string" && scene.background !== "" ? scene.background : "background.json";
-            const bgPath = resolveDataPath(mapPath, bgFile);
-            const bg = await fetchJson(`${ROUTE3}/data/${bgPath}`);
-            if (!alive()) return false;
-            const list = scene && Array.isArray(scene.furniture) ? scene.furniture : [];
-            const defs = await Promise.all(list.map(async (id) => {
-              if (typeof id !== "string" || id === "") return null;
-              try {
-                return await fetchJson(`${ROUTE3}/data/${resolveDataPath(mapPath, `furniture/${id}.json`)}`);
-              } catch {
-                return null;
-              }
-            }));
-            if (!alive()) return false;
-            const eventList = scene && Array.isArray(scene.events) && scene.events.length > 0 ? scene.events : EVENT_IDS;
-            const eventDefs = await Promise.all(eventList.map(async (id) => {
-              if (typeof id !== "string" || id === "") return null;
-              try {
-                return await fetchJson(`${ROUTE3}/data/${resolveDataPath(mapPath, `events/${id}.json`)}`);
-              } catch {
-                return null;
-              }
-            }));
-            if (!alive()) return false;
-            const loaded = defs.filter(Boolean);
-            const loadedEvents = eventDefs.filter(Boolean);
-            const sceneId = scene && typeof scene.id === "string" ? scene.id : "";
-            if (sceneId) for (const def of loaded) def.__scene = sceneId;
-            applyScene(scene);
-            applyBackground(bg);
-            applyFurniture(loaded);
-            let allEvents = loadedEvents;
-            try {
-              const res = await fetchJson(`${ROUTE3}/api/events`);
-              if (res && res.ok === true && Array.isArray(res.events) && res.events.length > 0) {
-                allEvents = res.events.map((item) => ({
-                  ...item,
-                  room: typeof item.room === "string" && item.room !== "" ? item.room : item.map
-                }));
-              }
-            } catch {
-            }
-            if (!alive()) return false;
-            applyEvents3(allEvents);
-            this.eventsGlobal = cloneJson(allEvents);
-            if (this.home && this.home.world && scene && scene.id === this.home.world.map) {
-              this.home.world.mapName = scene.name && (scene.name.zh || scene.name.en) || scene.id;
-            }
-            this.furnitureSource = cloneJson(loaded);
-            this.sceneDoc = cloneJson(scene) || null;
-            this.sceneSource = cloneJson(scene) || null;
-            this.sceneDirty = false;
-            this.removedFurniture = [];
-            this.eventsSource = cloneJson(loadedEvents);
-            this.sceneWarning = null;
-            return true;
-          } catch (error) {
-            if (!alive()) return false;
-            applyScene(null);
-            applyBackground(null);
-            this.sceneWarning = error instanceof Error ? error.message : String(error);
-            return false;
-          }
-        },
-        furnitureUrl(id) {
-          return `${ROUTE3}/data/${resolveDataPath(this.mapPath || "maps/bedroom/scene.json", `furniture/${id}.json`)}`;
-        },
-        /** 某个互动物在画面上的 x（用来决定往哪边偏头）。interact 的 target 和数据的 click 不是一套名字，这里做映射 */
-        targetScreenX(target) {
-          const aliases = {
-            desk: ["work", "desk"],
-            work: ["work", "desk"],
-            bookshelf: ["read", "shelf"],
-            read: ["read", "shelf"],
-            window: ["window", "curtainOpen"],
-            curtain: ["curtainOpen", "window"],
-            bed: ["bed"],
-            deskLamp: ["deskLamp", "lamp"],
-            bedLamp: ["bedLamp"],
-            whale: ["play", "whale"],
-            play: ["play", "whale"]
-          }[target] || [target];
-          for (const def of furnitureRef.value) {
-            const click = def.click || {};
-            const keys = [def.id, click.id, click.key].filter(Boolean);
-            if (!keys.some((key) => aliases.includes(key))) continue;
-            const part = (def.parts || []).find((item) => item.sprite && Array.isArray(item.sprite.rect));
-            if (part) return Number(part.sprite.rect[0]) + Number(part.sprite.rect[2]) / 2;
-          }
-          return null;
-        },
-        /** 角色当前站在画面的 x */
-        characterScreenX() {
-          const behavior = behaviorByKey3(this.home.character.behaviorId, this.home.world && this.home.world.map) || defaultBehavior3(this.home.world && this.home.world.map);
-          const spot = SPOTS3[behavior.spot] || SPOTS3.center;
-          return project(spot.fx, spot.fy)[0];
-        },
-        /** 往 target 偏一下头（dir = 1 右 / -1 左） */
-        leanToward(target) {
-          const targetX = typeof target === "number" ? target : this.targetScreenX(target);
-          const selfX = this.characterScreenX();
-          if (!Number.isFinite(targetX)) return;
-          const dir = targetX < selfX ? -1 : 1;
-          this.home.character.lean = { dir, until: Date.now() + 1200 };
-          this.home.character.face = dir;
-        },
-        /** 她当前所在的场景 id（存档里那个） */
-        petScene() {
-          return this.home && this.home.world ? this.home.world.map || "" : "";
-        },
-        /** 你正在看的场景 id */
-        viewScene() {
-          const sceneId = sceneRef.value && typeof sceneRef.value.id === "string" ? sceneRef.value.id : "";
-          return sceneId || this.meta && this.meta.map || "";
-        },
-        /**
-         * 让大肥鱼到「你现在看的这个房间」来。
-         * 手动切场景不会调用它（你只是去别的房间看了一眼）；互动或点名才会。
-         */
-        bringPetHere() {
-          const view = this.viewScene();
-          if (!view || !this.home || !this.home.world) return false;
-          if (this.home.world.map === view) return false;
-          this.home.world.map = view;
-          const name = sceneRef.value && sceneRef.value.name;
-          this.home.world.mapName = name && (name.zh || name.en) || view;
-          const last = this.home.log && this.home.log[0];
-          if (!last || last.code !== "move" || Date.now() - last.at > 2 * 60 * 1e3) {
-            pushLog3(this.home, Date.now(), "move", null);
-          }
-          return true;
-        }
-      };
-      Object.assign(HomeStore.prototype, SCENE_METHODS);
-      const EDIT_METHODS = {
-        /** 选中件的 part 拿一份深拷贝改完再整体替换，保证 React 能看出变化 */
-        updatePart(defId, partId, mutate) {
-          const defs = cloneJson(furnitureRef.value);
-          const def = defs.find((item) => item.id === defId);
-          if (!def) return false;
-          const part = def.parts.find((item) => (item.id || "part") === partId);
-          if (!part) return false;
-          mutate(part);
-          applyFurniture(defs);
-          this.publish();
-          return true;
-        },
-        /**
-         * 同一件家具里的「状态变体」（比如书桌的关灯/开灯两张）在改位置、尺寸、角度、层级时
-         * 要整组一起改，否则切换状态会跳。
-         *
-         * 分组规则（按优先级）：
-         *   1. 显式写了 `sprite.group: "body"` → 同名 group 一起改（推荐，位置漂了也不会分家）
-         *   2. 没写 group → 退回到「rect 完全一样」的旧判定
-         *
-         * build(target) 返回 { sprite?, part? }：按目标算出要写的值，
-         * 整组都写同一份，所以即使某个变体之前漂了，改一次就对回一起。
-         */
-        applyToVariantGroup(defId, partId, build) {
-          const defs = cloneJson(furnitureRef.value);
-          const def = defs.find((item) => item.id === defId);
-          if (!def) return false;
-          if (partId === "*") {
-            this.pushHistory(`${defId}:*`);
-            for (const part of def.parts) {
-              const change2 = build(part);
-              if (!change2) continue;
-              if (change2.part) Object.assign(part, change2.part);
-              if (change2.sprite && part.sprite) Object.assign(part.sprite, change2.sprite);
-            }
-            applyFurniture(defs);
-            this.publish();
-            return true;
-          }
-          const target = def.parts.find((item) => (item.id || "part") === partId);
-          if (!target) return false;
-          const targetSprite = target.sprite;
-          const group = targetSprite && typeof targetSprite.group === "string" ? targetSprite.group : "";
-          const signature = targetSprite ? spriteRectSignature(targetSprite) : null;
-          const change = build(target);
-          if (!change) return false;
-          this.pushHistory(`${defId}:${partId}`);
-          const sameGroup = (part) => {
-            if (part === target) return true;
-            if (!targetSprite || !part.sprite) return false;
-            const partGroup = typeof part.sprite.group === "string" ? part.sprite.group : "";
-            if (group !== "" && partGroup === group) return true;
-            if (group === "" && partGroup === "" && signature !== "" && spriteRectSignature(part.sprite) === signature) return true;
-            return false;
-          };
-          for (const part of def.parts) {
-            if (!sameGroup(part)) continue;
-            if (change.part) Object.assign(part, change.part);
-            if (change.sprite) {
-              if (!part.sprite) continue;
-              Object.assign(part.sprite, change.sprite);
-            }
-          }
-          applyFurniture(defs);
-          this.publish();
-          return true;
-        },
-        /** 屏幕像素位移 → 素材图直接改 rect；preset 换算成地板 offset */
-        /** 拖拽过程中的实时移动：不写历史（进入拖拽时只记一次） */
-        movePartLive(defId, partId, dxPx, dyPx) {
-          const prev = this._suppressHistory;
-          this._suppressHistory = true;
-          try {
-            return this.movePart(defId, partId, dxPx, dyPx);
-          } finally {
-            this._suppressHistory = prev;
-          }
-        },
-        movePart(defId, partId, dxPx, dyPx) {
-          if (!Number.isFinite(dxPx) || !Number.isFinite(dyPx)) return false;
-          return this.applyToVariantGroup(defId, partId, (part) => {
-            if (part.sprite && Array.isArray(part.sprite.rect)) {
-              const rect = part.sprite.rect.map(Number);
-              return { sprite: { rect: [rect[0] + dxPx, rect[1] + dyPx, rect[2], rect[3]] } };
-            }
-            const fx = (dxPx / geom.kx + dyPx / geom.ky) / 2;
-            const fy = (dyPx / geom.ky - dxPx / geom.kx) / 2;
-            const offset = part.offset || { fx: 0, fy: 0 };
-            return {
-              part: {
-                offset: {
-                  fx: Math.round(((Number(offset.fx) || 0) + fx) * 100) / 100,
-                  fy: Math.round(((Number(offset.fy) || 0) + fy) * 100) / 100
-                }
-              }
-            };
-          });
-        },
-        movePartByGrid(defId, partId, dfx, dfy) {
-          if (!Number.isFinite(dfx) || !Number.isFinite(dfy)) return false;
-          return this.updatePart(defId, partId, (part) => {
-            const offset = part.offset || { fx: 0, fy: 0 };
-            part.offset = {
-              fx: Math.round(((Number(offset.fx) || 0) + dfx) * 100) / 100,
-              fy: Math.round(((Number(offset.fy) || 0) + dfy) * 100) / 100
-            };
-          });
-        },
-        bumpPartZ(defId, partId, delta) {
-          return this.applyToVariantGroup(defId, partId, (part) => ({
-            part: { z: (Number(part.z) || 0) + delta }
-          }));
-        },
-        /** 改之前先拍一张快照；同一个物件 600ms 内的连续改动合并成一步（拖拽/长按方向键不会塞满历史） */
-        pushHistory(...args) {
-          if (this._suppressHistory) return;
-          return this.pushHistoryInner(...args);
-        },
-        pushHistoryInner(key = "") {
-          const now = Date.now();
-          if (key && key === this.historyKey && now - this.historyAt < 600) {
-            this.historyAt = now;
-            return;
-          }
-          this.history.push({
-            furniture: cloneJson(furnitureRef.value),
-            removed: this.removedFurniture.slice()
-          });
-          if (this.history.length > 60) this.history.shift();
-          this.historyKey = key;
-          this.historyAt = now;
-        },
-        canUndo() {
-          return this.history.length > 0;
-        },
-        /**
-         * 用系统默认程序打开配置文件，或在资源管理器里定位。
-         * target 形如 data/maps/living/scene.json、pack/pet.json、save/state.json
-         */
-        /** data/… pack/… save/… → 绝对路径（DSH 的原生打开要绝对路径） */
-        absolutePathFor(target) {
-          const meta = this.meta || {};
-          const match = /^(data|pack|save)\/(.+)$/.exec(String(target || ""));
-          if (!match) return "";
-          const root = match[1] === "data" ? meta.dataDir : match[1] === "pack" ? meta.packDir : meta.saveDir;
-          if (typeof root !== "string" || root === "") return "";
-          const base = root.replace(/\\/g, "/").replace(/\/+$/, "");
-          return `${base}/${match[2]}`;
-        },
-        async openPath(kind, target) {
-          const mode = kind === "folder" || kind === "reveal" ? kind : "file";
-          const absolute = this.absolutePathFor(target);
-          if (absolute !== "" && typeof this.openRemote === "function") {
-            let remoteTarget = absolute;
-            let remoteReveal = mode === "reveal";
-            if (mode === "folder") {
-              try {
-                const probe = await fetchJson(`${ROUTE3}/api/probe`, {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ path: target })
-                });
-                if (probe && probe.ok && probe.child) {
-                  remoteTarget = String(probe.child).replace(/\\/g, "/");
-                  remoteReveal = true;
-                }
-              } catch {
-              }
-            }
-            const remote = await this.openRemote(remoteTarget, remoteReveal);
-            if (remote === "ok") return { ok: true, error: "", openedWith: "dsh", absolute };
-            if (remote !== "unavailable") {
-              return { ok: false, error: `DSH \u539F\u751F\u6253\u5F00\u5931\u8D25\uFF1A${remote}`, openedWith: "", absolute };
-            }
-            this.lastOpenRemoteError = remote;
-          }
-          if (mode !== "file" && typeof this.openRemote !== "function") {
-            return {
-              ok: false,
-              error: "\u5F53\u524D\u73AF\u5883\u62FF\u4E0D\u5230 DSH \u7684\u539F\u751F\u6253\u5F00\u901A\u9053\uFF08ctx.remote\uFF09\uFF0C\u65E0\u6CD5\u6253\u5F00\u76EE\u5F55\uFF1B\u8DEF\u5F84\u5DF2\u590D\u5236",
-              openedWith: "",
-              absolute
-            };
-          }
-          try {
-            const payload = await fetchJson(`${ROUTE3}/api/open`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ kind: mode, path: target })
-            });
-            const remoteNote = this.lastOpenRemoteError && this.lastOpenRemoteError !== "unavailable" ? ` \uFF5C DSH \u539F\u751F\u6253\u5F00\uFF1A${this.lastOpenRemoteError}` : "";
-            return {
-              ok: !!(payload && payload.ok),
-              error: payload && payload.error ? `${String(payload.error)}${remoteNote}` : "",
-              // electron / spawn / dry-run：看出到底走的哪条路（排查「提示成功但没窗口」）
-              openedWith: payload && payload.openedWith ? String(payload.openedWith) : "",
-              absolute: payload && payload.absolute ? String(payload.absolute) : ""
-            };
-          } catch (error) {
-            return { ok: false, error: error instanceof Error ? error.message : String(error) };
-          }
-        },
-        /** 保存房间截图：把客户端栅格化的 PNG 交给 Host 落到 test/shots（本地调试用，不进仓库） */
-        async saveShot(payload) {
-          try {
-            const data = await fetchJson(`${ROUTE3}/api/shot`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(payload)
-            });
-            const ok = !!(data && data.ok);
-            return {
-              ok,
-              error: data && data.error ? String(data.error) : "",
-              file: data && data.file ? String(data.file) : "",
-              dir: data && data.dir ? String(data.dir) : ""
-            };
-          } catch (error) {
-            return { ok: false, error: error instanceof Error ? error.message : String(error), file: "", dir: "" };
-          }
-        },
-        /** 回退一步：家具表、删除清单、scene 清单一起回滚 */
-        undo() {
-          const snapshot = this.history.pop();
-          if (!snapshot) return false;
-          this.historyKey = "";
-          this.historyAt = 0;
-          this.removedFurniture = (snapshot.removed || []).slice();
-          applyFurniture(snapshot.furniture);
-          this.syncSceneFurniture(snapshot.furniture.map((def) => def.id));
-          this.publish();
-          return true;
-        },
-        /** scene.json 的 furniture 清单跟着内存里的家具表走 */
-        syncSceneFurniture(ids) {
-          if (!this.sceneDoc) return;
-          this.sceneDoc.furniture = ids.slice();
-          this.sceneDirty = true;
-        },
-        /** 新建一件家具：先给个占位块（没有图），选中后可以用「换图」换成素材 */
-        addFurniture() {
-          this.pushHistory("add");
-          const defs = cloneJson(furnitureRef.value);
-          let index = 1;
-          let id = `item-${index}`;
-          while (defs.some((def) => def.id === id)) {
-            index += 1;
-            id = `item-${index}`;
-          }
-          defs.push({
-            id,
-            name: { zh: "\u65B0\u5BB6\u5177", en: "New item" },
-            type: "furniture",
-            parts: [
-              {
-                id: "body",
-                z: 90,
-                sprite: { rect: [430, 250, 160, 160] }
-              }
-            ]
-          });
-          this.removedFurniture = this.removedFurniture.filter((gone) => gone !== id);
-          applyFurniture(defs);
-          this.syncSceneFurniture(defs.map((def) => def.id));
-          this.publish();
-          return id;
-        },
-        /** 复制一件家具：新 id 自动避让，精灵图往右前挪一格 */
-        duplicateFurniture(defId) {
-          const defs = cloneJson(furnitureRef.value);
-          const source = defs.find((def) => def.id === defId);
-          if (!source) return null;
-          this.pushHistory("duplicate");
-          let index = 1;
-          let id = `${defId}-copy`;
-          while (defs.some((def) => def.id === id)) {
-            index += 1;
-            id = `${defId}-copy${index}`;
-          }
-          const copy = cloneJson(source);
-          copy.id = id;
-          for (const part of copy.parts || []) {
-            if (part.sprite && Array.isArray(part.sprite.rect)) {
-              const rect = part.sprite.rect.map(Number);
-              part.sprite.rect = [rect[0] + geom.kx, rect[1] + geom.ky, rect[2], rect[3]];
-            } else {
-              const offset = part.offset || { fx: 0, fy: 0 };
-              part.offset = { fx: Math.round(((Number(offset.fx) || 0) + 1) * 100) / 100, fy: offset.fy || 0 };
-            }
-          }
-          defs.push(copy);
-          this.removedFurniture = this.removedFurniture.filter((gone) => gone !== id);
-          applyFurniture(defs);
-          this.syncSceneFurniture(defs.map((def) => def.id));
-          this.publish();
-          return id;
-        },
-        /**
-         * 复制「选中的部件」（比如石头路里的一块石头），不是整件家具。
-         * 新部件偏移一个等距格，id 自动避让。
-         */
-        duplicatePart(defId, partId) {
-          const defs = cloneJson(furnitureRef.value);
-          const def = defs.find((item) => item.id === defId);
-          if (!def || !Array.isArray(def.parts) || partId === "*") return null;
-          const index = def.parts.findIndex((part) => (part.id || "part") === partId);
-          if (index < 0) return null;
-          const source = def.parts[index];
-          this.pushHistory("duplicate-part");
-          const copy = cloneJson(source);
-          let n = 1;
-          const baseId = source.id || "part";
-          let id = `${baseId}-copy`;
-          while (def.parts.some((part) => (part.id || "") === id)) {
-            n += 1;
-            id = `${baseId}-copy${n}`;
-          }
-          copy.id = id;
-          if (copy.sprite && Array.isArray(copy.sprite.rect)) {
-            const rect = copy.sprite.rect.map(Number);
-            copy.sprite.rect = [rect[0] + geom.kx, rect[1] + geom.ky, rect[2], rect[3]];
-          }
-          def.parts.splice(index + 1, 0, copy);
-          applyFurniture(defs);
-          this.publish();
-          return { defId, partId: id };
-        },
-        /** 删除一件家具：先从内存里拿掉，保存时才真正删文件 */
-        removeFurniture(defId) {
-          this.pushHistory("remove");
-          const defs = cloneJson(furnitureRef.value);
-          const index = defs.findIndex((def) => def.id === defId);
-          if (index < 0) return false;
-          defs.splice(index, 1);
-          if (!this.removedFurniture.includes(defId)) this.removedFurniture.push(defId);
-          applyFurniture(defs);
-          this.syncSceneFurniture(defs.map((def) => def.id));
-          this.publish();
-          return true;
-        },
-        /** 把当前家具定义逐件写回 data/（每件一个文件），并同步 scene.json / 删掉被移除的文件 */
-        async saveFurniture() {
-          const defs = furnitureRef.value.map((def) => stripRuntimeKeys(def));
-          let saved = 0;
-          for (const def of defs) {
-            if (!def || typeof def.id !== "string") continue;
-            const response = await fetch(this.furnitureUrl(def.id), {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(def)
-            });
-            if (!response.ok) {
-              throw new Error(`\u4FDD\u5B58 ${def.id} \u5931\u8D25\uFF1AHTTP ${response.status}`);
-            }
-            saved += 1;
-          }
-          if (this.sceneDirty && this.sceneDoc) {
-            const response = await fetch(`${ROUTE3}/data/${this.mapPath || "maps/bedroom/scene.json"}`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(this.sceneDoc)
-            });
-            if (!response.ok) throw new Error(`\u4FDD\u5B58 scene.json \u5931\u8D25\uFF1AHTTP ${response.status}`);
-            this.sceneSource = cloneJson(this.sceneDoc);
-            this.sceneDirty = false;
-          }
-          for (const gone of this.removedFurniture.splice(0)) {
-            const response = await fetch(this.furnitureUrl(gone), { method: "DELETE" });
-            if (!response.ok && response.status !== 404) {
-              throw new Error(`\u5220\u9664 ${gone} \u5931\u8D25\uFF1AHTTP ${response.status}`);
-            }
-          }
-          this.furnitureSource = cloneJson(defs);
-          return saved;
-        },
-        /** 放弃未保存的改动，回到上次读到的状态 */
-        discardFurniture() {
-          applyFurniture(cloneJson(this.furnitureSource || DEFAULT_FURNITURE));
-          this.sceneDoc = cloneJson(this.sceneSource);
-          this.sceneDirty = false;
-          this.removedFurniture = [];
-          this.publish();
-        },
-        /** 只对素材图有意义：绕支点转 deg 度 */
-        rotatePart(defId, partId, deg) {
-          if (!Number.isFinite(deg)) return false;
-          return this.applyToVariantGroup(defId, partId, (part) => {
-            if (!part.sprite) return null;
-            const next = (Number(part.sprite.rotate) || 0) + deg;
-            return { sprite: { rotate: Math.round(next * 10) / 10 } };
-          });
-        },
-        /** 平行四边形畸变：sprite.skew 存斜率（tan），0 = 正对镜头，0.375 = 跟墙/地平行 */
-        setPartSkew(defId, partId, value) {
-          const num = Number(value);
-          if (!Number.isFinite(num)) return false;
-          const clamped = Math.max(-0.8, Math.min(0.8, num));
-          return this.applyToVariantGroup(defId, partId, (part) => {
-            if (!part.sprite) return null;
-            return { sprite: { skew: Math.round(clamped * 1e3) / 1e3 } };
-          });
-        },
-        /** 左右镜像 */
-        flipPart(defId, partId) {
-          return this.applyToVariantGroup(defId, partId, (part) => {
-            if (!part.sprite) return null;
-            return { sprite: { flipX: part.sprite.flipX !== true } };
-          });
-        },
-        /** 改素材图的显示尺寸（底边保持不动） */
-        resizePart(defId, partId, width, height) {
-          return this.applyToVariantGroup(defId, partId, (part) => {
-            if (!part.sprite || !Array.isArray(part.sprite.rect)) return null;
-            const rect = part.sprite.rect.map(Number);
-            const w = Math.max(8, Math.round(Number(width) || rect[2]));
-            const hh = Math.max(8, Math.round(Number(height) || rect[3]));
-            return { sprite: { rect: [rect[0], rect[1] + (rect[3] - hh), w, hh] } };
-          });
-        },
-        /**
-         * 换图：只换源、不动尺寸（尺寸自己用「尺寸」两个数字框调），
-         * 这样换状态图不会把调好的大小重置掉。
-         */
-        setPartImage(defId, partId, src) {
-          if (typeof src !== "string" || src === "") return false;
-          return this.updatePart(defId, partId, (part) => {
-            if (!part.sprite) return;
-            part.sprite.src = src;
-            if (!Array.isArray(part.sprite.rect)) part.sprite.rect = [320, 220, 200, 200];
-          });
-        },
-        /** 角色包目录里能用哪些图（换图下拉框） */
-        async loadPackFiles() {
-          if (Array.isArray(this.packFiles)) return this.packFiles;
-          try {
-            const data = await fetchJson(`${ROUTE3}/api/pack-files`);
-            this.packFiles = Array.isArray(data.files) ? data.files : [];
-          } catch {
-            this.packFiles = [];
-          }
-          return this.packFiles;
-        },
-        /** 改称呼 / 自称 / 房间名：纯显示字段，立刻存档 */
-        updateProfile(patch) {
-          if (!this.home || !patch || typeof patch !== "object") return false;
-          const clean = (value, fallback, max) => {
-            if (typeof value !== "string") return fallback;
-            const trimmed = value.trim().slice(0, max);
-            return trimmed === "" ? fallback : trimmed;
-          };
-          const props = this.home.world.props;
-          if (typeof patch.weatherEnabled === "boolean") props.weatherEnabled = patch.weatherEnabled;
-          if (typeof patch.weatherPlace === "string") {
-            const place = patch.weatherPlace.trim().slice(0, 16);
-            props.weatherPlace = place === "" ? "\u6210\u90FD" : place;
-          }
-          for (const [key, fallback, max] of [["weatherLat", 30.5728, 90], ["weatherLon", 104.0668, 180]]) {
-            if (patch[key] === void 0) continue;
-            const value = Number(patch[key]);
-            if (Number.isFinite(value) && Math.abs(value) <= max) props[key] = value;
-            else if (String(patch[key]).trim() === "") props[key] = fallback;
-          }
-          this.home.characterName = clean(patch.characterName, this.home.characterName, 12);
-          this.home.selfName = clean(patch.selfName, this.home.selfName, 8);
-          this.home.roomName = clean(patch.roomName, this.home.roomName, 16);
-          this.home.userName = clean(patch.userName, this.home.userName, 8);
-          this.publish();
-          this.scheduleSave(600);
-          return true;
-        },
-        /** 改一个事件定义（内存里，保存才写盘） */
-        updateEvent(id, raw) {
-          if (!raw || typeof raw !== "object") return false;
-          const list = cloneJson(BEHAVIORS3);
-          const place = raw.map || raw.room || "";
-          const index = list.findIndex((event) => event.id === id && (!place || (event.map || event.room) === place));
-          if (index < 0) return false;
-          list[index] = { ...raw, id };
-          applyEvents3(list);
-          this.publish();
-          return true;
-        },
-        /** 把事件表逐件写回 data/maps/<map>/events/*.json */
-        async saveEvents() {
-          let saved = 0;
-          for (const event of BEHAVIORS3) {
-            const place = event.map || event.room || (this.mapPath || "maps/bedroom/scene.json").split("/")[1] || "bedroom";
-            const response = await fetch(`${ROUTE3}/data/maps/${place}/events/${event.id}.json`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify(event)
-            });
-            if (!response.ok) throw new Error(`\u4FDD\u5B58\u4E8B\u4EF6 ${event.id} \u5931\u8D25\uFF1AHTTP ${response.status}`);
-            saved += 1;
-          }
-          this.eventsSource = cloneJson(BEHAVIORS3);
-          return saved;
-        }
-      };
-      Object.assign(HomeStore.prototype, EDIT_METHODS);
-      function activitySignature(snapshot) {
-        if (!snapshot) return "";
-        const counters = snapshot.counters || {};
-        const recent = Array.isArray(snapshot.recent) ? snapshot.recent[snapshot.recent.length - 1] : null;
-        const notes = snapshot.notes || {};
-        return [
-          snapshot.running,
-          counters.messages,
-          counters.tools,
-          counters.errors,
-          counters.workflows,
-          counters.subagents,
-          recent ? `${recent.at}:${recent.kind}` : "",
-          notes.mode,
-          notes.pending,
-          notes.injected,
-          notes.preview,
-          notes.pinned,
-          notes.targetFull,
-          notes.lastReply ? notes.lastReply.at : "",
-          Array.isArray(notes.sessions) ? notes.sessions.length : 0
-        ].join("|");
-      }
-      const VIEW_METHODS = {
-        buildViews() {
-          const assets = this.meta && this.meta.pack && this.meta.pack.assets || {};
-          const cell = this.meta && this.meta.pack ? this.meta.pack.canvas : null;
-          const animations = this.animations || [];
-          const views = {};
-          for (const anim of animations) {
-            const tags = Array.isArray(anim.tags) && anim.tags.length > 0 ? anim.tags : [anim.id];
-            for (const tag of tags) {
-              if (typeof tag !== "string" || views[tag]) continue;
-              const view = buildAnimationView3(animations, assets, tag, cell);
-              if (view) views[tag] = view;
-            }
-          }
-          for (const tag of ["idle", "walk", "read", "work", "play", "stretch", "sleep"]) {
-            if (views[tag]) continue;
-            const view = buildAnimationView3(animations, assets, tag, cell);
-            if (view) views[tag] = view;
-          }
-          const swingAnim = animations.find((anim) => anim && (anim.id === "swing" || anim.id === "action:swing" || Array.isArray(anim.tags) && anim.tags.includes("swing")));
-          if (swingAnim && Array.isArray(swingAnim.frames)) {
-            const table = swingAnim.frames.map((frame) => frame && frame.phase || "center");
-            if (table.some((p) => p !== "center")) swingState3.phaseTable = table;
-            swingState3.frameDurations = swingAnim.frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3);
-          }
-          for (const anim of animations) {
-            const frames = anim && anim.frames;
-            if (!Array.isArray(frames) || frames.length === 0) continue;
-            const table = frames.map((frame) => frame && frame.phase || "center");
-            if (!table.some((p) => p !== "center")) continue;
-            const entry = {
-              table,
-              durations: frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3)
-            };
-            if (anim.id) compositePhaseTables3[anim.id] = entry;
-            for (const tag of anim.tags || []) compositePhaseTables3[tag] = entry;
-            compositePhaseTables3[`anim:${anim.id}`] = entry;
-          }
-          if (!views.idle) {
-            const fallback = buildAnimationView3(animations, assets, "idle", cell);
-            if (fallback) views.idle = fallback;
-          }
-          return views;
-        },
-        tick() {
-          if (this.phase !== "ready" || !this.home) return;
-          const now = Date.now();
-          const gap = now - this.home.updatedAt;
-          if (gap > OFFLINE_MIN_GAP_MS4) {
-            settleOffline2(this.home, now);
-          } else {
-            stepHome3(this.home, now);
-          }
-          this.syncSleepRoom(now);
-          this.syncMealRoom(now);
-          this.releaseStaleWork(now);
-          this.syncMapName();
-          this.syncLights();
-          this.syncBehaviorRoom();
-          this.syncMapName();
-          this.syncSleepResume(now);
-          void this.refreshActivity();
-          this.publish();
-          this.scheduleSave();
-        },
-        /**
-         * 睡觉回卧室：床只在卧室，所以在别的房间睡着时把她送回卧室（她不在客厅/花园里"站着睡"）；
-         * 醒来后再回到你正在看的房间，免得早上看不见人。
-         */
-        /**
-         * 饿了就往客厅走（吃饭在客厅的 dining 位置）。
-         * 只在「没在睡觉/打盹」且饱腹低时切换，避免来回跳。
-         */
-        /**
-         * 会话早就结束了但她还坐在书桌前（敲键盘）→ 自己收工。
-         * sessionEnd 的处理会被「抖动/便条」跳过，这个看门狗兜底。
-         */
-        /**
-         * 饿醒后吃完要回去睡：等着她进入 meal，饱腹回到 60+ 且仍是夜里就接着睡。
-         */
-        syncSleepResume(now) {
-          if (!this.resumeSleepPending) return;
-          const home = this.home;
-          if (!home || !home.character) return;
-          const c = home.character;
-          if (now > (Number(this.resumeSleepDeadline) || 0)) {
-            this.resumeSleepPending = false;
-            this.sawMealAfterWake = false;
-            return;
-          }
-          if (behaviorKind3(c.behaviorId) === "meal" || behaviorKind3(c.behaviorId) === "snack") {
-            this.sawMealAfterWake = true;
-            return;
-          }
-          if (!this.sawMealAfterWake) return;
-          if (Number(c.satiety) < 60) return;
-          const hour = new Date(now).getHours();
-          if (hour >= 22 || hour < 6) this.forceBehavior("sleep");
-          this.resumeSleepPending = false;
-          this.sawMealAfterWake = false;
-        },
-        /**
-         * 「被打扰」的统一反应（数据和代码分离）：
-         *   disturb: { chance, hurry, say: [文案 key...], log, arg }
-         *   - hurry：把剩余时长压到这么多秒（吃饭时「马上吃完来陪你」）
-         *   - say：随机说一句（气泡）
-         *   - log：顺便记一条日志（比如做梦）
-         */
-        applyDisturb(behavior) {
-          const d = behavior && behavior.disturb;
-          if (!d || typeof d !== "object") return;
-          const home = this.home;
-          if (!home || !home.character) return;
-          const now = Date.now();
-          const c = home.character;
-          const chance = Number.isFinite(Number(d.chance)) ? Number(d.chance) : 1;
-          if (Math.random() > chance) return;
-          const hurry = Number(d.hurry);
-          if (Number.isFinite(hurry) && hurry > 0 && Number.isFinite(c.until)) {
-            c.until = Math.min(c.until, now + hurry * 1e3);
-          }
-          if (Array.isArray(d.say) && d.say.length > 0) {
-            try {
-              const t = makeTranslate3(localeRef3.value);
-              const key = d.say[Math.floor(Math.random() * d.say.length)];
-              const text = t(key);
-              if (text && text !== key) c.say = { text, until: now + 4200 };
-            } catch {
-            }
-          }
-          if (typeof d.log === "string" && d.log !== "") pushLog3(home, now, d.log, d.arg || null);
-        },
-        releaseStaleWork(now) {
-          const home = this.home;
-          if (!home || !home.character) return;
-          const character = home.character;
-          if (behaviorKind3(character.behaviorId) !== "work") return;
-          const running = Number(this.activity && this.activity.running || 0);
-          if (running > 0) return;
-          const since = Number(character.since) || 0;
-          if (now - since < 90 * 1e3) return;
-          const streakStart = Number(this.workStreakStart) || since;
-          if (now - streakStart > 90 * 60 * 1e3) {
-            this.workBreakUntil = now + 5 * 60 * 1e3;
-            this.workStreakStart = 0;
-          }
-          this.forceBehavior(this.behaviorForRoom("stretch"));
-        },
-        syncMealRoom(now) {
-          const home = this.home;
-          if (!home || !home.character || !home.world) return;
-          const bid = String(home.character.behaviorId || "");
-          if (eventIdMatches3("sleep", bid) || eventIdMatches3("nap", bid)) return;
-          const satiety = Number(home.character.satiety);
-          if (!Number.isFinite(satiety)) return;
-          if (satiety < 8) {
-            const behavior2 = home.character.behaviorId;
-            if (behavior2 === "sleep" || behavior2 === "nap") {
-              home.character.behaviorId = behaviorKey3(defaultBehavior3(home.world && home.world.map));
-              home.character.since = now;
-              home.character.until = now + 5 * 60 * 1e3;
-              home.character.lastEventId = null;
-              this.resumeSleepPending = true;
-              this.resumeSleepDeadline = now + 3 * 3600 * 1e3;
-              if (this.pushLog || true) {
-                if (typeof pushLog3 === "function") pushLog3(home, now, "hungryWake", null);
-              }
-            }
-          }
-          const behavior = home.character.behaviorId;
-          if (behavior === "sleep" || behavior === "nap") return;
-          const current = typeof home.world.map === "string" && home.world.map !== "" ? home.world.map : "living";
-          const viewing = this.currentMap ? this.currentMap() : current;
-          const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60;
-          const nearMeal = hourNow >= 7 && hourNow < 9.5 || hourNow >= 11 && hourNow < 14 || hourNow >= 17 && hourNow < 20;
-          if ((satiety < 35 || nearMeal && satiety < 85) && current !== "living") {
-            home.world.map = "living";
-            this.publish && this.publish();
-          }
-        },
-        syncSleepRoom(now) {
-          const home = this.home;
-          if (!home || !home.character || !home.world) return;
-          const sid = String(home.character.behaviorId || "");
-          const sleeping = eventIdMatches3("sleep", sid) || eventIdMatches3("nap", sid);
-          const current = typeof home.world.map === "string" && home.world.map !== "" ? home.world.map : SLEEP_ROOM3;
-          if (sleeping) {
-            const bidNow = String(home.character.behaviorId || "");
-            const wantHere = BEHAVIORS3.find((b) => b.kind === behaviorKind3(bidNow) && (b.room || b.map) === current);
-            if (wantHere && behaviorKey3(wantHere) !== bidNow) home.character.behaviorId = behaviorKey3(wantHere);
-            if (current !== SLEEP_ROOM3) {
-              home.world.map = SLEEP_ROOM3;
-              const swapped = BEHAVIORS3.find((b) => b.kind === behaviorKind3(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM3);
-              if (swapped) home.character.behaviorId = behaviorKey3(swapped);
-              pushLog3(home, now, "goBedroom", null);
-              this.lastSleeping = true;
-            }
-            return;
-          }
-          if (this.lastSleeping) {
-            this.lastSleeping = false;
-            const viewed = this.currentMap();
-            if (viewed && viewed !== home.world.map) {
-              home.world.map = viewed;
-              pushLog3(home, now, "backHere", null);
-            }
-          }
-        },
-        /**
-         * 取一次 DSH 会话活动，并按「开始/结束/出错」做一次性反应。
-         * Host 没有 webserver 或没有会话服务时，这里只会拿到空快照，静默降级。
-         */
-        async refreshActivity() {
-          if (this.activityBusy) return this.activity;
-          this.activityBusy = true;
-          try {
-            const payload = await fetchJson(`${ROUTE3}/api/activity`);
-            const next = normalizeActivity3(payload);
-            if (next) this.applyActivity(next);
-          } catch {
-          } finally {
-            this.activityBusy = false;
-          }
-          return this.activity;
-        },
-        /** 会话里对便条的回复 → 让她在屋里说出来（气泡 + 日志） */
-        surfaceReply(reply) {
-          if (!reply || typeof reply.text !== "string" || reply.text === "") return;
-          if (this.lastReplyAt === reply.at) return;
-          this.lastReplyAt = reply.at;
-          const now = Date.now();
-          if (this.home && this.home.character) {
-            this.home.character.say = { text: reply.text, until: now + 9e3 };
-            this.publish();
-          }
-        },
-        /** 活动变化 → 她的反应（只在「状态跳变」时触发，避免每 5 秒刷屏） */
-        applyActivity(next) {
-          if (next.notes && next.notes.lastReply) this.surfaceReply(next.notes.lastReply);
-          const signature = activitySignature(next);
-          const unchanged = signature === this.activitySignature;
-          this.activitySignature = signature;
-          const previous = this.activity;
-          if (unchanged && previous) return;
-          this.activity = next;
-          setActivity3(next);
-          if (!this.home || !this.home.character) return;
-          const now = Date.now();
-          const character = this.home.character;
-          const wasRunning = previous ? previous.running : 0;
-          const nowRunning = next.running;
-          const passive = ["idle", "read", "stretch", "window"];
-          const sleepId = String(character.behaviorId || "");
-          const isSleeping = eventIdMatches3("sleep", sleepId) || eventIdMatches3("nap", sleepId);
-          if (isSleeping && nowRunning > 0 && wasRunning === 0) {
-            if (Math.random() < 0.45) {
-              try {
-                const t = makeTranslate3(localeRef3.value);
-                const text = t("say.sleepTalk");
-                if (text && text !== "say.sleepTalk") character.say = { text, until: now + 4200 };
-              } catch {
-              }
-              pushLog3(this.home, now, "dream", { variant: "talk" });
-            }
-            return;
-          }
-          const noteQuiet = now < (Number(this.noteQuietUntil) || 0);
-          if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true;
-          if (nowRunning > 0 && now >= (Number(this.workBreakUntil) || 0) && wasRunning === 0 && !noteQuiet) {
-            const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS3;
-            if (!flapping) {
-              this.lastSessionStartAt = now;
-              pushLog3(this.home, now, "sessionStart", null);
-            } else {
-              const stale = this.home.log.findIndex((entry) => entry.code === "sessionEnd");
-              if (stale >= 0 && now - this.home.log[stale].at < SESSION_FLAP_MS3) this.home.log.splice(stale, 1);
-            }
-            if (passive.includes(behaviorKind3(character.behaviorId))) {
-              this.lastWorkNudgeAt = now;
-              if (!this.workStreakStart) this.workStreakStart = now;
-              this.forceBehavior(this.behaviorForRoom("work"));
-            }
-          }
-          if (nowRunning > 0 && !noteQuiet && passive.includes(behaviorKind3(character.behaviorId))) {
-            const sinceNudge = now - (Number(this.lastWorkNudgeAt) || 0);
-            const sinceUserAction = now - (Number(this.lastUserActionAt) || 0);
-            if (sinceNudge > WORK_NUDGE_MS3 && sinceUserAction > USER_PRIORITY_MS3) {
-              this.lastWorkNudgeAt = now;
-              this.forceBehavior(this.behaviorForRoom("work"));
-            }
-          }
-          if (nowRunning === 0 && wasRunning > 0 && isSleeping) {
-            this.noteSuppressedSession = false;
-            return;
-          }
-          if (nowRunning === 0 && wasRunning > 0) {
-            const fromNote = this.noteSuppressedSession === true;
-            this.noteSuppressedSession = false;
-            const flapping = now - (Number(this.lastSessionEndAt) || 0) < SESSION_FLAP_MS3;
-            if (!flapping && !fromNote) {
-              this.lastSessionEndAt = now;
-              pushLog3(this.home, now, "sessionEnd", null);
-              character.mood = clampNumber3(character.mood + 4, 0, 100, character.mood);
-              if (eventIdMatches3("work", character.behaviorId || "")) this.forceBehavior(this.behaviorForRoom("stretch"));
-            }
-          }
-          const previousErrors = previous ? previous.counters.errors : 0;
-          if (next.counters.errors > previousErrors) {
-            pushLog3(this.home, now, "sessionError", null);
-            character.mood = clampNumber3(character.mood - 5, 0, 100, character.mood);
-          }
-        },
-        /**
-         * 小屋便条：跟她说一句话（L3）。
-         * 先在屋子里说出来（气泡 + 日志），再交给 Host 决定要不要送进当前会话。
-         */
-        async sendNote(text) {
-          const clean = typeof text === "string" ? text.trim() : "";
-          if (clean === "") return { ok: false, error: "\u7A7A\u4FBF\u6761" };
-          if (!this.home) return { ok: false, error: "\u8FD8\u6CA1\u51C6\u5907\u597D" };
-          const now = Date.now();
-          this.replyLocally(clean, now);
-          const targetId = this.activity && this.activity.notes && this.activity.notes.targetId || (this.home && typeof this.home.noteTarget === "string" ? this.home.noteTarget : "");
-          if (this.clientSessions && targetId) {
-            const delivered = await this.promptSession(targetId, `${NOTE_MARK3}${clean}`);
-            if (delivered) {
-              this.noteQuietUntil = Date.now() + 150 * 1e3;
-              void fetchJson(`${ROUTE3}/api/note`, {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ text: clean, delivered: true, sessionId: targetId, clientSessions: true })
-              }).catch(() => {
-              });
-              pushLog3(this.home, now, "noteDelivered", null);
-              this.publish();
-              return { ok: true, delivered: true, target: targetId };
-            }
-          }
-          try {
-            const payload = await fetchJson(`${ROUTE3}/api/note`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ text: clean, clientSessions: !!this.clientSessions, sessionId: targetId })
-            });
-            this.publish();
-            void this.refreshActivity();
-            return { ok: true, mode: payload && payload.mode ? payload.mode : "preview", pending: payload && payload.pending ? payload.pending : 0 };
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            return { ok: false, error: message };
-          }
-        },
-        /** 在小屋里回一句（气泡 + 日志 + 可能的动作），不依赖会话 */
-        replyLocally(text, now) {
-          const character = this.home && this.home.character;
-          if (!character) return;
-          const reply = matchReply3(this.replies, text, localeRef3.value);
-          pushLog3(this.home, now, "noteQueued", null);
-          if (reply.text) pushLog3(this.home, now, "noteReply", { text: reply.text });
-          const passive = ["idle", "read", "stretch", "window"];
-          if (reply.behavior && passive.includes(behaviorKind3(character.behaviorId))) {
-            this.forceBehavior(reply.behavior);
-          }
-          character.say = { text: reply.text || text, until: now + 6e3 };
-        },
-        /** 用客户端 sessions 服务把一句话发进会话（等同在聊天框里发消息） */
-        async promptSession(sessionId, text) {
-          try {
-            let delivered = false;
-            await this.clientSessions.using(sessionId, { source: "gateway" }, async (reference) => {
-              const session = reference && reference.binding && reference.binding.session;
-              if (!session || typeof session.prompt !== "function") return;
-              const result = await session.prompt([{ type: "text", text }], "queue");
-              delivered = !!(result && result.ok);
-            });
-            return delivered;
-          } catch {
-            return false;
-          }
-        },
-        /** 设置里的下拉框：指定便条送进哪个会话（空 = 自动） */
-        async setNoteTarget(sessionId) {
-          const wanted = typeof sessionId === "string" ? sessionId : "";
-          try {
-            const payload = await fetchJson(`${ROUTE3}/api/note-target`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ sessionId: wanted })
-            });
-            const nextNotes = normalizeActivity3({ notes: payload });
-            if (nextNotes && nextNotes.notes) {
-              this.activity = { ...this.activity || normalizeActivity3({}), notes: nextNotes.notes };
-              this.publish();
-            }
-            if (this.home) {
-              this.home.noteTarget = wanted;
-              this.publish();
-              this.scheduleSave(400);
-            }
-            return { ok: true };
-          } catch (error) {
-            if (this.home && this.home.noteTarget === wanted) {
-              this.home.noteTarget = "";
-              this.publish();
-              this.scheduleSave(400);
-            }
-            return { ok: false, error: error instanceof Error ? error.message : String(error) };
-          }
-        },
-        /** 启动时把存档里记住的目标会话重新登记给 Host */
-        async restoreNoteTarget() {
-          const saved = this.home && typeof this.home.noteTarget === "string" ? this.home.noteTarget : "";
-          if (saved === "") return;
-          await this.setNoteTarget(saved);
-        },
-        /** 给面板用的活动快照（没有就是 null） */
-        activityView() {
-          return this.activity || null;
-        },
-        scheduleSave(delayMs) {
-          if (!this.home) return;
-          if (this.saveTimer !== null) return;
-          this.saveState = "dirty";
-          this.saveTimer = setTimeout(() => {
-            this.saveTimer = null;
-            void this.flushSave();
-          }, delayMs === void 0 ? SAVE_DEBOUNCE_MS3 : delayMs);
-        },
-        async flushSave() {
-          if (!this.home) return;
-          if (this.saving) {
-            this.pendingSave = true;
-            return;
-          }
-          this.saving = true;
-          this.saveState = "saving";
-          this.publish();
-          const ok = await writeSave(this.home);
-          this.saving = false;
-          this.saveState = ok ? "saved" : "offline";
-          if (ok) this.lastSavedAt = Date.now();
-          if (this.pendingSave) {
-            this.pendingSave = false;
-            this.scheduleSave(1200);
-          }
-          this.publish();
-        },
-        async reload() {
-          if (this.phase === "error") {
-            void this.boot();
-            return;
-          }
-          try {
-            const saved = await readSave();
-            if (!saved) return;
-            const now = Date.now();
-            this.home = normalizeHome3(saved, now, this.meta ? this.meta.characterName : void 0);
-            settleOffline2(this.home, now);
-            this.publish();
-          } catch {
-          }
-        },
-        toggleProp(key) {
-          if (!this.home || !(key in DEFAULT_PROPS3)) return;
-          const props = this.home.world.props;
-          props[key] = !props[key];
-          const SILENT = /* @__PURE__ */ new Set(["gardenSnow", "teaUmbrella"]);
-          if (!SILENT.has(key)) {
-            const code = `${key}${props[key] ? "On" : "Off"}`;
-            pushLog3(this.home, Date.now(), code, null);
-          }
-          if (key === "curtainOpen") {
-            this.home.log[0].code = props[key] ? "curtainOpen" : "curtainClose";
-          }
-          this.publish();
-          this.scheduleSave(1500);
-        },
-        /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
-        /**
-         * 睡觉关灯：进入 sleep/nap 时把各屋的灯关掉，醒来恢复原状。
-         */
-        /**
-         * 行为所属房间必须和她所在房间一致。
-         * 她可能因为吃饭/睡觉等逻辑被搬到别的房间，但行为还留在旧房间 —
-         * 那样锚点（比如 idle_bedroom 的“窗边”）会在新房间里错误解析，看起来像站在奇怪的地方。
-         */
-        syncBehaviorRoom() {
-          const home = this.home;
-          if (!home || !home.character || !home.world) return;
-          const bid = String(home.character.behaviorId || "");
-          const map = typeof home.world.map === "string" ? home.world.map : "";
-          if (!bid || !map) return;
-          const cur = behaviorByKey3(bid, map);
-          const base = cur ? cur.base || cur.id : String(bid).replace(/^.*:/, "").replace(/_(bedroom|living|garden)$/, "");
-          if (!base) return;
-          const want = BEHAVIORS3.find((b) => (b.base || b.id) === base && (b.room || b.map) === map);
-          if (want && behaviorKey3(want) !== bid) home.character.behaviorId = behaviorKey3(want);
-        },
-        /**
-         * 取「她当前房间」里的同名事件（work → work_living），没有就退回原名。
-         * 会话开始/结束强制切行为时必须用它，否则会在客厅"凭空敲键盘"。
-         */
-        behaviorForRoom(base) {
-          const home = this.home;
-          const map = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
-          if (map) {
-            const found = BEHAVIORS3.find((b) => b.kind === base && (b.room || b.map) === map);
-            if (found) return behaviorKey3(found);
-          }
-          return base;
-        },
-        syncLights() {
-          const home = this.home;
-          if (!home || !home.world || !home.character) return;
-          const props = home.world.props;
-          if (!props) return;
-          const id = String(home.character.behaviorId || "");
-          const sleeping = eventIdMatches3("sleep", id) || eventIdMatches3("nap", id);
-          const KEYS = ["deskLamp", "bedLamp", "livingLamp"];
-          const watching = eventIdMatches3("watch_tv", id);
-          const inLiving = home.world.map === "living";
-          if (props.tvOn === true && !watching && (!inLiving || sleeping)) props.tvOn = false;
-          if (sleeping) {
-            if (!this.lightSnapshot) {
-              const snap = {};
-              for (const key of KEYS) snap[key] = props[key] === true;
-              this.lightSnapshot = snap;
-            }
-            for (const key of KEYS) props[key] = false;
-          } else if (this.lightSnapshot) {
-            const hour = (/* @__PURE__ */ new Date()).getHours();
-            const dark = hour >= 18 || hour < 7;
-            if (dark) {
-              for (const key of KEYS) props[key] = this.lightSnapshot[key] === true;
-            }
-            this.lightSnapshot = null;
-          }
-        },
-        syncMapName() {
-          const home = this.home;
-          if (!home || !home.world) return;
-          const map = home.world.map;
-          if (!map) return;
-          let name = "";
-          try {
-            const t = makeTranslate3(localeRef3.value);
-            const text = t(`map.${map}`);
-            name = text && text !== `map.${map}` ? text : "";
-          } catch {
-          }
-          const next = name || map;
-          if (home.world.mapName !== next) home.world.mapName = next;
-        },
-        /** 她所在的房间名：地图 id → 本地化名字（换房间时同步，避免显示上一个房间） */
-        syncMapName() {
-          const home = this.home;
-          if (!home || !home.world) return;
-          const map = home.world.map;
-          if (!map) return;
-          let name = "";
-          try {
-            const t = makeTranslate3(localeRef3.value);
-            const text = t(`map.${map}`);
-            name = text && text !== `map.${map}` ? text : "";
-          } catch {
-          }
-          const next = name || map;
-          if (home.world.mapName !== next) home.world.mapName = next;
-        },
-        /**
-         * 同一个事件 id 在多个房间各有一份定义（比如 play）。
-         * 用户在当前房间点东西时，应当用「这个房间」的那一份，否则她会被带到别的房间去演。
-         */
-        preferLocalEvent(id) {
-          return false;
-        },
-        pullToViewedRoom() {
-          const view = typeof this.viewScene === "function" ? this.viewScene() : "";
-          if (!view || !this.home || !this.home.world) return false;
-          if (this.home.world.map === view) return false;
-          this.home.world.map = view;
-          const name = sceneRef.value && sceneRef.value.name;
-          this.home.world.mapName = name && (name.zh || name.en) || view;
-          return true;
-        },
-        interact(target, furnitureId) {
-          this.pullToViewedRoom();
-          if (!this.home) return;
-          const moved = this.bringPetHere();
-          const now = Date.now();
-          this.lastUserActionAt = now;
-          if (target && target !== "reset") this.leanToward(target);
-          const def = typeof furnitureId === "string" ? furnitureRef.value.find((item) => item && item.id === furnitureId) : null;
-          const cycle = def && Array.isArray(def.animations) ? def.animations.filter((item) => item && typeof item.event === "string") : [];
-          if (cycle.length > 0) {
-            const key = def.id;
-            const index = Number(this.cycleIndex && this.cycleIndex[key]) || 0;
-            const next = cycle[index % cycle.length];
-            this.cycleIndex = this.cycleIndex || {};
-            this.cycleIndex[key] = (index + 1) % cycle.length;
-            this.preferLocalEvent(next.event);
-            return this.forceBehavior(next.event, { pull: true });
-          }
-          const props = this.home.world.props;
-          if (target === "desk" || target === "work") return this.forceBehavior("work", { pull: true });
-          if (target === "bed") {
-            const sleepy = this.home.character.energy < 42;
-            return this.forceBehavior(sleepy ? "sleep" : "nap", { pull: true });
-          }
-          if (target === "window") {
-            this.preferLocalEvent("window");
-            return this.forceBehavior("window", { pull: true });
-          }
-          if (target === "bookshelf" || target === "read") {
-            this.preferLocalEvent("read");
-            return this.forceBehavior("read", { pull: true });
-          }
-          if (target === "whale" || target === "play") {
-            this.preferLocalEvent("play");
-            return this.forceBehavior("play", { pull: true });
-          }
-          if (target === "deskLamp") return this.toggleProp("deskLamp");
-          if (target === "bedLamp") return this.toggleProp("bedLamp");
-          if (target === "curtain") return this.toggleProp("curtainOpen");
-          if (target === "pat") {
-            this.home.character.mood = Math.min(100, this.home.character.mood + 6);
-            this.home.character.patCount += 1;
-            this.home.character.emote = { tag: "stretch", until: now + 4200 };
-            const quietPat = now - (Number(this.home.character.lastSaidAt) || 0);
-            if (quietPat > 90 * 1e3 || Math.random() < 0.45) {
-              const n = 1 + Math.floor(Math.random() * 3);
-              this.home.character.say = { code: `pat${n}`, text: null, until: now + 2600 };
-              this.home.character.lastSaidAt = now;
-            }
-            pushLog3(this.home, now, "pat", null);
-            this.publish();
-            this.scheduleSave(1500);
-            return;
-          }
-          if (typeof target === "string" && behaviorByKey3(target, this.home.world && this.home.world.map)) {
-            this.preferLocalEvent(target);
-            return this.forceBehavior(target, { pull: true });
-          }
-          if (typeof target === "string" && Object.prototype.hasOwnProperty.call(DEFAULT_PROPS3, target)) {
-            return this.toggleProp(target);
-          }
-          if (target === "reset") {
-            this.forceBehavior("idle", { pull: true });
-          }
-        },
-        /** 用户请求：可能被拒绝。拒绝了就冒个气泡（动作沿用当前，除非事件里指定了 refuse.anim） */
-        forceBehavior(id, opts) {
-          if (!this.home) return false;
-          const mapNow = this.home.world && this.home.world.map;
-          const resolved = behaviorByKey3(id, mapNow);
-          if (resolved) id = behaviorKey3(resolved);
-          if (!BEHAVIOR_BY_ID3[id]) return false;
-          if (opts && opts.pull === true) this.pullToViewedRoom();
-          const current = behaviorByKey3(this.home.character && this.home.character.behaviorId, mapNow);
-          if (current && current.uninterruptible === true && current.id !== id) {
-            this.applyDisturb(current);
-            return false;
-          }
-          const behavior = BEHAVIOR_BY_ID3[id];
-          if (behavior && typeof behavior.room === "string" && behavior.room !== "" && this.home.world && this.home.world.map !== behavior.room) {
-            this.home.world.map = behavior.room;
-          }
-          const now = Date.now();
-          const clock = timeSnapshot3(new Date(now), localeRef3.value);
-          const character = this.home.character;
-          if (!requestAccepted3(behavior, character, clock, this.home.world.props)) {
-            const request = behavior.request || {};
-            const refuse = request.refuse || {};
-            const text = refusalText3(behavior, localeRef3.value);
-            if (text) character.say = { text, until: now + 3200 };
-            if (refuse.anim && (BEHAVIOR_BY_ID3[refuse.anim] || behaviorByKey3(refuse.anim, mapNow))) {
-              character.emote = { tag: refuse.anim, until: now + 3e3 };
-            }
-            if (Number.isFinite(refuse.mood) && refuse.mood !== 0) {
-              character.mood = Math.max(0, Math.min(100, Number(character.mood || 0) + refuse.mood));
-            }
-            this.publish();
-            this.scheduleSave(1200);
-            return false;
-          }
-          enterBehavior3(this.home, behavior, now);
-          const quietFor = now - (Number(character.lastSaidAt) || 0);
-          const shouldSay = behavior.say && (quietFor > 90 * 1e3 || Math.random() < behavior.say.chance);
-          if (shouldSay) {
-            const text = pickSay3(behavior, localeRef3.value);
-            if (text) {
-              character.say = { text, until: now + 3200 };
-              character.lastSaidAt = now;
-            }
-          }
-          this.publish();
-          this.scheduleSave(1500);
-          return true;
-        }
-      };
-      Object.assign(HomeStore.prototype, VIEW_METHODS);
-      const DEFAULT_ROOM = {
-        cols: 12,
-        rows: 12,
-        wallHeight: 280,
-        canvas: [1e3, 643],
-        margin: { x: 24, top: 4 },
-        projection: 0.375
-      };
-      const geom = {
-        canvasW: 1e3,
-        canvasH: 643,
-        cols: 12,
-        rows: 12,
-        wall: 280,
-        kx: 39.67,
-        ky: 14.88,
-        cx: 500,
-        cy: 284,
-        camera: { mode: "fixed", windowW: 1e3, windowH: 643, follow: 1 }
-      };
-      const sceneRef = { value: null };
-      const bgRef = { value: null };
-      function resolveDataPath(baseFile, relative) {
-        if (typeof relative !== "string" || relative === "") return baseFile;
-        if (relative.startsWith("/")) return relative.replace(/^\/+/, "");
-        const baseDir = baseFile.includes("/") ? baseFile.slice(0, baseFile.lastIndexOf("/") + 1) : "";
-        const out = [];
-        for (const part of `${baseDir}${relative}`.split("/")) {
-          if (part === "" || part === ".") continue;
-          if (part === "..") out.pop();
-          else out.push(part);
-        }
-        return out.join("/");
-      }
-      function applyScene(scene) {
-        const room = scene && typeof scene === "object" && scene.room && typeof scene.room === "object" ? scene.room : DEFAULT_ROOM;
-        const cols = clampNumber3(room.cols, 4, 64, DEFAULT_ROOM.cols);
-        const rows = clampNumber3(room.rows, 4, 64, DEFAULT_ROOM.rows);
-        const wall = clampNumber3(room.wallHeight, 60, 1200, DEFAULT_ROOM.wallHeight);
-        const canvas = Array.isArray(room.canvas) ? room.canvas : DEFAULT_ROOM.canvas;
-        const canvasW = clampNumber3(canvas[0], 400, 4e3, DEFAULT_ROOM.canvas[0]);
-        const canvasH = clampNumber3(canvas[1], 300, 4e3, DEFAULT_ROOM.canvas[1]);
-        const margin = room.margin && typeof room.margin === "object" ? room.margin : DEFAULT_ROOM.margin;
-        const mx = clampNumber3(margin.x, 0, 240, DEFAULT_ROOM.margin.x);
-        const top = clampNumber3(margin.top, 0, 240, DEFAULT_ROOM.margin.top);
-        const kx = (canvasW - 2 * mx) / (cols + rows);
-        geom.canvasW = canvasW;
-        geom.canvasH = canvasH;
-        geom.cols = cols;
-        geom.rows = rows;
-        geom.wall = wall;
-        geom.kx = kx;
-        geom.ky = kx * clampNumber3(Number(room && room.projection), 0.3, 0.6, 0.5);
-        geom.cx = mx + rows * kx;
-        geom.cy = top + wall;
-        const cameraRaw = room.camera && typeof room.camera === "object" ? room.camera : {};
-        const mode = cameraRaw.mode === "follow" || cameraRaw.mode === "soft" ? cameraRaw.mode : "fixed";
-        const winW = clampNumber3(Array.isArray(cameraRaw.window) ? cameraRaw.window[0] : cameraRaw.window, 200, canvasW, canvasW);
-        const winH = clampNumber3(Array.isArray(cameraRaw.window) ? cameraRaw.window[1] : cameraRaw.window, 150, canvasH, canvasH);
-        geom.camera = { mode, windowW: winW, windowH: winH, follow: clampNumber3(cameraRaw.follow, 0, 1, mode === "soft" ? 0.35 : 1) };
-        sceneRef.value = scene && typeof scene === "object" ? scene : null;
-        const spots = scene && typeof scene === "object" && scene.spots && typeof scene.spots === "object" ? scene.spots : null;
-        if (spots) {
-          for (const key of Object.keys(spots)) {
-            const spot = spots[key];
-            if (!spot || typeof spot !== "object") continue;
-            const fx = Number(spot.fx);
-            const fy = Number(spot.fy);
-            if (!Number.isFinite(fx) || !Number.isFinite(fy)) continue;
-            SPOTS3[key] = { fx, fy, scale: 1 };
-          }
-        }
-        return geom;
-      }
-      applyScene(null);
-      const DEFAULT_BACKGROUND = {
-        layers: [
-          {
-            id: "floor",
-            kind: "floor",
-            fill: { type: "linear", angle: 90, stops: [{ at: 0, color: "#ddcaac" }, { at: 1, color: "#c9b18d" }] },
-            grid: { color: "#b89f7c", opacity: 0.35, step: 1 }
-          },
-          {
-            id: "wall_left",
-            kind: "wall",
-            side: "fx0",
-            fill: { type: "linear", angle: 27, stops: [{ at: 0, color: "#efe0cb" }, { at: 1, color: "#ead9c2" }] },
-            trim: { top: { color: "#8a6748", height: 18 }, base: { color: "#c4a887", height: 9 } }
-          },
-          {
-            id: "wall_right",
-            kind: "wall",
-            side: "fy0",
-            fill: { type: "linear", angle: 27, stops: [{ at: 0, color: "#f3e6d3" }, { at: 1, color: "#e6d4bb" }] },
-            trim: { top: { color: "#6f5137", height: 18 }, base: { color: "#cdb392", height: 9 } }
-          }
-        ],
-        renderOrder: ["floor", "wall_left", "wall_right"]
-      };
-      bgRef.value = DEFAULT_BACKGROUND;
-      function applyBackground(bg) {
-        if (!bg || typeof bg !== "object" || !Array.isArray(bg.layers)) return bgRef.value;
-        const layers = bg.layers.filter((layer) => layer && typeof layer.id === "string" && (layer.kind === "floor" || layer.kind === "wall"));
-        if (layers.length === 0) return bgRef.value;
-        const renderOrder = Array.isArray(bg.renderOrder) && bg.renderOrder.length > 0 ? bg.renderOrder : layers.map((layer) => layer.id);
-        bgRef.value = { layers, renderOrder };
-        return bgRef.value;
-      }
-      const DEFAULT_FURNITURE = [
-        { id: "rug", parts: [{ id: "body", preset: "rug", z: 5 }] },
-        {
-          id: "desk",
-          parts: [
-            { id: "body", preset: "desk", z: 70 },
-            {
-              id: "glow",
-              preset: "desk_glow",
-              layer: "light",
-              z: 70,
-              visibleWhen: { state: { deskLamp: true } }
-            }
-          ],
-          click: { type: "event", id: "work" }
-        },
-        { id: "shelf", parts: [{ id: "body", preset: "shelf", z: 80 }], click: { type: "event", id: "read" } },
-        {
-          id: "bed",
-          parts: [{
-            id: "frame",
-            z: 85,
-            sprite: { src: "bed.png", rect: [451, 189, 390, 307], skew: -0.14, flipX: true }
-          }],
-          click: { type: "event", id: "bed" }
-        },
-        {
-          id: "night_lamp",
-          parts: [
-            { id: "body", preset: "night_lamp", z: 95 },
-            {
-              id: "glow",
-              preset: "night_lamp_glow",
-              layer: "light",
-              z: 95,
-              visibleWhen: { state: { bedLamp: true } }
-            }
-          ],
-          click: { type: "toggle", key: "bedLamp" }
-        },
-        { id: "plant", parts: [{ id: "body", preset: "plant", z: 120 }] }
-      ];
-      const furnitureRef = { value: DEFAULT_FURNITURE };
-      function applyFurniture(defs) {
-        if (!Array.isArray(defs)) return furnitureRef.value;
-        if (defs.length === 0) {
-          furnitureRef.value = [];
-          return furnitureRef.value;
-        }
-        const clean = defs.filter((def) => def && typeof def.id === "string" && Array.isArray(def.parts) && def.parts.length > 0);
-        if (clean.length === 0) return furnitureRef.value;
-        furnitureRef.value = clean;
-        return furnitureRef.value;
-      }
-      function project(fx, fy) {
-        return [geom.cx + (fx - fy) * geom.kx, geom.cy + (fx + fy) * geom.ky];
-      }
-      function points(list) {
-        return list.map((p) => `${Math.round(p[0] * 10) / 10},${Math.round(p[1] * 10) / 10}`).join(" ");
-      }
-      function raise(p, dy) {
-        return [p[0], p[1] - dy];
-      }
-      function isoBox(fx0, fy0, fx1, fy1, height, palette) {
-        const a = project(fx0, fy0);
-        const b = project(fx1, fy0);
-        const c = project(fx1, fy1);
-        const d = project(fx0, fy1);
-        const hh = height;
-        return h(
-          "g",
-          null,
-          h("polygon", {
-            points: points([raise(d, hh), raise(c, hh), c, d]),
-            fill: palette.left,
-            stroke: palette.stroke || "rgba(80,52,30,0.16)",
-            strokeWidth: palette.strokeWidth || 1
-          }),
-          h("polygon", {
-            points: points([raise(b, hh), raise(c, hh), c, b]),
-            fill: palette.right,
-            stroke: palette.stroke || "rgba(80,52,30,0.16)",
-            strokeWidth: palette.strokeWidth || 1
-          }),
-          h("polygon", {
-            points: points([raise(a, hh), raise(b, hh), raise(c, hh), raise(d, hh)]),
-            fill: palette.top,
-            stroke: palette.stroke || "rgba(80,52,30,0.16)",
-            strokeWidth: palette.strokeWidth || 1
-          })
-        );
-      }
-      const PALETTE = {
-        floorA: "#ddcaac",
-        floorB: "#c9b18d",
-        floorLine: "#b89f7c",
-        wallLeft: "#ead9c2",
-        wallRight: "#f3e6d3",
-        wallTrim: "#8a6748",
-        wallTrimDark: "#6f5137",
-        woodTop: "#c99a6d",
-        woodRight: "#a87a52",
-        woodLeft: "#8a6039",
-        bedTop: "#d6ab7c",
-        cream: "#fbf7ef",
-        linen: "#f7f2e6",
-        blanket: "#a9cde9",
-        blanketDeep: "#7fb0d8",
-        rug: "#d9c6a6",
-        rugDark: "#c3ac89",
-        plant: "#6f9a63",
-        plantDark: "#4f7a49",
-        metal: "#7b6a58",
-        screen: "#8fd0e8",
-        glass: "#f8fbff"
-      };
-      function gradientVector(angle) {
-        const rad = clampNumber3(angle, 0, 360, 90) * Math.PI / 180;
-        const dx = Math.cos(rad) / 2;
-        const dy = Math.sin(rad) / 2;
-        return { x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy };
-      }
+      const { clampNumber: clampNumber6, clamp01: clamp013, pad2: pad23, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf3, currentWeather: currentWeather4, weatherCodeToId: weatherCodeToId3, blendIndoorTemp: blendIndoorTemp3, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, swingState: swingState4, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables4, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf3, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase3, moonPhaseKey: moonPhaseKey3, moonLitPath: moonLitPath3, daylight: daylight3, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot4, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS5, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB3, outdoorTempOf: outdoorTempOf3, outdoorComfortOf: outdoorComfortOf3, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS5, DEFAULT_PROPS: DEFAULT_PROPS4, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind4, behaviorKey: behaviorKey4, behaviorByKey: behaviorByKey5, defaultBehavior: defaultBehavior5, eventIdMatches: eventIdMatches4, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent3, normalizeSay: normalizeSay3, pickSay: pickSay4, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted4, refusalText: refusalText4, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents5, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies4, matchReply: matchReply4, activityRef: activityRef3, normalizeActivity: normalizeActivity4, setActivity: setActivity4, sleepGate: sleepGate3, activityWeightMul: activityWeightMul3, behaviorWeight: behaviorWeight3, pickBehavior: pickBehavior3, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog5, enterBehavior: enterBehavior4, createHome: createHome3, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText4, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome5, stepHome: stepHome4, ANIM_TAGS: ANIM_TAGS3, findAnimation: findAnimation3, buildAnimationView: buildAnimationView4 } = model_exports;
+      const { settleOfflineFast: settleOfflineFast2, settleOffline: settleOffline4 } = model_offline_exports;
+      const { project: project3, points: points2, raise: raise2, isoBox: isoBox2, PALETTE: PALETTE2, gradientVector: gradientVector2 } = scene_geom_exports;
+      const { DEFAULT_ROOM: DEFAULT_ROOM2, geom: geom4, sceneRef: sceneRef4, bgRef: bgRef2, resolveDataPath: resolveDataPath3, applyScene: applyScene3, DEFAULT_BACKGROUND: DEFAULT_BACKGROUND2, applyBackground: applyBackground3, DEFAULT_FURNITURE: DEFAULT_FURNITURE3, furnitureRef: furnitureRef5, applyFurniture: applyFurniture5 } = scene_data_exports;
+      const { fetchJson: fetchJson6, loadReplies: loadReplies3, readSave: readSave4, readLocalSave: readLocalSave2, writeLocalSave: writeLocalSave2, spriteRectSignature: spriteRectSignature3, EVENT_IDS: EVENT_IDS3, cloneJson: cloneJson4, stripRuntimeKeys: stripRuntimeKeys3, loadCharacterActions: loadCharacterActions3, writeSave: writeSave4 } = store_save_exports;
+      const { HomeStore: HomeStore6 } = store_exports;
+      const { SCENE_METHODS: SCENE_METHODS2 } = store_scene_exports;
+      const { EDIT_METHODS: EDIT_METHODS2 } = store_edit_exports;
+      const { activitySignature: activitySignature2, VIEW_METHODS: VIEW_METHODS2 } = store_view_exports;
+      runtime2.h = h;
+      const BUILD_REV = "3e120829";
       function BackgroundDefs() {
-        const bg = bgRef.value;
+        const bg = bgRef2.value;
         return bg.layers.map((layer) => {
           const fill = layer.fill && typeof layer.fill === "object" ? layer.fill : {};
           const stops = Array.isArray(fill.stops) && fill.stops.length > 0 ? fill.stops : [{ at: 0, color: "#ffffff" }, { at: 1, color: "#dddddd" }];
           return h(
             "linearGradient",
-            { key: `bg-${layer.id}`, id: `fh-bg-${layer.id}`, ...gradientVector(fill.angle) },
+            { key: `bg-${layer.id}`, id: `fh-bg-${layer.id}`, ...gradientVector2(fill.angle) },
             stops.map((stop, index) => h("stop", {
               key: index,
               offset: `${clamp013(Number(stop.at) || 0) * 100}%`,
@@ -5333,10 +5451,10 @@
         const size = Array.isArray(tile.size) ? tile.size.map(Number) : [];
         const tw = Number.isFinite(size[0]) && size[0] > 0.1 ? size[0] : 2;
         const th = Number.isFinite(size[1]) && size[1] > 0.1 ? size[1] : 2;
-        const kx = geom.kx;
-        const ky = geom.ky;
+        const kx = geom4.kx;
+        const ky = geom4.ky;
         const side = layer.side === "fx0" ? -1 : 1;
-        const transform = layer.kind === "floor" ? `matrix(${kx} ${ky} ${-kx} ${ky} 0 0)` : `matrix(${side * kx} ${ky} 0 -1 ${geom.cx} ${geom.cy})`;
+        const transform = layer.kind === "floor" ? `matrix(${kx} ${ky} ${-kx} ${ky} 0 0)` : `matrix(${side * kx} ${ky} 0 -1 ${geom4.cx} ${geom4.cy})`;
         return h(
           "pattern",
           {
@@ -5348,7 +5466,7 @@
             patternTransform: transform
           },
           h("image", {
-            href: `${ROUTE3}/pack/${encodeURIComponent(tile.art)}`,
+            href: `${ROUTE8}/pack/${encodeURIComponent(tile.art)}`,
             x: 0,
             y: 0,
             width: tw,
@@ -5362,7 +5480,7 @@
           "defs",
           null,
           BackgroundDefs(),
-          (bgRef.value.layers || []).map((layer) => texturePattern(layer)),
+          (bgRef2.value.layers || []).map((layer) => texturePattern(layer)),
           h(
             "radialGradient",
             { id: "fh-shadow" },
@@ -5457,13 +5575,13 @@
         );
       }
       function Backdrop() {
-        const bg = bgRef.value;
-        const cols = geom.cols;
-        const rows = geom.rows;
-        const a = project(0, 0);
-        const b = project(cols, 0);
-        const c = project(cols, rows);
-        const d = project(0, rows);
+        const bg = bgRef2.value;
+        const cols = geom4.cols;
+        const rows = geom4.rows;
+        const a = project3(0, 0);
+        const b = project3(cols, 0);
+        const c = project3(cols, rows);
+        const d = project3(0, rows);
         const up = (p, dy) => [p[0], p[1] - dy];
         const ordered = (bg.renderOrder || []).map((id) => bg.layers.find((layer) => layer.id === id)).filter(Boolean);
         const out = [];
@@ -5471,29 +5589,29 @@
           if (layer.kind === "floor") {
             out.push(h("polygon", {
               key: `${layer.id}-fill`,
-              points: points([a, b, c, d]),
+              points: points2([a, b, c, d]),
               fill: `url(#fh-bg-${layer.id})`
             }));
             if (layer.tile && typeof layer.tile.art === "string" && layer.tile.art !== "") {
               out.push(h("polygon", {
                 key: `${layer.id}-tex`,
-                points: points([a, b, c, d]),
+                points: points2([a, b, c, d]),
                 fill: `url(#fh-tex-${layer.id})`
               }));
             }
             const grid = layer.grid && typeof layer.grid === "object" ? layer.grid : null;
             if (grid) {
-              const step = clampNumber3(grid.step, 0.5, 8, 1);
+              const step = clampNumber6(grid.step, 0.5, 8, 1);
               const color = typeof grid.color === "string" ? grid.color : "#b89f7c";
-              const opacity = clampNumber3(grid.opacity, 0, 1, 0.35);
+              const opacity = clampNumber6(grid.opacity, 0, 1, 0.35);
               const lines = [];
               for (let fx = step; fx < cols - 1e-3; fx += step) {
                 lines.push(h("line", {
                   key: `gx-${fx.toFixed(2)}`,
-                  x1: project(fx, 0)[0],
-                  y1: project(fx, 0)[1],
-                  x2: project(fx, rows)[0],
-                  y2: project(fx, rows)[1],
+                  x1: project3(fx, 0)[0],
+                  y1: project3(fx, 0)[1],
+                  x2: project3(fx, rows)[0],
+                  y2: project3(fx, rows)[1],
                   stroke: color,
                   strokeWidth: 1,
                   opacity
@@ -5502,10 +5620,10 @@
               for (let fy = step; fy < rows - 1e-3; fy += step) {
                 lines.push(h("line", {
                   key: `gy-${fy.toFixed(2)}`,
-                  x1: project(0, fy)[0],
-                  y1: project(0, fy)[1],
-                  x2: project(cols, fy)[0],
-                  y2: project(cols, fy)[1],
+                  x1: project3(0, fy)[0],
+                  y1: project3(0, fy)[1],
+                  x2: project3(cols, fy)[0],
+                  y2: project3(cols, fy)[1],
                   stroke: color,
                   strokeWidth: 1,
                   opacity: opacity * 0.62
@@ -5516,27 +5634,27 @@
             continue;
           }
           if (layer.kind === "wall") {
-            const height = clampNumber3(layer.height, 40, 1600, geom.wall);
+            const height = clampNumber6(layer.height, 40, 1600, geom4.wall);
             const quad = layer.side === "fx0" ? [a, d, up(d, height), up(a, height)] : [a, b, up(b, height), up(a, height)];
             out.push(h("polygon", {
               key: `${layer.id}-fill`,
-              points: points(quad),
+              points: points2(quad),
               fill: `url(#fh-bg-${layer.id})`
             }));
             if (layer.tile && typeof layer.tile.art === "string" && layer.tile.art !== "") {
               out.push(h("polygon", {
                 key: `${layer.id}-tex`,
-                points: points(quad),
+                points: points2(quad),
                 fill: `url(#fh-tex-${layer.id})`
               }));
             }
             const trim = layer.trim && typeof layer.trim === "object" ? layer.trim : {};
             const base = trim.base;
             if (base && typeof base.color === "string") {
-              const baseH = clampNumber3(base.height, 2, 40, 9);
+              const baseH = clampNumber6(base.height, 2, 40, 9);
               out.push(h("polyline", {
                 key: `${layer.id}-base`,
-                points: points(layer.side === "fx0" ? [up(a, 8), up(d, 8), d] : [up(a, 8), up(b, 8), b]),
+                points: points2(layer.side === "fx0" ? [up(a, 8), up(d, 8), d] : [up(a, 8), up(b, 8), b]),
                 fill: "none",
                 stroke: base.color,
                 strokeWidth: baseH,
@@ -5545,11 +5663,11 @@
             }
             const top = trim.top;
             if (top && typeof top.color === "string") {
-              const topH = clampNumber3(top.height, 2, 60, 18);
+              const topH = clampNumber6(top.height, 2, 60, 18);
               const dy = height - topH - 8;
               out.push(h("polyline", {
                 key: `${layer.id}-beam`,
-                points: points(layer.side === "fx0" ? [up(a, dy), up(d, dy)] : [up(a, dy), up(b, dy)]),
+                points: points2(layer.side === "fx0" ? [up(a, dy), up(d, dy)] : [up(a, dy), up(b, dy)]),
                 fill: "none",
                 stroke: top.color,
                 strokeWidth: topH,
@@ -5561,10 +5679,10 @@
         const rightWall = bg.layers.find((layer) => layer.kind === "wall" && layer.side === "fy0");
         const rightTop = rightWall && rightWall.trim && rightWall.trim.top;
         if (rightTop && typeof rightTop.color === "string") {
-          const rightHeight = clampNumber3(rightWall && rightWall.height, 40, 500, geom.wall);
+          const rightHeight = clampNumber6(rightWall && rightWall.height, 40, 500, geom4.wall);
           out.push(h("polygon", {
             key: "corner",
-            points: points([
+            points: points2([
               up(a, rightHeight - 40),
               up(a, rightHeight - 12),
               [up(a, rightHeight - 12)[0] + 12, up(a, rightHeight - 12)[1]],
@@ -5577,40 +5695,40 @@
       }
       function DeskView(props) {
         const { lamp, glow } = props;
-        const lampBase = project(2, 5.6);
+        const lampBase = project3(2, 5.6);
         return h(
           "g",
           { className: "fh-desk" },
-          isoBox(0.5, 2.6, 2.5, 6.4, 64, { top: PALETTE.woodTop, right: PALETTE.woodRight, left: PALETTE.woodLeft }),
+          isoBox2(0.5, 2.6, 2.5, 6.4, 64, { top: PALETTE2.woodTop, right: PALETTE2.woodRight, left: PALETTE2.woodLeft }),
           // 桌腿
           h("rect", {
-            x: project(0.7, 6.4)[0] - 3,
-            y: project(0.7, 6.4)[1] - 62,
+            x: project3(0.7, 6.4)[0] - 3,
+            y: project3(0.7, 6.4)[1] - 62,
             width: 6,
             height: 62,
-            fill: PALETTE.woodLeft,
+            fill: PALETTE2.woodLeft,
             opacity: 0.85
           }),
           // 笔记本
-          isoBox(0.95, 3.5, 1.85, 4.3, 74, { top: "#4a4550", right: "#38333f", left: "#2c2734" }),
+          isoBox2(0.95, 3.5, 1.85, 4.3, 74, { top: "#4a4550", right: "#38333f", left: "#2c2734" }),
           h("polygon", {
-            points: points([
-              raise(project(1, 3.5), 78),
-              raise(project(1.8, 3.5), 78),
-              raise(project(1.8, 3.5), 116),
-              raise(project(1, 3.5), 116)
+            points: points2([
+              raise2(project3(1, 3.5), 78),
+              raise2(project3(1.8, 3.5), 78),
+              raise2(project3(1.8, 3.5), 116),
+              raise2(project3(1, 3.5), 116)
             ]),
-            fill: PALETTE.screen,
+            fill: PALETTE2.screen,
             stroke: "#4a4550",
             strokeWidth: 2
           }),
           // 书
-          isoBox(0.75, 4.9, 1.45, 5.5, 72, { top: "#c9a06f", right: "#a8825a", left: "#8a6a48" }),
-          isoBox(0.8, 4.96, 1.4, 5.44, 82, { top: "#8f9bd0", right: "#7883b6", left: "#626c9b" }),
+          isoBox2(0.75, 4.9, 1.45, 5.5, 72, { top: "#c9a06f", right: "#a8825a", left: "#8a6a48" }),
+          isoBox2(0.8, 4.96, 1.4, 5.44, 82, { top: "#8f9bd0", right: "#7883b6", left: "#626c9b" }),
           // 马克杯
           h("circle", {
-            cx: project(2.1, 4.4)[0],
-            cy: raise(project(2.1, 4.4), 68)[1],
+            cx: project3(2.1, 4.4)[0],
+            cy: raise2(project3(2.1, 4.4), 68)[1],
             r: 7,
             fill: "#f2ece0",
             stroke: "#c7b49b",
@@ -5622,10 +5740,10 @@
             y: lampBase[1] - 78,
             width: 4,
             height: 78,
-            fill: PALETTE.metal
+            fill: PALETTE2.metal
           }),
           h("polygon", {
-            points: points([
+            points: points2([
               [lampBase[0] - 22, lampBase[1] - 74],
               [lampBase[0] + 22, lampBase[1] - 74],
               [lampBase[0] + 13, lampBase[1] - 96],
@@ -5640,7 +5758,7 @@
       function DeskGlow(props) {
         const { lamp, glow } = props;
         if (!lamp) return null;
-        const lampBase = project(2, 5.6);
+        const lampBase = project3(2, 5.6);
         return h(
           "g",
           { className: "fh-light-source" },
@@ -5653,8 +5771,8 @@
             opacity: 0.55
           }),
           glow ? h("ellipse", {
-            cx: project(1.8, 5.6)[0],
-            cy: project(1.8, 5.6)[1] + 8,
+            cx: project3(1.8, 5.6)[0],
+            cy: project3(1.8, 5.6)[1] + 8,
             rx: 140,
             ry: 62,
             fill: "url(#fh-lamp-glow)",
@@ -5663,8 +5781,8 @@
         );
       }
       const NIGHT_LAMP = {
-        off: `${ROUTE3}/pack/lamp-off.png`,
-        on: `${ROUTE3}/pack/lamp-on.png`,
+        off: `${ROUTE8}/pack/lamp-off.png`,
+        on: `${ROUTE8}/pack/lamp-on.png`,
         x: 848,
         y: 352,
         width: 72,
@@ -5724,30 +5842,30 @@
         return h(
           "g",
           { className: "fh-shelf" },
-          isoBox(0.5, 8.6, 2.3, 10.2, 148, { top: PALETTE.woodTop, right: PALETTE.woodRight, left: PALETTE.woodLeft }),
+          isoBox2(0.5, 8.6, 2.3, 10.2, 148, { top: PALETTE2.woodTop, right: PALETTE2.woodRight, left: PALETTE2.woodLeft }),
           h("polygon", {
-            points: points([
-              raise(project(0.5, 10.2), 146),
-              raise(project(2.3, 10.2), 146),
-              raise(project(2.3, 10.2), 4),
-              raise(project(0.5, 10.2), 4)
+            points: points2([
+              raise2(project3(0.5, 10.2), 146),
+              raise2(project3(2.3, 10.2), 146),
+              raise2(project3(2.3, 10.2), 4),
+              raise2(project3(0.5, 10.2), 4)
             ]),
             fill: "#5d4530",
             opacity: 0.5
           }),
           [44, 84, 124].map((dy) => h("line", {
             key: `shelf-${dy}`,
-            x1: raise(project(0.5, 10.2), dy)[0],
-            y1: raise(project(0.5, 10.2), dy)[1],
-            x2: raise(project(2.3, 10.2), dy)[0],
-            y2: raise(project(2.3, 10.2), dy)[1],
+            x1: raise2(project3(0.5, 10.2), dy)[0],
+            y1: raise2(project3(0.5, 10.2), dy)[1],
+            x2: raise2(project3(2.3, 10.2), dy)[0],
+            y2: raise2(project3(2.3, 10.2), dy)[1],
             stroke: "#6b4e34",
             strokeWidth: 3
           })),
           [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
             const fx = 0.72 + i % 4 * 0.36;
             const dy = 14 + Math.floor(i / 4) * 40;
-            const p = raise(project(fx, 10.2), dy);
+            const p = raise2(project3(fx, 10.2), dy);
             return h("rect", {
               key: `book-${i}`,
               x: p[0] - 4,
@@ -5765,14 +5883,14 @@
           "g",
           null,
           h("polygon", {
-            points: points([project(2.4, 8.8), project(6.4, 8.8), project(6.4, 12.4), project(2.4, 12.4)]),
-            fill: PALETTE.rug,
+            points: points2([project3(2.4, 8.8), project3(6.4, 8.8), project3(6.4, 12.4), project3(2.4, 12.4)]),
+            fill: PALETTE2.rug,
             opacity: 0.85,
-            stroke: PALETTE.rugDark,
+            stroke: PALETTE2.rugDark,
             strokeWidth: 2
           }),
           h("polygon", {
-            points: points([project(2.9, 9.3), project(5.9, 9.3), project(5.9, 11.9), project(2.9, 11.9)]),
+            points: points2([project3(2.9, 9.3), project3(5.9, 9.3), project3(5.9, 11.9), project3(2.9, 11.9)]),
             fill: "none",
             stroke: "#efdfc2",
             strokeWidth: 2,
@@ -5781,18 +5899,18 @@
         );
       }
       function PlantView() {
-        const p = project(10.85, 6.05);
+        const p = project3(10.85, 6.05);
         return h(
           "g",
           { className: "fh-plant" },
-          isoBox(10.4, 5.6, 11.3, 6.5, 32, { top: "#c98c6c", right: "#a9714f", left: "#8b5c3f" }),
+          isoBox2(10.4, 5.6, 11.3, 6.5, 32, { top: "#c98c6c", right: "#a9714f", left: "#8b5c3f" }),
           h("path", {
             d: `M ${p[0]} ${p[1] - 32} C ${p[0] - 27} ${p[1] - 72} ${p[0] - 10} ${p[1] - 98} ${p[0] + 4} ${p[1] - 76} C ${p[0] + 18} ${p[1] - 102} ${p[0] + 31} ${p[1] - 68} ${p[0] + 6} ${p[1] - 42} Z`,
-            fill: PALETTE.plant
+            fill: PALETTE2.plant
           }),
           h("path", {
             d: `M ${p[0] + 2} ${p[1] - 34} C ${p[0] - 10} ${p[1] - 48} ${p[0] - 31} ${p[1] - 56} ${p[0] - 25} ${p[1] - 38} Z`,
-            fill: PALETTE.plantDark
+            fill: PALETTE2.plantDark
           })
         );
       }
@@ -5823,12 +5941,12 @@
         if (!spec || typeof spec !== "object") return null;
         const color = windowLightColor(spec, period);
         const fromRight = spec.from !== "left";
-        const cols = geom.cols;
-        const rows = geom.rows;
-        const at = clampNumber3(spec.at, 0, 1, 0.62);
-        const spread = clampNumber3(spec.spread, 0.5, 16, 3);
-        const reach = clampNumber3(spec.reach, 0.5, rows, 2.8);
-        const skew = clampNumber3(spec.skew, -3, 3, fromRight ? 0.9 : -0.9);
+        const cols = geom4.cols;
+        const rows = geom4.rows;
+        const at = clampNumber6(spec.at, 0, 1, 0.62);
+        const spread = clampNumber6(spec.spread, 0.5, 16, 3);
+        const reach = clampNumber6(spec.reach, 0.5, rows, 2.8);
+        const skew = clampNumber6(spec.skew, -3, 3, fromRight ? 0.9 : -0.9);
         const center = fromRight ? at * cols : (1 - at) * cols;
         const half = spread / 2;
         const near = 0.12;
@@ -5838,23 +5956,23 @@
           [center + half + skew, Math.min(rows, near + reach)],
           [center - half + skew, Math.min(rows, near + reach)]
         ];
-        const alpha = (0.16 + day * 0.4) * clampNumber3(spec.alpha, 0, 1, 0.55);
+        const alpha = (0.16 + day * 0.4) * clampNumber6(spec.alpha, 0, 1, 0.55);
         return h(
           "g",
           { className: "fh-window-light", pointerEvents: "none" },
           h("polygon", {
-            points: points(quad.map(([fx, fy]) => project(fx, fy))),
+            points: points2(quad.map(([fx, fy]) => project3(fx, fy))),
             fill: color,
             opacity: alpha,
             filter: "url(#fh-soft)"
           }),
           // 光打在墙面上的那一小块：贴着墙脚、往上一小截
           h("polygon", {
-            points: points([
-              project(quad[0][0], near),
-              project(quad[1][0], near),
-              [project(quad[1][0], near)[0], project(quad[1][0], near)[1] - clampNumber3(spec.wallGlow, 0, 300, 90)],
-              [project(quad[0][0], near)[0], project(quad[0][0], near)[1] - clampNumber3(spec.wallGlow, 0, 300, 90)]
+            points: points2([
+              project3(quad[0][0], near),
+              project3(quad[1][0], near),
+              [project3(quad[1][0], near)[0], project3(quad[1][0], near)[1] - clampNumber6(spec.wallGlow, 0, 300, 90)],
+              [project3(quad[0][0], near)[0], project3(quad[0][0], near)[1] - clampNumber6(spec.wallGlow, 0, 300, 90)]
             ]),
             fill: color,
             opacity: alpha * 0.55,
@@ -5865,37 +5983,37 @@
       function TVGlow(props) {
         const { spec, rect, on, day, roomLit } = props;
         if (!on || !spec || !Array.isArray(rect)) return null;
-        const ratio = Array.isArray(spec.screen) && spec.screen.length === 4 ? spec.screen.map((v) => clampNumber3(v, 0, 1, 0)) : [0.22, 0.02, 0.58, 0.46];
+        const ratio = Array.isArray(spec.screen) && spec.screen.length === 4 ? spec.screen.map((v) => clampNumber6(v, 0, 1, 0)) : [0.22, 0.02, 0.58, 0.46];
         const sx = rect[0] + rect[2] * ratio[0];
         const sy = rect[1] + rect[3] * ratio[1];
         const sw = Math.max(8, rect[2] * ratio[2]);
         const sh = Math.max(8, rect[3] * ratio[3]);
         const scx = sx + sw / 2;
         const scy = sy + sh / 2;
-        const night = 1 - clampNumber3(day, 0, 1, 1);
-        const baseAlpha = clampNumber3(spec.alpha, 0, 1, 0.55);
+        const night = 1 - clampNumber6(day, 0, 1, 1);
+        const baseAlpha = clampNumber6(spec.alpha, 0, 1, 0.55);
         const alpha = baseAlpha * (0.05 + night * 0.95) * (roomLit ? 0.45 : 1);
         if (alpha <= 0.01) return null;
         const bx = rect[0] + rect[2] / 2;
         const by = rect[1] + rect[3];
-        const gfx = ((bx - geom.cx) / geom.kx + (by - geom.cy) / geom.ky) / 2;
-        const gfy = ((by - geom.cy) / geom.ky - (bx - geom.cx) / geom.kx) / 2;
-        const halfW = clampNumber3(spec.width, 0.2, 12, sw / geom.kx * 0.75);
-        const reach = clampNumber3(spec.reach, 0.3, 10, 2.4);
-        const offX = Array.isArray(spec.offset) ? clampNumber3(spec.offset[0], -600, 600, 0) : 0;
-        const offY = Array.isArray(spec.offset) ? clampNumber3(spec.offset[1], -600, 600, 0) : 0;
+        const gfx = ((bx - geom4.cx) / geom4.kx + (by - geom4.cy) / geom4.ky) / 2;
+        const gfy = ((by - geom4.cy) / geom4.ky - (bx - geom4.cx) / geom4.kx) / 2;
+        const halfW = clampNumber6(spec.width, 0.2, 12, sw / geom4.kx * 0.75);
+        const reach = clampNumber6(spec.reach, 0.3, 10, 2.4);
+        const offX = Array.isArray(spec.offset) ? clampNumber6(spec.offset[0], -600, 600, 0) : 0;
+        const offY = Array.isArray(spec.offset) ? clampNumber6(spec.offset[1], -600, 600, 0) : 0;
         const pool = [
-          project(gfx - halfW, Math.max(0, gfy - 0.1)),
-          project(gfx + halfW, Math.max(0, gfy - 0.1)),
-          project(gfx + halfW * 1.3, gfy + reach),
-          project(gfx - halfW * 1.3, gfy + reach)
+          project3(gfx - halfW, Math.max(0, gfy - 0.1)),
+          project3(gfx + halfW, Math.max(0, gfy - 0.1)),
+          project3(gfx + halfW * 1.3, gfy + reach),
+          project3(gfx - halfW * 1.3, gfy + reach)
         ].map((pt) => [pt[0] + offX, pt[1] + offY]);
         const halo = Math.max(sw, sh) * 0.7;
         return h(
           "g",
           { className: "fh-tv-glow", pointerEvents: "none" },
           // 地面光池
-          h("polygon", { points: points(pool), fill: "#eef4ff", opacity: alpha * 0.85, filter: "url(#fh-soft)" }),
+          h("polygon", { points: points2(pool), fill: "#eef4ff", opacity: alpha * 0.85, filter: "url(#fh-soft)" }),
           // 屏幕光晕（绑在屏幕中心）
           h("ellipse", { cx: scx, cy: scy, rx: halo, ry: halo * 0.8, fill: "url(#fh-tv-halo)", opacity: Math.min(0.95, alpha * 1.25) }),
           // 屏幕表面的一层提亮，看起来像「真的在发光」
@@ -5988,8 +6106,8 @@
         const ms = Number.isFinite(nowMs) ? nowMs : Date.now();
         const date = new Date(ms);
         const hour = date.getHours() + date.getMinutes() / 60;
-        const W = geom.canvasW || 1200;
-        const H = geom.canvasH || 677;
+        const W = geom4.canvasW || 1200;
+        const H = geom4.canvasH || 677;
         const isSun = kind === "sun";
         let t;
         const props2 = null;
@@ -6072,7 +6190,7 @@
         desk_glow: (props) => h(DeskGlow, {
           lamp: props.home.world.props.deskLamp,
           // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
-          glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp || props.home.character && eventIdMatches3("work", props.home.character.behaviorId || "")
+          glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp || props.home.character && eventIdMatches4("work", props.home.character.behaviorId || "")
         }),
         shelf: () => h(ShelfView, null),
         rug: () => h(RugView, null),
@@ -6082,10 +6200,10 @@
         // 花园天气：阴天 / 小雨 / 大雨 / 雪。只在花园用，别的房间不画。
         garden_weather: (props) => {
           const world = props && props.home && props.home.world ? props.home.world : {};
-          const weather = currentWeather3(props && props.home);
+          const weather = currentWeather4(props && props.home);
           if (weather === "clear") return null;
-          const W = geom.canvasW || 1200;
-          const H = geom.canvasH || 677;
+          const W = geom4.canvasW || 1200;
+          const H = geom4.canvasH || 677;
           const random = seededRandom(WEATHER_SEED[weather] || 13);
           const veil = weather === "overcast" ? { color: "#5f6673", opacity: 0.22 } : weather === "drizzle" ? { color: "#586274", opacity: 0.26 } : weather === "rain" ? { color: "#48536b", opacity: 0.34 } : { color: "#c9d6e8", opacity: 0.18 };
           const drops = [];
@@ -6134,8 +6252,8 @@
         // 花园：夜间光照衰减。白天不画，夜里以「墙面灯笼」为中心向外压暗，
         // 用 multiply 混合，所以离灯越远越黑，比平铺一层灰更像真的光。
         garden_night: (props) => {
-          const W = geom.canvasW || 1200;
-          const H = geom.canvasH || 677;
+          const W = geom4.canvasW || 1200;
+          const H = geom4.canvasH || 677;
           const now = /* @__PURE__ */ new Date();
           const hour = now.getHours() + now.getMinutes() / 60;
           const dark = Math.pow(1 - daylight3(hour), 1.15);
@@ -6186,13 +6304,13 @@
         // 花园：云层（阴/雨/雪天出现，比日月飘得快；大小与位置按天随机，避免重复感）
         garden_clouds: (props) => {
           const home = props && props.home;
-          const weather = currentWeather3(home);
+          const weather = currentWeather4(home);
           const coverRaw = Number((home && home.world && home.world.props || {}).liveCloud);
           const hasCover = Number.isFinite(coverRaw);
           if (weather === "clear" && (!hasCover || coverRaw < 25)) return null;
           const part = props && props.part || {};
-          const W = geom.canvasW || 1200;
-          const band = Number(part.band) > 0 ? Number(part.band) : Math.round((geom.canvasH || 677) * 0.16);
+          const W = geom4.canvasW || 1200;
+          const band = Number(part.band) > 0 ? Number(part.band) : Math.round((geom4.canvasH || 677) * 0.16);
           const list = Array.isArray(part.clouds) && part.clouds.length > 0 ? part.clouds : ["cloud-1.png"];
           const worldProps = home && home.world && home.world.props || {};
           const cloudCover = Number(worldProps.liveCloud);
@@ -6215,7 +6333,7 @@
             const x0 = (now * v + rnd() * span) % span - w0;
             nodes.push(h("image", {
               key: `cloud-${i}`,
-              href: `${ROUTE3}/pack/${encodeURIComponent(src)}`,
+              href: `${ROUTE8}/pack/${encodeURIComponent(src)}`,
               x: x0.toFixed(1),
               y: y0.toFixed(1),
               width: w0.toFixed(1),
@@ -6232,10 +6350,10 @@
           const world = home && home.world ? home.world : {};
           const season = world.season || "spring";
           const period = world.period || "noon";
-          const W = geom.canvasW || 1200;
-          const H = geom.canvasH || 677;
+          const W = geom4.canvasW || 1200;
+          const H = geom4.canvasH || 677;
           const band = Number(props && props.part && props.part.band) > 0 ? Number(props.part.band) : Math.round(H * 0.16);
-          if (currentWeather3(home) !== "clear") return null;
+          if (currentWeather4(home) !== "clear") return null;
           const nightness = period === "deepNight" ? 1 : period === "night" ? 0.9 : period === "evening" || period === "dawn" ? 0.35 : 0;
           if (nightness <= 0.02) return null;
           const random = seededRandom(SEASON_SEED[season] || 7);
@@ -6291,9 +6409,9 @@
         // 花园：整块天空（按时段取渐变）
         garden_sky: (props) => {
           const period = props && props.home && props.home.world ? props.home.world.period : "noon";
-          const weather = currentWeather3(props && props.home);
-          const W = geom.canvasW || 1200;
-          const H = geom.canvasH || 677;
+          const weather = currentWeather4(props && props.home);
+          const W = geom4.canvasW || 1200;
+          const H = geom4.canvasH || 677;
           const veil = weather === "overcast" ? { color: "#93a3b8", opacity: 0.24 } : weather === "drizzle" ? { color: "#8593a8", opacity: 0.3 } : weather === "rain" ? { color: "#6b7689", opacity: 0.58 } : weather === "snow" ? { color: "#d3dcea", opacity: 0.22 } : null;
           const world = props && props.home && props.home.world ? props.home.world : null;
           const season = world && typeof world.season === "string" ? world.season : "";
@@ -6310,7 +6428,7 @@
           );
         },
         garden_sun: (props) => {
-          if (currentWeather3(props && props.home) !== "clear") return null;
+          if (currentWeather4(props && props.home) !== "clear") return null;
           const lat = props && props.home && props.home.world && props.home.world.props ? props.home.world.props.weatherLat : 35;
           const body = gardenBody("sun", void 0, props && props.part ? props.part.band : 0, lat);
           if (!body) return null;
@@ -6331,7 +6449,7 @@
             // 晴天太阳：预制眩光贴图（黑底）+ screen 混合 —— 纯黑处完全透明，亮部与天空相加
             h("image", {
               className: "fh-garden-sun-flare",
-              href: `${ROUTE3}/pack/${encodeURIComponent("sun-flare.png")}?v=3`,
+              href: `${ROUTE8}/pack/${encodeURIComponent("sun-flare.png")}?v=3`,
               // 带版本号，避免浏览器缓存旧贴图
               x: body.x - body.r * 4.6,
               y: body.y - body.r * 4.6,
@@ -6346,7 +6464,7 @@
           if (moonPhase3().illumination < 0.05) return null;
           const periodNow = props && props.home && props.home.world ? props.home.world.period : "";
           if (periodNow !== "evening" && periodNow !== "night" && periodNow !== "deepNight") return null;
-          if (currentWeather3(props && props.home) !== "clear") return null;
+          if (currentWeather4(props && props.home) !== "clear") return null;
           const body = gardenBody("moon", void 0, props && props.part ? props.part.band : 0);
           if (!body) return null;
           const r = body.r * 0.92;
@@ -6403,8 +6521,8 @@
         return {
           id: typeof source.id === "string" && source.id !== "" ? source.id : "default",
           position: {
-            x: clampNumber3(position.x, 0, 1, 0.5),
-            y: clampNumber3(position.y, 0, 1, 0.92)
+            x: clampNumber6(position.x, 0, 1, 0.5),
+            y: clampNumber6(position.y, 0, 1, 0.92)
           },
           facing,
           pose: typeof source.pose === "string" && source.pose !== "" ? source.pose : null,
@@ -6428,7 +6546,7 @@
         const sprite = part && part.sprite ? part.sprite : {};
         const rect = Array.isArray(sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
         const [x, y, w, h2] = rect;
-        const projNow = geom && geom.kx ? geom.ky / geom.kx : 0.375;
+        const projNow = geom4 && geom4.kx ? geom4.ky / geom4.kx : 0.375;
         const attach = typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
         const manualSkew = sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
         const tan = Number.isFinite(manualSkew) ? manualSkew : attach ? /left|y$/.test(attach) ? -projNow : projNow : 0;
@@ -6455,15 +6573,15 @@
         if (offset) {
           const fxOff = Number(offset.fx) || 0;
           const fyOff = Number(offset.fy) || 0;
-          sx += (fxOff - fyOff) * geom.kx;
-          sy += (fxOff + fyOff) * geom.ky;
+          sx += (fxOff - fyOff) * geom4.kx;
+          sy += (fxOff + fyOff) * geom4.ky;
         }
         return [sx, sy];
       }
       function resolveAnchor(ref) {
         const parsed = parseAnchorRef(ref);
         if (!parsed) return null;
-        const def = furnitureRef.value.find((item) => item && item.id === parsed.furnitureId);
+        const def = furnitureRef5.value.find((item) => item && item.id === parsed.furnitureId);
         if (!def) return null;
         const list = Array.isArray(def.animations) ? def.animations : Array.isArray(def.interactionAnchors) ? def.interactionAnchors : [];
         if (list.length === 0) return null;
@@ -6494,7 +6612,7 @@
         };
       }
       function spotOf(behavior) {
-        return behavior && SPOTS3[behavior.spot] || SPOTS3.center;
+        return behavior && SPOTS5[behavior.spot] || SPOTS5.center;
       }
       function partVisible(part, home) {
         const when = part && part.visibleWhen;
@@ -6502,7 +6620,7 @@
         if (Array.isArray(when.any)) {
           return when.any.some((one) => one && partVisible({ visibleWhen: one }, home));
         }
-        const matchEvent = (id, list) => list.some((item) => eventIdMatches3(item, id));
+        const matchEvent = (id, list) => list.some((item) => eventIdMatches4(item, id));
         if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
           return false;
         }
@@ -6537,14 +6655,14 @@
         const fx = Number(offset.fx) || 0;
         const fy = Number(offset.fy) || 0;
         if (fx === 0 && fy === 0) return null;
-        return `translate(${((fx - fy) * geom.kx).toFixed(2)}, ${((fx + fy) * geom.ky).toFixed(2)})`;
+        return `translate(${((fx - fy) * geom4.kx).toFixed(2)}, ${((fx + fy) * geom4.ky).toFixed(2)})`;
       }
       function spriteTransform(sprite, pivotX) {
         const rect = Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
         const [x, y, w, hh] = rect;
         const attach = sprite && typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
         const manualSkew = sprite && sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
-        const projNow = geom && geom.kx ? geom.ky / geom.kx : 0.375;
+        const projNow = geom4 && geom4.kx ? geom4.ky / geom4.kx : 0.375;
         const attachSkew = /left|y$/.test(attach) ? -projNow : projNow;
         const skew = Number.isFinite(manualSkew) ? manualSkew : attach ? attachSkew : 0;
         const rotate = Number(sprite && sprite.rotate) || 0;
@@ -6607,7 +6725,7 @@
         const { sprite, label, pivotX } = props;
         const [failed, setFailed] = useState(false);
         const src = sprite && typeof sprite.src === "string" ? sprite.src : "";
-        const url = src ? `${ROUTE3}/pack/${encodeURIComponent(src)}` : "";
+        const url = src ? `${ROUTE8}/pack/${encodeURIComponent(src)}` : "";
         useEffect(() => {
           if (!url || typeof Image !== "function") return void 0;
           let alive = true;
@@ -6635,7 +6753,7 @@
         const w = Math.min(MAX_PART_PX, Math.max(1, rawW));
         const hh = Math.min(MAX_PART_PX, Math.max(1, rawH));
         const repeat = sprite && sprite.repeat && typeof sprite.repeat === "object" ? sprite.repeat : null;
-        const count = repeat ? clampNumber3(repeat.count, 1, 40, 1) : 1;
+        const count = repeat ? clampNumber6(repeat.count, 1, 40, 1) : 1;
         const stepX = repeat && Number.isFinite(Number(repeat.dx)) ? Number(repeat.dx) : 0;
         const stepY = repeat && Number.isFinite(Number(repeat.dy)) ? Number(repeat.dy) : 0;
         const images = [];
@@ -6810,20 +6928,20 @@
           className: "fh-ambient",
           x: 0,
           y: 0,
-          width: geom.canvasW,
-          height: geom.canvasH,
+          width: geom4.canvasW,
+          height: geom4.canvasH,
           pointerEvents: "none"
         });
       }
       function curtainLightFactor(props) {
-        const conf = sceneRef.value && sceneRef.value.curtainLight ? sceneRef.value.curtainLight : null;
+        const conf = sceneRef4.value && sceneRef4.value.curtainLight ? sceneRef4.value.curtainLight : null;
         if (!props) return 1;
         if (props.curtainBlueClosed) return conf && Number.isFinite(Number(conf.blue)) ? Number(conf.blue) : 0.42;
         if (props.curtainWhiteClosed) return conf && Number.isFinite(Number(conf.white)) ? Number(conf.white) : 0.94;
         return 1;
       }
       function roomLightState(home, clock) {
-        const conf = sceneRef.value && sceneRef.value.roomLight ? sceneRef.value.roomLight : null;
+        const conf = sceneRef4.value && sceneRef4.value.roomLight ? sceneRef4.value.roomLight : null;
         if (conf && conf.mode === "prop" && typeof conf.prop === "string") {
           return !!(home && home.world && home.world.props && home.world.props[conf.prop]);
         }
@@ -6831,7 +6949,7 @@
       }
       function roomLightOn(home, clock) {
         const id = String(home && home.character && home.character.behaviorId || "");
-        if (eventIdMatches3("sleep", id) || eventIdMatches3("nap", id)) return false;
+        if (eventIdMatches4("sleep", id) || eventIdMatches4("nap", id)) return false;
         const period = home && home.world && typeof home.world.period === "string" ? home.world.period : clock ? clock.period : "";
         if (period === "night" || period === "deepNight") return true;
         return clock ? clock.daylight < 0.25 : false;
@@ -6841,10 +6959,10 @@
           "g",
           { className: "fh-room-glow", pointerEvents: "none" },
           h("ellipse", {
-            cx: geom.canvasW / 2,
-            cy: geom.canvasH * 0.46,
-            rx: geom.canvasW * 0.62,
-            ry: geom.canvasH * 0.58,
+            cx: geom4.canvasW / 2,
+            cy: geom4.canvasH * 0.46,
+            rx: geom4.canvasW * 0.62,
+            ry: geom4.canvasH * 0.58,
             fill: "url(#fh-room-light)",
             opacity: 0.55
           })
@@ -6853,35 +6971,35 @@
       function SceneSvg(props) {
         const { home, views, t, now, onProp, onToggle, edit, onSelect, onDragStart, onResizeStart, onScene, zoom } = props;
         const propsState = home.world.props;
-        const clock = timeSnapshot3(new Date(now || Date.now()), localeRef3.value);
+        const clock = timeSnapshot4(new Date(now || Date.now()), localeRef5.value);
         const bid = home.character && home.character.behaviorId;
         const bmap = home.world && typeof home.world.map === "string" ? home.world.map : "";
-        const currentBehavior = behaviorByKey3(bid, bmap) || defaultBehavior3(bmap);
+        const currentBehavior = behaviorByKey5(bid, bmap) || defaultBehavior5(bmap);
         const anchorRef = currentBehavior ? currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : "") : "";
         const characterAnchor = anchorRef ? resolveAnchor(anchorRef) : null;
-        const sceneLightConf = sceneRef.value && sceneRef.value.light ? sceneRef.value.light : null;
-        const screenGlows = (furnitureRef.value || []).map((def) => {
+        const sceneLightConf = sceneRef4.value && sceneRef4.value.light ? sceneRef4.value.light : null;
+        const screenGlows = (furnitureRef5.value || []).map((def) => {
           const spec = def && def.screenGlow && typeof def.screenGlow === "object" ? def.screenGlow : null;
           if (!spec) return null;
           const part = (def.parts || []).find((item) => item && item.sprite && Array.isArray(item.sprite.rect));
           if (!part) return null;
           const propKey = typeof spec.prop === "string" && spec.prop !== "" ? spec.prop : "tvOn";
           const behaviorId = typeof spec.behavior === "string" && spec.behavior !== "" ? spec.behavior : "watch_tv";
-          const on = !!(propsState[propKey] === true || home.character && behaviorKind3(home.character.behaviorId) === behaviorKind3(behaviorId));
+          const on = !!(propsState[propKey] === true || home.character && behaviorKind4(home.character.behaviorId) === behaviorKind4(behaviorId));
           if (!on) return null;
           return { id: def.id, spec, rect: part.sprite.rect };
         }).filter(Boolean);
         const roomLitNow = roomLightState(home, clock);
         const curtainFactor = curtainLightFactor(propsState);
-        const lightDay = clampNumber3(clock.daylight * curtainFactor, 0, 1, 0);
+        const lightDay = clampNumber6(clock.daylight * curtainFactor, 0, 1, 0);
         const sceneLights = sceneLightConf ? Array.isArray(sceneLightConf.sources) ? sceneLightConf.sources : sceneLightConf.window ? [sceneLightConf.window] : [] : [];
-        const sceneId = sceneRef.value && typeof sceneRef.value.id === "string" ? sceneRef.value.id : "";
+        const sceneId = sceneRef4.value && typeof sceneRef4.value.id === "string" ? sceneRef4.value.id : "";
         const homeMap = home.world && typeof home.world.map === "string" ? home.world.map : "";
         const petHere = !homeMap || !sceneId || homeMap === sceneId;
         const characterZ = characterAnchor ? characterAnchor.z : CHARACTER_Z;
-        const effectsOnFlag = !(sceneRef.value && sceneRef.value.effects === false);
+        const effectsOnFlag = !(sceneRef4.value && sceneRef4.value.effects === false);
         const currentSceneId = sceneId;
-        const liveFurniture = (furnitureRef.value || []).filter((def) => {
+        const liveFurniture = (furnitureRef5.value || []).filter((def) => {
           if (!def || !def.__scene) return true;
           return !currentSceneId || def.__scene === currentSceneId;
         });
@@ -6898,26 +7016,26 @@
             node: h(TVGlow, { spec: glow.spec, rect: glow.rect, on: true, day: clock.daylight, roomLit: roomLitNow })
           });
         }
-        const cam = geom.camera || { mode: "fixed", windowW: geom.canvasW, windowH: geom.canvasH, follow: 1 };
-        const zoomValue = clampNumber3(Number(zoom), 0.3, 1, 1);
-        const baseWinW = Math.min(cam.windowW, geom.canvasW);
-        const baseWinH = Math.min(cam.windowH, geom.canvasH);
-        const camWindowW = zoom === "fit" ? geom.canvasW : Math.min(geom.canvasW, Math.max(200, baseWinW / zoomValue));
-        const camWindowH = zoom === "fit" ? geom.canvasH : Math.min(geom.canvasH, Math.max(150, baseWinH / zoomValue));
+        const cam = geom4.camera || { mode: "fixed", windowW: geom4.canvasW, windowH: geom4.canvasH, follow: 1 };
+        const zoomValue = clampNumber6(Number(zoom), 0.3, 1, 1);
+        const baseWinW = Math.min(cam.windowW, geom4.canvasW);
+        const baseWinH = Math.min(cam.windowH, geom4.canvasH);
+        const camWindowW = zoom === "fit" ? geom4.canvasW : Math.min(geom4.canvasW, Math.max(200, baseWinW / zoomValue));
+        const camWindowH = zoom === "fit" ? geom4.canvasH : Math.min(geom4.canvasH, Math.max(150, baseWinH / zoomValue));
         let camX = 0;
         let camY = 0;
         if (cam.mode !== "fixed") {
           const spot = spotOf(currentBehavior);
-          const charX = characterAnchor ? characterAnchor.x : project(spot.fx, spot.fy)[0];
-          const charY = characterAnchor ? characterAnchor.y : project(spot.fx, spot.fy)[1];
+          const charX = characterAnchor ? characterAnchor.x : project3(spot.fx, spot.fy)[0];
+          const charY = characterAnchor ? characterAnchor.y : project3(spot.fx, spot.fy)[1];
           const follow = cam.follow || 1;
-          if (geom.canvasW > camWindowW) {
+          if (geom4.canvasW > camWindowW) {
             const raw = (charX - camWindowW / 2) * follow;
-            camX = Math.max(0, Math.min(geom.canvasW - camWindowW, raw));
+            camX = Math.max(0, Math.min(geom4.canvasW - camWindowW, raw));
           }
-          if (geom.canvasH > camWindowH) {
+          if (geom4.canvasH > camWindowH) {
             const raw = (charY - camWindowH * 0.62) * follow;
-            camY = Math.max(0, Math.min(geom.canvasH - camWindowH, raw));
+            camY = Math.max(0, Math.min(geom4.canvasH - camWindowH, raw));
           }
           camX = Math.round(camX * 100) / 100;
           camY = Math.round(camY * 100) / 100;
@@ -6989,7 +7107,7 @@
           setIndex(0);
         }, [view.key]);
         useEffect(() => {
-          swingState3.frameIndex = index % Math.max(1, frames.length);
+          swingState4.frameIndex = index % Math.max(1, frames.length);
           const frame2 = frames[index % frames.length];
           if (view.hold || frames.length <= 1) return void 0;
           const timer = setTimeout(() => {
@@ -7003,9 +7121,9 @@
         }, [index, view.key, frames]);
         const frame = frames[index % frames.length];
         const cell = view.cell || frame.rect;
-        const sceneOverride = sceneRef.value && Number.isFinite(sceneRef.value.characterHeight) ? Number(sceneRef.value.characterHeight) : 0;
-        const sceneScale = sceneRef.value && Number.isFinite(sceneRef.value.characterScale) && Number(sceneRef.value.characterScale) > 0 ? Number(sceneRef.value.characterScale) : 1;
-        const charHeight = (sceneOverride > 0 ? sceneOverride : (geom.wall || 280) * 0.62) * sceneScale;
+        const sceneOverride = sceneRef4.value && Number.isFinite(sceneRef4.value.characterHeight) ? Number(sceneRef4.value.characterHeight) : 0;
+        const sceneScale = sceneRef4.value && Number.isFinite(sceneRef4.value.characterScale) && Number(sceneRef4.value.characterScale) > 0 ? Number(sceneRef4.value.characterScale) : 1;
+        const charHeight = (sceneOverride > 0 ? sceneOverride : (geom4.wall || 280) * 0.62) * sceneScale;
         const baseHeight = charHeight * (Number(view.scale) > 0 ? Number(view.scale) : 1);
         const height = baseHeight - (Number(frame.squash) > 0 ? Number(frame.squash) : 0);
         const width = height * (cell.w / cell.h);
@@ -7061,12 +7179,12 @@
       function CharacterNode(props) {
         const { home, views, now, t, anchor } = props;
         const character = home.character;
-        const behavior = behaviorByKey3(character.behaviorId, home.world && home.world.map) || defaultBehavior3(home.world && home.world.map);
-        const spot = SPOTS3[behavior.spot] || SPOTS3.center;
+        const behavior = behaviorByKey5(character.behaviorId, home.world && home.world.map) || defaultBehavior5(home.world && home.world.map);
+        const spot = SPOTS5[behavior.spot] || SPOTS5.center;
         const emote = character.emote && character.emote.until > now ? character.emote : null;
-        const sleeping = !emote && (eventIdMatches3("sleep", character.behaviorId || "") || eventIdMatches3("nap", character.behaviorId || ""));
-        const targetX = anchor ? anchor.x : project(spot.fx, spot.fy)[0];
-        const targetY = anchor ? anchor.y : project(spot.fx, spot.fy)[1];
+        const sleeping = !emote && (eventIdMatches4("sleep", character.behaviorId || "") || eventIdMatches4("nap", character.behaviorId || ""));
+        const targetX = anchor ? anchor.x : project3(spot.fx, spot.fy)[0];
+        const targetY = anchor ? anchor.y : project3(spot.fx, spot.fy)[1];
         const [place, setPlace] = useState({ x: targetX, y: targetY });
         const [visible, setVisible] = useState(true);
         const placeRef = useRef({ x: targetX, y: targetY });
@@ -7092,7 +7210,7 @@
         }
         const view = views[tag] || views.idle;
         const swingElapsed = home && home.character ? Date.now() - Number(home.character.since) : 0;
-        const __curBeh = home && home.character ? behaviorByKey3(home.character.behaviorId, home.world && home.world.map) : null;
+        const __curBeh = home && home.character ? behaviorByKey5(home.character.behaviorId, home.world && home.world.map) : null;
         const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS3;
         const seatedForSwing = !!(home && home.character && __curBeh && __curBeh.composite === true && Number.isFinite(swingElapsed) && swingElapsed >= __compDelay);
         const blankCharacter = String(view && view.key || "") === "blank" || seatedForSwing;
@@ -7119,8 +7237,8 @@
               className: "fh-character-shadow",
               cx: 0,
               cy: 0,
-              rx: (geom.wall || 280) * 0.09,
-              ry: (geom.wall || 280) * 0.024,
+              rx: (geom4.wall || 280) * 0.09,
+              ry: (geom4.wall || 280) * 0.024,
               fill: "url(#fh-shadow)"
             }),
             // 偏头：每次点互动物重挂一次，动画才会重新播
@@ -7137,7 +7255,7 @@
           ),
           // 气泡：贴着角色头顶，宽度按字数估
           say ? (() => {
-            const text = fillText3(String(say.text), home);
+            const text = fillText4(String(say.text), home);
             const fontSize = 18;
             const lineHeight = 26;
             const padX = 16;
@@ -7145,8 +7263,8 @@
             const wrapped = wrapBubbleText(text, { fontSize, maxWidth: 250, maxLines: 3 });
             const boxW = Math.max(90, Math.min(282, wrapped.width + padX * 2));
             const boxH = wrapped.lines.length * lineHeight + padY * 2;
-            const bubbleScale = sceneRef.value && Number.isFinite(sceneRef.value.characterScale) && Number(sceneRef.value.characterScale) > 0 ? Number(sceneRef.value.characterScale) : 1;
-            const top = -Math.round((sceneRef.value && Number.isFinite(sceneRef.value.characterHeight) ? sceneRef.value.characterHeight : (geom.wall || 280) * 0.62) * bubbleScale) - 18 - boxH;
+            const bubbleScale = sceneRef4.value && Number.isFinite(sceneRef4.value.characterScale) && Number(sceneRef4.value.characterScale) > 0 ? Number(sceneRef4.value.characterScale) : 1;
+            const top = -Math.round((sceneRef4.value && Number.isFinite(sceneRef4.value.characterHeight) ? sceneRef4.value.characterHeight : (geom4.wall || 280) * 0.62) * bubbleScale) - 18 - boxH;
             return h(
               "g",
               { className: "fh-say", pointerEvents: "none" },
@@ -7233,7 +7351,7 @@
       }
       function RoomStage(props) {
         const { home, views, now, t, actions, edit, onSelect, onDragStart, onResizeStart, zoom, sceneKey } = props;
-        const clock = timeSnapshot3(new Date(now), localeRef3.value);
+        const clock = timeSnapshot4(new Date(now), localeRef5.value);
         const roomLit = roomLightState(home, clock);
         const worldProps = home.world.props || {};
         const curtainFactor = curtainLightFactor(worldProps);
@@ -7246,16 +7364,16 @@
             "data-period": home.world.period,
             "data-season": home.world.season || "",
             // 注意：要看的是「当前正在看的房间」，不是她所在的房间，否则切到花园看也不会变色
-            "data-map": sceneRef.value && sceneRef.value.id || home.world.map || "",
+            "data-map": sceneRef4.value && sceneRef4.value.id || home.world.map || "",
             "data-room-light": roomLit ? "on" : "off",
             "data-edit": edit && edit.on ? "on" : "off",
             style: {
               aspectRatio: (() => {
-                if (zoom === "fit") return `${geom.canvasW} / ${geom.canvasH}`;
+                if (zoom === "fit") return `${geom4.canvasW} / ${geom4.canvasH}`;
                 const z = Number(zoom);
                 const k = Number.isFinite(z) && z > 0 ? z : 1;
-                const w = Math.min(geom.canvasW, (geom.camera && geom.camera.windowW ? geom.camera.windowW : geom.canvasW) / k);
-                const h2 = Math.min(geom.canvasH, (geom.camera && geom.camera.windowH ? geom.camera.windowH : geom.canvasH) / k);
+                const w = Math.min(geom4.canvasW, (geom4.camera && geom4.camera.windowW ? geom4.camera.windowW : geom4.canvasW) / k);
+                const h2 = Math.min(geom4.canvasH, (geom4.camera && geom4.camera.windowH ? geom4.camera.windowH : geom4.canvasH) / k);
                 return `${w} / ${h2}`;
               })(),
               "--fh-ambient-alpha": ambientAlpha.toFixed(3)
@@ -7322,10 +7440,10 @@
       function StatusCard(props) {
         const { home, now, t } = props;
         const character = home.character;
-        const behavior = behaviorByKey3(character.behaviorId, home.world && home.world.map) || defaultBehavior3(home.world && home.world.map);
+        const behavior = behaviorByKey5(character.behaviorId, home.world && home.world.map) || defaultBehavior5(home.world && home.world.map);
         const total = Math.max(1, character.until - character.since);
         const elapsed = clamp013((now - character.since) / total);
-        const sleeping = eventIdMatches3("sleep", character.behaviorId || "") || eventIdMatches3("nap", character.behaviorId || "");
+        const sleeping = eventIdMatches4("sleep", character.behaviorId || "") || eventIdMatches4("nap", character.behaviorId || "");
         const remain = Math.max(0, Math.ceil((character.until - now) / 1e3));
         return h(
           "section",
@@ -7359,7 +7477,7 @@
           h(
             "header",
             { className: "fh-card-head" },
-            h("span", null, fillText3(t("needs.title"), home)),
+            h("span", null, fillText4(t("needs.title"), home)),
             h("span", { className: "fh-muted" }, t("needs.day", { days: home.stats.daysLived }))
           ),
           h(Meter, { icon: "\u26A1", kind: "energy", tone: energyTier(character.energy), label: t("needs.energy"), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
@@ -7400,7 +7518,7 @@
             h("span", { className: `fh-activity-dot${running > 0 ? " is-on" : ""}` }),
             h("span", { className: "fh-muted" }, running > 0 ? t("activity.busy", { count: running }) : t("activity.idle"))
           ),
-          h("p", { className: "fh-flavor" }, fillText3(t(running > 0 ? "activity.hintBusy" : "activity.hintIdle"), home)),
+          h("p", { className: "fh-flavor" }, fillText4(t(running > 0 ? "activity.hintBusy" : "activity.hintIdle"), home)),
           h(
             "div",
             { className: "fh-activity-stats" },
@@ -7494,7 +7612,7 @@
               "li",
               { key: `${entry.at}-${entry.code}-${entry.at % 997}`, className: "fh-log-row" },
               h("span", { className: "fh-log-time" }, formatLogTime(entry.at)),
-              h("span", { className: "fh-log-text" }, fillText3(logText(t, entry), home))
+              h("span", { className: "fh-log-text" }, fillText4(logText(t, entry), home))
             ))
           )
         );
@@ -7788,11 +7906,11 @@
         const { t, clock, onRefresh, saveState, editOn, onToggleEdit, settingsOn, onToggleSettings, maps, currentMap, onSwitchMap, elsewhere, elsewhereName, onCallPet, zoom, onZoom, onShot, shotTip, weather } = props;
         const saveLabel = saveState === "saved" ? t("head.saved") : saveState === "saving" ? t("head.saving") : saveState === "offline" ? t("head.offline") : t("head.pending");
         const weatherNow = weather || clock && clock.weather || "clear";
-        const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText3(t(`weather.${weatherNow}`))) : null;
+        const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText4(t(`weather.${weatherNow}`))) : null;
         const moonInfo = moonPhase3();
         const moonChip = h(Chip, {
           title: `${Math.round(moonInfo.illumination * 100)}%`
-        }, fillText3(t("moon.chip", { name: t(`moon.${moonPhaseKey3(moonInfo)}`) })));
+        }, fillText4(t("moon.chip", { name: t(`moon.${moonPhaseKey3(moonInfo)}`) })));
         return h(
           "div",
           { className: "fh-head-side" },
@@ -7804,7 +7922,7 @@
               className: "fh-chip fh-chip-action",
               title: t("head.callHint"),
               onClick: () => onCallPet && onCallPet()
-            }, fillText3(t("head.elsewhere", { room: elsewhere }), { characterName: elsewhereName })) : null,
+            }, fillText4(t("head.elsewhere", { room: elsewhere }), { characterName: elsewhereName })) : null,
             h(Chip, null, clock.dateText),
             weatherChip,
             moonChip,
@@ -8396,7 +8514,7 @@
         const [eventsOpen, setEventsOpen] = useState(false);
         const [zoom, setZoom] = useState(() => {
           try {
-            const saved = window.localStorage.getItem(`${LS_KEY3}:zoom`);
+            const saved = window.localStorage.getItem(`${LS_KEY5}:zoom`);
             if (saved === "fit") return "fit";
             const n = Number(saved);
             if (Number.isFinite(n) && n >= 0.3 && n <= 1) return n;
@@ -8419,9 +8537,9 @@
             const character = home && home.character;
             return {
               behavior: character ? character.behaviorId : "?",
-              herIndex: typeof swingState3.frameIndex === "number" ? swingState3.frameIndex : -1,
+              herIndex: typeof swingState4.frameIndex === "number" ? swingState4.frameIndex : -1,
               chairPhase: home ? swingPhaseOf3(home, Date.now()) : "?",
-              table: Array.isArray(swingState3.phaseTable) ? swingState3.phaseTable.slice() : null,
+              table: Array.isArray(swingState4.phaseTable) ? swingState4.phaseTable.slice() : null,
               offset: typeof SWING_PHASE_OFFSET3 === "number" ? SWING_PHASE_OFFSET3 : null,
               leadMs: typeof SWING_CHAIR_LEAD_MS === "number" ? SWING_CHAIR_LEAD_MS : null,
               since: character ? character.since : 0,
@@ -8499,13 +8617,13 @@
             const home = snapshot.home || {};
             const world = home.world || {};
             const character = home.character || {};
-            const clockNow = timeSnapshot3(new Date(snapshot.now || Date.now()), localeRef3.value);
+            const clockNow = timeSnapshot4(new Date(snapshot.now || Date.now()), localeRef5.value);
             const map = meta.map || "room";
-            const behaviorLabel = t(`behavior.${behaviorKind3(character.behaviorId) || "idle"}`);
+            const behaviorLabel = t(`behavior.${behaviorKind4(character.behaviorId) || "idle"}`);
             const lines = [
               `${map} \xB7 ${clockNow.dateText} ${clockNow.clock} \xB7 ${t(`season.${world.season || "autumn"}`)} ${t(`period.${clockNow.period || "day"}`)} \xB7 ${world.temperature ?? "?"}\xB0C`,
               `\u884C\u4E3A ${behaviorLabel} \xB7 \u7CBE\u529B ${Math.round(character.energy || 0)} \xB7 \u9971\u8179 ${Math.round(character.satiety || 0)} \xB7 \u5FC3\u60C5 ${Math.round(character.mood || 0)}`,
-              `\u5BB6\u5177 ${(furnitureRef.value || []).length} \xB7 \u7F29\u653E ${String(zoom)} \xB7 pack ${meta.pack && meta.pack.version || "?"}`,
+              `\u5BB6\u5177 ${(furnitureRef5.value || []).length} \xB7 \u7F29\u653E ${String(zoom)} \xB7 pack ${meta.pack && meta.pack.version || "?"}`,
               `client ${BUILD_REV} \xB7 host ${meta.hostRev || "?"}`
             ];
             if (typeof window !== "undefined") {
@@ -8557,7 +8675,7 @@
         };
         const now = useNow(1e3);
         const t = translate;
-        const clock = timeSnapshot3(new Date(snapshot.now || now), localeRef3.value);
+        const clock = timeSnapshot4(new Date(snapshot.now || now), localeRef5.value);
         const actions = useMemo(() => ({
           interact: (target, furnitureId) => store2.interact(target, furnitureId),
           gotoScene: (id) => {
@@ -8569,7 +8687,7 @@
           openCharacter: () => store2.interact("pat")
         }), [store2]);
         const selectPart = (defId, partId) => {
-          const def = furnitureRef.value.find((item) => item.id === defId);
+          const def = furnitureRef5.value.find((item) => item.id === defId);
           const part = def && (partId === "*" ? def.parts.find((item) => item && item.sprite && !item.preset) : def.parts.find((item) => (item.id || "part") === partId));
           const isSprite = !!(part && part.sprite && !part.preset);
           setEdit((prev) => ({ ...prev, selected: { defId, partId, isSprite }, status: "" }));
@@ -8640,7 +8758,7 @@
           const target = event.currentTarget;
           const svg = target && target.ownerSVGElement;
           if (!svg || typeof svg.getScreenCTM !== "function" || typeof DOMPoint !== "function") return;
-          const def = furnitureRef.value.find((item) => item.id === defId);
+          const def = furnitureRef5.value.find((item) => item.id === defId);
           const part = def && def.parts.find((item) => (item.id || "part") === partId);
           const rect = part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null;
           if (!rect) return;
@@ -8735,14 +8853,14 @@
             window.removeEventListener("pointercancel", onUp);
           };
         }, [dragging, store2]);
-        const objects = (furnitureRef.value || []).map((def) => ({
+        const objects = (furnitureRef5.value || []).map((def) => ({
           id: def.id,
           label: def.name && (def.name.zh || def.name.en) || def.id,
           parts: def.parts ? def.parts.length : 0
         }));
         const selectedInfo = (() => {
           if (!edit.selected) return "";
-          const def = furnitureRef.value.find((item) => item.id === edit.selected.defId);
+          const def = furnitureRef5.value.find((item) => item.id === edit.selected.defId);
           if (def && edit.selected.partId === "*") {
             return `${def.id} \xB7 \u6574\u4EF6\uFF08${def.parts.length} \u4E2A\u90E8\u4EF6\uFF09`;
           }
@@ -8754,7 +8872,7 @@
         })();
         const selectedSprite = (() => {
           if (!edit.selected) return null;
-          const def = furnitureRef.value.find((item) => item.id === edit.selected.defId);
+          const def = furnitureRef5.value.find((item) => item.id === edit.selected.defId);
           if (!def) return null;
           if (edit.selected.partId === "*") {
             const first = def.parts.find((item) => item && item.sprite && !item.preset);
@@ -8792,7 +8910,7 @@
               zoom,
               onZoom: (value) => {
                 try {
-                  window.localStorage.setItem(`${LS_KEY3}:zoom`, String(value));
+                  window.localStorage.setItem(`${LS_KEY5}:zoom`, String(value));
                 } catch {
                 }
                 setZoom(value === "fit" ? "fit" : Number(value));
@@ -8819,11 +8937,11 @@
               editOn: edit.on,
               onToggleEdit: () => {
                 const next = !edit.on;
-                if (next) setDraft(cloneEvent(BEHAVIORS3[0]));
+                if (next) setDraft(cloneEvent(BEHAVIORS5[0]));
                 setEdit((prev) => ({ ...prev, on: next, selected: null, status: "" }));
               },
               settingsOn: settingsOpen,
-              weather: snapshot.home ? currentWeather3(snapshot.home) : "clear",
+              weather: snapshot.home ? currentWeather4(snapshot.home) : "clear",
               onToggleSettings: () => {
                 const next = !settingsOpen;
                 if (next && snapshot.home) {
@@ -8919,7 +9037,7 @@
             onOpenSource: openSource,
             selectedId: edit.selected ? edit.selected.defId : "",
             onPickObject: (id) => {
-              const def = furnitureRef.value.find((item) => item.id === id);
+              const def = furnitureRef5.value.find((item) => item.id === id);
               if (!def) return;
               const partId = def.editAsOne === true ? "*" : def.parts[0] && (def.parts[0].id || "part") || "part";
               selectPart(id, partId);
@@ -8931,7 +9049,7 @@
             canUndo: typeof store2.canUndo === "function" ? store2.canUndo() : false,
             onUndo: undo,
             skew: selectedSprite ? Number(selectedSprite.skew) || 0 : null,
-            proj: geom.ky && geom.kx ? geom.ky / geom.kx : 0.375,
+            proj: geom4.ky && geom4.kx ? geom4.ky / geom4.kx : 0.375,
             onSkew: (value) => {
               if (edit.selected) store2.setPartSkew(edit.selected.defId, edit.selected.partId, value);
             },
@@ -8976,7 +9094,7 @@
               }
               const id = store2.duplicateFurniture(edit.selected.defId);
               if (!id) return;
-              const def = furnitureRef.value.find((item) => item.id === id);
+              const def = furnitureRef5.value.find((item) => item.id === id);
               const first = def && def.parts[0];
               setEdit((prev) => ({
                 ...prev,
@@ -9011,19 +9129,19 @@
           }) : null,
           edit.on && eventsOpen ? h(EventForm, {
             t,
-            events: BEHAVIORS3,
+            events: BEHAVIORS5,
             mapId: snapshot.meta && snapshot.meta.map || "bedroom",
             onOpenSource: openSource,
             draft,
-            spots: Object.keys(SPOTS3),
+            spots: Object.keys(SPOTS5),
             anims: Object.keys(ANIM_TAGS3),
             vocabs: Object.keys(WEIGHT_VOCAB3),
-            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID3[id] || behaviorByKey3(id, mapId))),
+            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID4[id] || behaviorByKey5(id, mapId))),
             onChange: (patch) => setDraft((prev) => prev ? { ...prev, ...patch } : prev),
             onApply: () => {
               if (!draft) return;
               const ok = store2.updateEvent(draft.id, draft);
-              setDraft(cloneEvent(BEHAVIOR_BY_ID3[draft.id] || behaviorByKey3(draft.id, mapId)));
+              setDraft(cloneEvent(BEHAVIOR_BY_ID4[draft.id] || behaviorByKey5(draft.id, mapId)));
               setEdit((prev) => ({
                 ...prev,
                 status: ok ? `${draft.id} \u5DF2\u5E94\u7528\uFF08\u8FD8\u6CA1\u5199\u76D8\uFF09` : "\u5E94\u7528\u5931\u8D25\uFF1A\u4E8B\u4EF6 id \u4E0D\u5339\u914D"
@@ -9051,9 +9169,9 @@
                 zoom
               }),
               h("div", { className: "fh-controls" }, (() => {
-                const lang = localeRef3.value;
+                const lang = localeRef5.value;
                 const props2 = snapshot.home.world.props || {};
-                const declared = normalizeControls(sceneRef.value && sceneRef.value.controls);
+                const declared = normalizeControls(sceneRef4.value && sceneRef4.value.controls);
                 if (declared.length === 0) {
                   return [
                     h(
@@ -9122,7 +9240,7 @@
           h("div", { className: "fh-scroll" }, body)
         );
       }
-      const store = new HomeStore();
+      const store = new HomeStore6();
       function readLocale(ctx) {
         try {
           const snapshot = ctx.locale.getLocale();
@@ -9134,12 +9252,12 @@
       return {
         inject: ["slots"],
         apply(ctx) {
-          localeRef3.value = readLocale(ctx);
-          const translate = makeTranslate3(localeRef3.value);
+          localeRef5.value = readLocale(ctx);
+          const translate = makeTranslate5(localeRef5.value);
           const localeSubscribe = (listener) => {
             try {
               return ctx.locale.subscribe(() => {
-                localeRef3.value = readLocale(ctx);
+                localeRef5.value = readLocale(ctx);
                 listener();
               });
             } catch {
@@ -9147,7 +9265,8 @@
               };
             }
           };
-          const t = (key, params) => makeTranslate3(localeRef3.value)(key, params);
+          const t = (key, params) => makeTranslate5(localeRef5.value)(key, params);
+          runtime2.t = t;
           const remoteProbe = { direct: "not-tried", sessionService: "not-fired", inject: "not-fired" };
           try {
             window.__fhRemoteProbe = remoteProbe;
@@ -9225,8 +9344,8 @@
           if (typeof window !== "undefined") {
             try {
               window.__fhDebug = () => ({
-                scene: sceneRef.value && sceneRef.value.id ? sceneRef.value.id : null,
-                furniture: (furnitureRef.value || []).map((def) => def && def.id || "?"),
+                scene: sceneRef4.value && sceneRef4.value.id ? sceneRef4.value.id : null,
+                furniture: (furnitureRef5.value || []).map((def) => def && def.id || "?"),
                 herMap: store.home && store.home.world ? store.home.world.map : null,
                 viewedMap: store.meta ? store.meta.map : null,
                 mapPath: store.mapPath || null,
@@ -9241,7 +9360,7 @@
                 // 玩偶诊断：家具表里有没有、visibleWhen 算出来是显示还是隐藏
                 whaleToy: (() => {
                   try {
-                    const def = (furnitureRef.value || []).find((item) => item && item.id === "whale_toy");
+                    const def = (furnitureRef5.value || []).find((item) => item && item.id === "whale_toy");
                     if (!def || !Array.isArray(def.parts) || !def.parts[0]) return "not-in-scene";
                     const part = def.parts[0];
                     return {
@@ -9293,7 +9412,7 @@
                 name: "sidebar.panellist",
                 id: PANEL_ID3,
                 order: 40,
-                label: () => makeTranslate3(localeRef3.value)("panel.title"),
+                label: () => makeTranslate5(localeRef5.value)("panel.title"),
                 locale: NS3
               }, SidebarIcon);
             } catch (error) {
@@ -9308,34 +9427,34 @@
         },
         __internals: {
           createHome: createHome3,
-          normalizeHome: normalizeHome3,
+          normalizeHome: normalizeHome5,
           logText,
-          normalizeActivity: normalizeActivity3,
-          normalizeReplies: normalizeReplies3,
-          matchReply: matchReply3,
-          loadReplies,
-          setActivity: setActivity3,
+          normalizeActivity: normalizeActivity4,
+          normalizeReplies: normalizeReplies4,
+          matchReply: matchReply4,
+          loadReplies: loadReplies3,
+          setActivity: setActivity4,
           activityWeightMul: activityWeightMul3,
           furnitureItems,
           normalizeControls,
           localizeText,
-          fillText: fillText3,
-          stepHome: stepHome3,
-          settleOffline: settleOffline2,
-          BEHAVIORS: BEHAVIORS3,
-          BEHAVIOR_BY_ID: BEHAVIOR_BY_ID3,
-          applyEvents: applyEvents3,
+          fillText: fillText4,
+          stepHome: stepHome4,
+          settleOffline: settleOffline4,
+          BEHAVIORS: BEHAVIORS5,
+          BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4,
+          applyEvents: applyEvents5,
           normalizeEvent: normalizeEvent3,
           behaviorWeight: behaviorWeight3,
-          pushLog: pushLog3,
+          pushLog: pushLog5,
           pickBehavior: pickBehavior3,
-          enterBehavior: enterBehavior3,
-          timeSnapshot: timeSnapshot3,
-          buildAnimationView: buildAnimationView3,
-          formatSpan: (minutes) => formatSpan(makeTranslate3("zh"), minutes),
-          makeTranslate: makeTranslate3,
-          HomeStore,
-          loadCharacterActions,
+          enterBehavior: enterBehavior4,
+          timeSnapshot: timeSnapshot4,
+          buildAnimationView: buildAnimationView4,
+          formatSpan: (minutes) => formatSpan(makeTranslate5("zh"), minutes),
+          makeTranslate: makeTranslate5,
+          HomeStore: HomeStore6,
+          loadCharacterActions: loadCharacterActions3,
           FishHomePanelView,
           EventForm,
           SettingsBar,
@@ -9343,14 +9462,14 @@
           wrapBubbleText,
           EditorBar,
           WEIGHT_VOCAB: WEIGHT_VOCAB3,
-          requestAccepted: requestAccepted3,
-          pickSay: pickSay3,
-          refusalText: refusalText3,
-          applyScene,
-          applyBackground,
-          applyFurniture,
-          furnitureRef,
-          DEFAULT_FURNITURE,
+          requestAccepted: requestAccepted4,
+          pickSay: pickSay4,
+          refusalText: refusalText4,
+          applyScene: applyScene3,
+          applyBackground: applyBackground3,
+          applyFurniture: applyFurniture5,
+          furnitureRef: furnitureRef5,
+          DEFAULT_FURNITURE: DEFAULT_FURNITURE3,
           partVisible,
           partOffsetTransform,
           spriteTransform,
@@ -9359,23 +9478,23 @@
           resolveAnchor,
           normalizeAnchor,
           roomLightOn,
-          resolveDataPath,
-          project,
-          geom,
+          resolveDataPath: resolveDataPath3,
+          project: project3,
+          geom: geom4,
           gardenBody,
           moonPhase: moonPhase3,
           weatherOf: weatherOf3,
           outdoorTempOf: outdoorTempOf3,
           outdoorComfortOf: outdoorComfortOf3,
           weatherCodeToId: weatherCodeToId3,
-          currentWeather: currentWeather3,
+          currentWeather: currentWeather4,
           swingPhaseOf: swingPhaseOf3,
           blendIndoorTemp: blendIndoorTemp3,
           moonPhaseKey: moonPhaseKey3,
           constellationsForSeason,
           moonLitPath: moonLitPath3,
-          bgRef,
-          sceneRef
+          bgRef: bgRef2,
+          sceneRef: sceneRef4
         }
       };
     }

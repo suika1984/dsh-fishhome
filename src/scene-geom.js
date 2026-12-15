@@ -1,40 +1,47 @@
+import { runtime } from './runtime.js'
+import * as __model from './model.js'
+const { clampNumber } = __model
+import * as __scene_data from './scene-data.js'
+const { geom } = __scene_data
+
+
     /* ======================================================================
      * 等距几何：投影、多边形、等距立方体、渐变向量
      * ==================================================================== */
-    function project(fx, fy) {
+    export function project(fx, fy) {
       return [geom.cx + (fx - fy) * geom.kx, geom.cy + (fx + fy) * geom.ky]
     }
 
-    function points(list) {
+    export function points(list) {
       return list.map((p) => `${Math.round(p[0] * 10) / 10},${Math.round(p[1] * 10) / 10}`).join(' ')
     }
 
-    function raise(p, dy) {
+    export function raise(p, dy) {
       return [p[0], p[1] - dy]
     }
 
-    function isoBox(fx0, fy0, fx1, fy1, height, palette) {
+    export function isoBox(fx0, fy0, fx1, fy1, height, palette) {
       const a = project(fx0, fy0)
       const b = project(fx1, fy0)
       const c = project(fx1, fy1)
       const d = project(fx0, fy1)
       const hh = height
-      return h(
+      return runtime.h(
         'g',
         null,
-        h('polygon', {
+        runtime.h('polygon', {
           points: points([raise(d, hh), raise(c, hh), c, d]),
           fill: palette.left,
           stroke: palette.stroke || 'rgba(80,52,30,0.16)',
           strokeWidth: palette.strokeWidth || 1,
         }),
-        h('polygon', {
+        runtime.h('polygon', {
           points: points([raise(b, hh), raise(c, hh), c, b]),
           fill: palette.right,
           stroke: palette.stroke || 'rgba(80,52,30,0.16)',
           strokeWidth: palette.strokeWidth || 1,
         }),
-        h('polygon', {
+        runtime.h('polygon', {
           points: points([raise(a, hh), raise(b, hh), raise(c, hh), raise(d, hh)]),
           fill: palette.top,
           stroke: palette.stroke || 'rgba(80,52,30,0.16)',
@@ -43,7 +50,7 @@
       )
     }
 
-    const PALETTE = {
+    export const PALETTE = {
       floorA: '#ddcaac',
       floorB: '#c9b18d',
       floorLine: '#b89f7c',
@@ -69,7 +76,7 @@
     }
 
     /** 角度 → objectBoundingBox 的渐变向量 */
-    function gradientVector(angle) {
+    export function gradientVector(angle) {
       const rad = (clampNumber(angle, 0, 360, 90) * Math.PI) / 180
       const dx = Math.cos(rad) / 2
       const dy = Math.sin(rad) / 2

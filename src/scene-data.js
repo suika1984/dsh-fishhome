@@ -1,3 +1,7 @@
+import * as __model from './model.js'
+const { SPOTS, clampNumber } = __model
+
+
     /* ======================================================================
      * 场景 / 背景 / 家具数据的加载与默认值
      * ==================================================================== */
@@ -9,7 +13,7 @@
      * 场景几何。由 data/maps/<map>/scene.json 决定；
      * 数据没加载（或加载失败）时用这里的默认值，保证画面不空。
      */
-    const DEFAULT_ROOM = {
+    export const DEFAULT_ROOM = {
       cols: 12,
       rows: 12,
       wallHeight: 280,
@@ -19,7 +23,7 @@
     }
 
     // 先占位，模块加载完会用 applyScene(null) 按 DEFAULT_ROOM 重新算一遍
-    const geom = {
+    export const geom = {
       canvasW: 1000,
       canvasH: 643,
       cols: 12,
@@ -32,11 +36,11 @@
       camera: { mode: 'fixed', windowW: 1000, windowH: 643, follow: 1 },
     }
 
-    const sceneRef = { value: null }
-    const bgRef = { value: null }
+    export const sceneRef = { value: null }
+    export const bgRef = { value: null }
 
     /** 相对路径解析：把 background.json 之类的引用拼到 scene.json 所在目录 */
-    function resolveDataPath(baseFile, relative) {
+    export function resolveDataPath(baseFile, relative) {
       if (typeof relative !== 'string' || relative === '') return baseFile
       if (relative.startsWith('/')) return relative.replace(/^\/+/, '')
       const baseDir = baseFile.includes('/') ? baseFile.slice(0, baseFile.lastIndexOf('/') + 1) : ''
@@ -49,7 +53,7 @@
       return out.join('/')
     }
 
-    function applyScene(scene) {
+    export function applyScene(scene) {
       const room = scene && typeof scene === 'object' && scene.room && typeof scene.room === 'object'
         ? scene.room
         : DEFAULT_ROOM
@@ -101,7 +105,7 @@
     applyScene(null)
 
     /** 背景三层：floor / wall_left / wall_right。数据缺失时用内置默认值。 */
-    const DEFAULT_BACKGROUND = {
+    export const DEFAULT_BACKGROUND = {
       layers: [
         {
           id: 'floor',
@@ -129,7 +133,7 @@
 
     bgRef.value = DEFAULT_BACKGROUND
 
-    function applyBackground(bg) {
+    export function applyBackground(bg) {
       if (!bg || typeof bg !== 'object' || !Array.isArray(bg.layers)) return bgRef.value
       const layers = bg.layers.filter((layer) => layer && typeof layer.id === 'string' &&
         (layer.kind === 'floor' || layer.kind === 'wall'))
@@ -146,7 +150,7 @@
      * 每一件由若干 part 组成，part 是排序单位：它带自己的 z、可见条件，
      * 以及「画什么」——preset（代码里的绘制函数）或 sprite（一张图）。
      */
-    const DEFAULT_FURNITURE = [
+    export const DEFAULT_FURNITURE = [
       { id: 'rug', parts: [{ id: 'body', preset: 'rug', z: 5 }] },
       {
         id: 'desk',
@@ -189,9 +193,9 @@
       { id: 'plant', parts: [{ id: 'body', preset: 'plant', z: 120 }] },
     ]
 
-    const furnitureRef = { value: DEFAULT_FURNITURE }
+    export const furnitureRef = { value: DEFAULT_FURNITURE }
 
-    function applyFurniture(defs) {
+    export function applyFurniture(defs) {
       if (!Array.isArray(defs)) return furnitureRef.value
       // 空数组是合法的（删掉最后一件家具），但「输入里全是坏数据」不能把场景清空
       if (defs.length === 0) {

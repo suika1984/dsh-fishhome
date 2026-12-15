@@ -29,6 +29,7 @@
           }
         }
         const t = (key, params) => makeTranslate(localeRef.value)(key, params)
+    runtime.t = t
         // remote 接通诊断：记下每条路的结果，__fhDebug().remoteProbe 能看到
         const remoteProbe = { direct: 'not-tried', sessionService: 'not-fired', inject: 'not-fired' }
         try {

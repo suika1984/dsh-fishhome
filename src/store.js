@@ -1,10 +1,20 @@
+import * as __env from './env.js'
+const { ROUTE, TICK_MS } = __env
+import * as __model from './model.js'
+const { normalizeHome } = __model
+import * as __model_offline from './model-offline.js'
+const { settleOffline } = __model_offline
+import * as __store_save from './store-save.js'
+const { fetchJson, loadCharacterActions, loadReplies, readSave, writeSave } = __store_save
+
+
     /* ======================================================================
      * 4. HomeStore 核心：状态、订阅、启动、时钟
      *    其余能力按职责挂在 store-scene / store-edit / store-view（见下）
      * ==================================================================== */
 
 
-    class HomeStore {
+    export class HomeStore {
       constructor() {
         this.home = null
         // DSH 会话活动（运行时，不存档）

@@ -1,3 +1,13 @@
+import * as __env from './env.js'
+const { LS_KEY, ROUTE } = __env
+import * as __model from './model.js'
+const { normalizeReplies } = __model
+import * as __scene_data from './scene-data.js'
+const { applyFurniture } = __scene_data
+import * as __store from './store.js'
+const { HomeStore } = __store
+
+
     /* ======================================================================
      * 存档适配 + 角色包载入（Host 文件优先，localStorage 兜底）
      * ==================================================================== */
@@ -6,7 +16,7 @@
      * 4. 存档适配：Host 文件优先，localStorage 兜底
      * ==================================================================== */
 
-    async function fetchJson(url, init) {
+    export async function fetchJson(url, init) {
       const controller = typeof AbortController === 'function' ? new AbortController() : null
       const timer = controller ? setTimeout(() => controller.abort(), 8000) : null
       try {
@@ -23,7 +33,7 @@
     }
 
     /** 载入小屋便条的回复表（data/replies.json）；拿不到就用空表 */
-    async function loadReplies() {
+    export async function loadReplies() {
       try {
         const payload = await fetchJson(`${ROUTE}/data/replies.json`)
         return normalizeReplies(payload)
@@ -32,7 +42,7 @@
       }
     }
 
-    async function readSave() {
+    export async function readSave() {
       try {
         const payload = await fetchJson(`${ROUTE}/api/state`)
         if (payload && payload.state) return payload.state
@@ -43,7 +53,7 @@
       return readLocalSave()
     }
 
-    function readLocalSave() {
+    export function readLocalSave() {
       try {
         const raw = window.localStorage.getItem(LS_KEY)
         if (!raw) return null
@@ -54,7 +64,7 @@
       }
     }
 
-    function writeLocalSave(home) {
+    export function writeLocalSave(home) {
       try {
         window.localStorage.setItem(LS_KEY, JSON.stringify(home))
       } catch {
@@ -66,7 +76,7 @@
  * 角色动作：优先读角色包里的 actions/ 目录（一个动作一个文件 + index.json），
  * 没有就退回整张 animations.json（老格式）。
  */
-async function loadCharacterActions(pack) {
+export async function loadCharacterActions(pack) {
   // 素材会被同名覆盖，用角色包版本号做缓存戳，换图后不用清浏览器缓存
   // 版本号做缓存戳，再叠一个时间戳：改完 actions/*.json 刷新面板就能生效，不必再 bump 版本
   const stamp = `${pack && typeof pack.version === 'string' && pack.version !== '' ? `?v=${encodeURIComponent(pack.version)}` : '?'}${pack && pack.version ? '&' : ''}t=${Math.floor(Date.now() / 60000)}`
@@ -117,7 +127,7 @@ async function loadCharacterActions(pack) {
   }
 }
 
-async function writeSave(home) {
+export async function writeSave(home) {
       writeLocalSave(home)
       try {
         const response = await fetch(`${ROUTE}/api/state`, {
@@ -136,15 +146,15 @@ async function writeSave(home) {
      * ==================================================================== */
 
     /** 素材图 rect 的指纹：同尺寸的多个 part（不同状态）视为一组 */
-    function spriteRectSignature(sprite) {
+    export function spriteRectSignature(sprite) {
       return Array.isArray(sprite && sprite.rect) ? sprite.rect.map(Number).join(",") : ""
     }
 
     /** 事件表的默认清单（scene.json 没写 events 时用） */
-    const EVENT_IDS = ['idle', 'read', 'work', 'window', 'play', 'stretch', 'snack', 'nap', 'sleep']
+    export const EVENT_IDS = ['idle', 'read', 'work', 'window', 'play', 'stretch', 'snack', 'nap', 'sleep']
 
     /** 深拷贝（场景数据都是纯 JSON，没有函数/循环引用） */
-    function cloneJson(value) {
+    export function cloneJson(value) {
       return value === undefined ? value : JSON.parse(JSON.stringify(value))
     }
 
@@ -152,7 +162,7 @@ async function writeSave(home) {
      * 去掉以 __ 开头的运行时字段（applyFurniture 会给家具打 __scene 标记）。
      * 写盘前必须剥掉，否则下次同步会把「只是被打过标记」的文件当成用户改过、永不覆盖。
      */
-    function stripRuntimeKeys(value) {
+    export function stripRuntimeKeys(value) {
       if (Array.isArray(value)) return value.map(stripRuntimeKeys)
       if (value && typeof value === 'object') {
         const out = {}

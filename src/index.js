@@ -1,10 +1,36 @@
+import { runtime } from './runtime.js'
+import * as __env from './env.js'
+const { NS, PANEL_ID } = __env
+import * as __locale from './locale.js'
+const { EN, ZH, localeRef, makeTranslate, readLocaleId } = __locale
+import * as __model from './model.js'
+const { BEHAVIORS, BEHAVIOR_BY_ID, WEIGHT_VOCAB, activityWeightMul, applyEvents, behaviorWeight, blendIndoorTemp, buildAnimationView, createHome, currentWeather, enterBehavior, fillText, matchReply, moonLitPath, moonPhase, moonPhaseKey, normalizeActivity, normalizeEvent, normalizeHome, normalizeReplies, outdoorComfortOf, outdoorTempOf, pickBehavior, pickSay, pushLog, refusalText, requestAccepted, setActivity, stepHome, swingPhaseOf, timeSnapshot, weatherCodeToId, weatherOf } = __model
+import * as __model_offline from './model-offline.js'
+const { settleOffline } = __model_offline
+import * as __scene_geom from './scene-geom.js'
+const { project } = __scene_geom
+import * as __scene_data from './scene-data.js'
+const { DEFAULT_FURNITURE, applyBackground, applyFurniture, applyScene, bgRef, furnitureRef, geom, resolveDataPath, sceneRef } = __scene_data
+import * as __store_save from './store-save.js'
+const { loadCharacterActions, loadReplies } = __store_save
+import * as __store from './store.js'
+const { HomeStore } = __store
+import * as __scene_light from './scene-light.js'
+const { localizeText } = __scene_light
+import * as __scene_parts from './scene-parts.js'
+const { SelectedBox, constellationsForSeason, furnitureItems, gardenBody, normalizeAnchor, normalizeControls, partOffsetTransform, partVisible, resolveAnchor, roomLightOn, spriteTransform } = __scene_parts
+import * as __scene_render from './scene-render.js'
+const { SceneSvg } = __scene_render
+import * as __ui from './ui.js'
+const { ActivityCard, EditorBar, EventForm, FishHomePanel, FishHomePanelView, SettingsBar, SidebarIcon, formatSpan, logText, wrapBubbleText } = __ui
+
     /* ======================================================================
      * 10. 插件入口
      * ==================================================================== */
 
-    const store = new HomeStore()
+    export const store = new HomeStore()
 
-    function readLocale(ctx) {
+    export function readLocale(ctx) {
       try {
         const snapshot = ctx.locale.getLocale()
         return readLocaleId(snapshot)
@@ -13,7 +39,7 @@
       }
     }
 
-    return {
+    export const plugin = {
       inject: ['slots'],
       apply(ctx) {
         localeRef.value = readLocale(ctx)

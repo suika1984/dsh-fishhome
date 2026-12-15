@@ -39,13 +39,12 @@ const MODULES = [
 'src/scene-light.js',
 'src/scene-parts.js',
 'src/scene-render.js',
+  'src/ui.js',
+  'src/index.js',
 ]
 
 /** 仍然拼接的片段：合并顺序即加载顺序。 */
-const ORDER = [
-  'src/ui.js',           // 面板组件
-  'src/index.js',        // 插件入口
-]
+const ORDER = []
 
 const normalizeEol = (text) => text.replace(/\r\n?/g, '\n')
 const read = (file) => normalizeEol(readFileSync(path.join(HERE, file), 'utf8')).replace(/\n$/, '')
@@ -78,11 +77,16 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
 ${moduleDestructure}
+    runtime.React = React
     runtime.h = h
     runtime.useState = useState
     runtime.useEffect = useEffect
+    runtime.useRef = useRef
+    runtime.useMemo = useMemo
     const BUILD_REV = __BUILD_REV__
+    runtime.BUILD_REV = BUILD_REV
 ${body}
+    return plugin
   },
 })
 `
@@ -103,4 +107,5 @@ try {
 } finally {
   try { unlinkSync(entryFile) } catch { /* ignore */ }
 }
+{ const outFile = path.join(HERE, 'client.js'); writeFileSync(outFile, `// build-rev: ${BUILD_REV}\n` + readFileSync(outFile, 'utf8')) }
 console.log('built client.js from', ORDER.length, 'fragments +', MODULES.length, 'modules')

@@ -1,3 +1,4 @@
+// build-rev: 490eb28d
 (() => {
   var __defProp = Object.defineProperty;
   var __export = (target, all) => {
@@ -2093,17 +2094,17 @@
     const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase));
     const side = info.waxing ? 1 : -1;
     const bulge = info.illumination < 0.5 ? 1 : -1;
-    const points4 = [];
+    const points5 = [];
     for (let i = 0; i <= N; i += 1) {
       const t = -Math.PI / 2 + Math.PI * i / N;
-      points4.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
+      points5.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
     }
     for (let i = N; i >= 0; i -= 1) {
       const t = -Math.PI / 2 + Math.PI * i / N;
       const dy = Math.sin(t);
-      points4.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
+      points5.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
     }
-    return `M${points4.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
+    return `M${points5.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
   }
   function daylight(hour) {
     const x = (hour - 6) / 12;
@@ -2111,11 +2112,11 @@
     return Math.sin(Math.PI * x);
   }
   function sleepiness(hour) {
-    const h = (hour % 24 + 24) % 24;
-    if (h < 5) return 1;
-    if (h < 7) return 0.55 - (h - 5) * 0.15;
-    if (h < 21) return 0.08;
-    if (h < 23) return 0.35 + (h - 21) * 0.2;
+    const h2 = (hour % 24 + 24) % 24;
+    if (h2 < 5) return 1;
+    if (h2 < 7) return 0.55 - (h2 - 5) * 0.15;
+    if (h2 < 21) return 0.08;
+    if (h2 < 23) return 0.35 + (h2 - 21) * 0.2;
     return 0.95;
   }
   var WEEKDAYS_ZH = ["\u65E5", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
@@ -2233,11 +2234,11 @@
   var BEHAVIORS = [];
   var BEHAVIOR_BY_ID = /* @__PURE__ */ Object.create(null);
   function mealSlotOf(hour) {
-    const h = Number(hour);
-    if (!Number.isFinite(h)) return null;
-    if (h >= 7 && h < 9) return "breakfast";
-    if (h >= 11 && h < 13.5) return "lunch";
-    if (h >= 17 && h < 19.5) return "dinner";
+    const h2 = Number(hour);
+    if (!Number.isFinite(h2)) return null;
+    if (h2 >= 7 && h2 < 9) return "breakfast";
+    if (h2 >= 11 && h2 < 13.5) return "lunch";
+    if (h2 >= 17 && h2 < 19.5) return "dinner";
     return null;
   }
   var WEIGHT_VOCAB = {
@@ -2258,19 +2259,19 @@
     dinner: (c, clock) => mealSlotOf(clock.hour) === "dinner",
     // 饭点：早 7~9、午 11~13:30、晚 17~19:30
     mealWindow: (c, clock) => {
-      const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
-      return h >= 7 && h < 9 || h >= 11 && h < 13.5 || h >= 17 && h < 19.5;
+      const h2 = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
+      return h2 >= 7 && h2 < 9 || h2 >= 11 && h2 < 13.5 || h2 >= 17 && h2 < 19.5;
     },
     // 非饭点 + 有点饿（饱腹 40~62）→ 适合吃零食，别硬等到饭点
     offMealPeckish: (c, clock) => {
-      const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
-      const inWindow = h >= 7 && h < 9 || h >= 11 && h < 13.5 || h >= 17 && h < 19.5;
+      const h2 = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
+      const inWindow = h2 >= 7 && h2 < 9 || h2 >= 11 && h2 < 13.5 || h2 >= 17 && h2 < 19.5;
       return !inWindow && c.satiety >= 35 && c.satiety < 62;
     },
     // 饭点 + 七八分饱 → 也优先去吃（不用饿到很低）
     mealWindowPeckish: (c, clock) => {
-      const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
-      const inWindow = h >= 7 && h < 9 || h >= 11 && h < 13.5 || h >= 17 && h < 19.5;
+      const h2 = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
+      const inWindow = h2 >= 7 && h2 < 9 || h2 >= 11 && h2 < 13.5 || h2 >= 17 && h2 < 19.5;
       return inWindow && c.satiety < 85;
     },
     moodLow: (c) => c.mood < 60,
@@ -3133,9 +3134,9 @@
     let dayMs = 0;
     const step = 15 * 60 * 1e3;
     for (let t = startAt; t < now; t += step) {
-      const h = new Date(t).getHours();
+      const h2 = new Date(t).getHours();
       const span = Math.min(step, now - t);
-      if (h >= 22 || h < 6) nightMs += span;
+      if (h2 >= 22 || h2 < 6) nightMs += span;
       else dayMs += span;
     }
     const nightHours = nightMs / 36e5;
@@ -6600,7 +6601,7 @@
   function anchorPointOnPart(part, pivotX, fx, fy) {
     const sprite = part && part.sprite ? part.sprite : {};
     const rect = Array.isArray(sprite.rect) ? sprite.rect.map(Number) : [0, 0, 100, 100];
-    const [x, y, w, h] = rect;
+    const [x, y, w, h2] = rect;
     const projNow = geom6 && geom6.kx ? geom6.ky / geom6.kx : 0.375;
     const attach = typeof sprite.attach === "string" ? sprite.attach.toLowerCase() : "";
     const manualSkew = sprite.skew !== void 0 && sprite.skew !== null ? Number(sprite.skew) : NaN;
@@ -6610,14 +6611,14 @@
     const fxv = Number.isFinite(Number(fx)) ? Number(fx) : 0.5;
     const fyv = Number.isFinite(Number(fy)) ? Number(fy) : 0.92;
     const lx = w * fxv;
-    const ly = h * fyv;
+    const ly = h2 * fyv;
     const anchorX = flip ? x + w : x;
     const compensate = Number.isFinite(pivotX) ? tan * (anchorX - pivotX) : 0;
     let sx = flip ? x + w - lx : x + lx;
     let sy = y + compensate + ly + tan * lx;
     if (rotate !== 0) {
       const px = x + w / 2;
-      const py = y + (sprite.pivot === "center" ? h / 2 : h);
+      const py = y + (sprite.pivot === "center" ? h2 / 2 : h2);
       const rad = rotate * Math.PI / 180;
       const dx = sx - px;
       const dy = sy - py;
@@ -6903,10 +6904,10 @@
         if (follow && typeof follow === "object" && typeof follow.of === "string" && followMap[follow.of]) {
           const base = followMap[follow.of];
           const w = Number(part.sprite.rect && part.sprite.rect[2]) || Number(base[2]);
-          const h = Number(part.sprite.rect && part.sprite.rect[3]) || Number(base[3]);
+          const h2 = Number(part.sprite.rect && part.sprite.rect[3]) || Number(base[3]);
           const x = base[0] + (Number(follow.x) || 0) * base[2] - w / 2;
-          const y = base[1] + (Number(follow.y) || 0) * base[3] - h;
-          part.sprite = { ...part.sprite, rect: [x, y, w, h] };
+          const y = base[1] + (Number(follow.y) || 0) * base[3] - h2;
+          part.sprite = { ...part.sprite, rect: [x, y, w, h2] };
         }
         followMap[part.id] = part.sprite.rect;
       }
@@ -7144,2457 +7145,2532 @@
     );
   }
 
+  // src/ui.js
+  var ui_exports = {};
+  __export(ui_exports, {
+    ActivityCard: () => ActivityCard,
+    BoundaryBase: () => BoundaryBase,
+    CharacterNode: () => CharacterNode,
+    CharacterSprite: () => CharacterSprite,
+    Chip: () => Chip,
+    EditorBar: () => EditorBar,
+    ErrorView: () => ErrorView,
+    EventForm: () => EventForm,
+    FishHomePanel: () => FishHomePanel,
+    FishHomePanelView: () => FishHomePanelView,
+    HeaderActions: () => HeaderActions,
+    LoadingView: () => LoadingView,
+    LogCard: () => LogCard,
+    Meter: () => Meter,
+    NeedsCard: () => NeedsCard,
+    PanelBoundary: () => PanelBoundary,
+    RoomStage: () => RoomStage,
+    SettingsBar: () => SettingsBar,
+    SidebarIcon: () => SidebarIcon,
+    StatusCard: () => StatusCard,
+    cloneEvent: () => cloneEvent,
+    energyTier: () => energyTier,
+    formatLogTime: () => formatLogTime,
+    formatSpan: () => formatSpan,
+    logText: () => logText,
+    moodTier: () => moodTier,
+    outdoorSuffix: () => outdoorSuffix,
+    prefersReducedMotion: () => prefersReducedMotion,
+    rasterizeSceneSvg: () => rasterizeSceneSvg,
+    reduceMotionCache: () => reduceMotionCache,
+    satietyTier: () => satietyTier,
+    useNow: () => useNow,
+    wrapBubbleText: () => wrapBubbleText
+  });
+  var { LS_KEY: LS_KEY5, TIRED_ENERGY: TIRED_ENERGY3 } = env_exports;
+  var { localeRef: localeRef6 } = locale_exports;
+  var { CSS: CSS3 } = styles_exports;
+  var { ANIM_TAGS: ANIM_TAGS3, BEHAVIORS: BEHAVIORS5, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4, SPOTS: SPOTS6, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, WEIGHT_VOCAB: WEIGHT_VOCAB3, behaviorByKey: behaviorByKey6, behaviorKind: behaviorKind5, clamp01: clamp014, currentWeather: currentWeather5, daylight: daylight5, defaultBehavior: defaultBehavior6, eventIdMatches: eventIdMatches5, fillText: fillText4, moonPhase: moonPhase4, moonPhaseKey: moonPhaseKey3, pad2: pad23, swingPhaseOf: swingPhaseOf4, swingState: swingState4, timeSnapshot: timeSnapshot5 } = model_exports;
+  var { points: points4, project: project6 } = scene_geom_exports;
+  var { furnitureRef: furnitureRef7, geom: geom8, sceneRef: sceneRef6 } = scene_data_exports;
+  var { localizeText: localizeText2 } = scene_light_exports;
+  var { Placeholder: Placeholder2, curtainLightFactor: curtainLightFactor3, normalizeControls: normalizeControls2, roomLightState: roomLightState3 } = scene_parts_exports;
+  var { SceneSvg: SceneSvg2 } = scene_render_exports;
+  var h = (...args) => runtime.h(...args);
+  function useNow(intervalMs) {
+    const [now, setNow] = runtime.useState(Date.now());
+    runtime.useEffect(() => {
+      const timer = setInterval(() => setNow(Date.now()), intervalMs);
+      return () => clearInterval(timer);
+    }, [intervalMs]);
+    return now;
+  }
+  var reduceMotionCache = null;
+  function prefersReducedMotion() {
+    if (reduceMotionCache !== null) return reduceMotionCache;
+    try {
+      reduceMotionCache = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
+    } catch {
+      reduceMotionCache = false;
+    }
+    return reduceMotionCache;
+  }
+  function CharacterSprite(props) {
+    const { view } = props;
+    const frames = view.frames;
+    const groupSize = Number(view.groupSize) > 1 ? Math.round(Number(view.groupSize)) : 1;
+    const groups = Math.max(1, Math.floor(frames.length / groupSize));
+    const [index, setIndex] = runtime.useState(() => {
+      if (!view.randomStart) return 0;
+      const g = Math.floor(Math.random() * groups);
+      return g * groupSize;
+    });
+    runtime.useEffect(() => {
+      setIndex(0);
+    }, [view.key]);
+    runtime.useEffect(() => {
+      swingState4.frameIndex = index % Math.max(1, frames.length);
+      const frame2 = frames[index % frames.length];
+      if (view.hold || frames.length <= 1) return void 0;
+      const timer = setTimeout(() => {
+        setIndex((current) => {
+          const base = groupSize > 1 ? Math.floor(current / groupSize) * groupSize : 0;
+          const span = groupSize > 1 ? groupSize : frames.length;
+          return base + (current - base + 1) % span;
+        });
+      }, frame2.ms);
+      return () => clearTimeout(timer);
+    }, [index, view.key, frames]);
+    const frame = frames[index % frames.length];
+    const cell = view.cell || frame.rect;
+    const sceneOverride = sceneRef6.value && Number.isFinite(sceneRef6.value.characterHeight) ? Number(sceneRef6.value.characterHeight) : 0;
+    const sceneScale = sceneRef6.value && Number.isFinite(sceneRef6.value.characterScale) && Number(sceneRef6.value.characterScale) > 0 ? Number(sceneRef6.value.characterScale) : 1;
+    const charHeight = (sceneOverride > 0 ? sceneOverride : (geom8.wall || 280) * 0.62) * sceneScale;
+    const baseHeight = charHeight * (Number(view.scale) > 0 ? Number(view.scale) : 1);
+    const height = baseHeight - (Number(frame.squash) > 0 ? Number(frame.squash) : 0);
+    const width = height * (cell.w / cell.h);
+    const bubble = view.bubble;
+    const bubbleSize = bubble ? Math.max(24, Number(bubble.size) || 120) : 0;
+    const bubbleW = bubbleSize;
+    const bubbleH = bubble ? bubbleSize * (Number(bubble.aspect) || 0.8) : 0;
+    const breathe = prefersReducedMotion() ? null : h("animateTransform", {
+      attributeName: "transform",
+      type: "scale",
+      values: "1 1; 1 1.025; 1 1",
+      keyTimes: "0;0.5;1",
+      calcMode: "spline",
+      keySplines: "0.42 0 0.58 1;0.42 0 0.58 1",
+      dur: "2s",
+      repeatCount: "indefinite"
+    });
+    return h(
+      "g",
+      { className: "fh-sprite-breathe" },
+      breathe,
+      h(
+        "svg",
+        {
+          x: -width / 2,
+          y: -height,
+          width,
+          height,
+          viewBox: `${frame.rect.x} ${frame.rect.y} ${frame.rect.w} ${frame.rect.h}`,
+          preserveAspectRatio: "none",
+          overflow: "hidden"
+        },
+        h("image", {
+          href: frame.url,
+          x: 0,
+          y: 0,
+          width: frame.sheet.w,
+          height: frame.sheet.h,
+          preserveAspectRatio: "none"
+        })
+      ),
+      bubble ? h("image", {
+        className: "fh-thought-bubble",
+        href: bubble.url,
+        x: (Number(bubble.dx) || 0) - bubbleW / 2,
+        y: -height - (Number(bubble.dy) || 0) - bubbleH * 0.35,
+        width: bubbleW,
+        height: bubbleH,
+        preserveAspectRatio: "none"
+      }) : null
+    );
+  }
+  function CharacterNode(props) {
+    const { home, views, now, t, anchor } = props;
+    const character = home.character;
+    const behavior = behaviorByKey6(character.behaviorId, home.world && home.world.map) || defaultBehavior6(home.world && home.world.map);
+    const spot = SPOTS6[behavior.spot] || SPOTS6.center;
+    const emote = character.emote && character.emote.until > now ? character.emote : null;
+    const sleeping = !emote && (eventIdMatches5("sleep", character.behaviorId || "") || eventIdMatches5("nap", character.behaviorId || ""));
+    const targetX = anchor ? anchor.x : project6(spot.fx, spot.fy)[0];
+    const targetY = anchor ? anchor.y : project6(spot.fx, spot.fy)[1];
+    const [place, setPlace] = runtime.useState({ x: targetX, y: targetY });
+    const [visible, setVisible] = runtime.useState(true);
+    const placeRef = runtime.useRef({ x: targetX, y: targetY });
+    runtime.useEffect(() => {
+      const last = placeRef.current;
+      if (Math.abs(last.x - targetX) < 0.5 && Math.abs(last.y - targetY) < 0.5) return void 0;
+      setVisible(false);
+      const timer = setTimeout(() => {
+        placeRef.current = { x: targetX, y: targetY };
+        setPlace({ x: targetX, y: targetY });
+        setVisible(true);
+      }, 460);
+      return () => clearTimeout(timer);
+    }, [targetX, targetY]);
+    const sayRaw = character.say && character.say.until > now ? character.say : null;
+    const sayText = sayRaw ? typeof sayRaw.text === "string" && sayRaw.text !== "" ? sayRaw.text : sayRaw.code && typeof t === "function" ? t(`say.${sayRaw.code}`) : "" : "";
+    const say = sayText ? { text: sayText } : null;
+    const lean = character.lean && character.lean.until > now ? character.lean : null;
+    const anchorTag = anchor && anchor.animation ? anchor.animation : null;
+    let tag = emote ? emote.tag : behavior.anim && views[behavior.anim] ? behavior.anim : anchorTag || behavior.anim;
+    if (!emote && !anchorTag && home.character.energy < TIRED_ENERGY3 && views[`${tag}_tired`]) {
+      tag = `${tag}_tired`;
+    }
+    const view = views[tag] || views.idle;
+    const swingElapsed = home && home.character ? Date.now() - Number(home.character.since) : 0;
+    const __curBeh = home && home.character ? behaviorByKey6(home.character.behaviorId, home.world && home.world.map) : null;
+    const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS3;
+    const seatedForSwing = !!(home && home.character && __curBeh && __curBeh.composite === true && Number.isFinite(swingElapsed) && swingElapsed >= __compDelay);
+    const blankCharacter = String(view && view.key || "") === "blank" || seatedForSwing;
+    const characterNode = view && !blankCharacter ? h(CharacterSprite, { view }) : blankCharacter ? null : h(Placeholder2, {
+      rect: [-45, -135, 90, 135],
+      label: home.characterName || "character",
+      note: "\u7F3A\u89D2\u8272\u56FE"
+    });
+    if (sleeping && !anchor) return null;
+    const x = place.x;
+    const y = place.y;
+    return h(
+      "g",
+      {
+        className: "fh-character",
+        "data-period": home.world.period,
+        "data-fade": visible ? "in" : "out",
+        style: { transform: `translate(${x}px, ${y}px)`, opacity: visible ? 1 : 0 }
+      },
+      h(
+        "g",
+        { className: "fh-character-body" },
+        h("ellipse", {
+          className: "fh-character-shadow",
+          cx: 0,
+          cy: 0,
+          rx: (geom8.wall || 280) * 0.09,
+          ry: (geom8.wall || 280) * 0.024,
+          fill: "url(#fh-shadow)"
+        }),
+        // 偏头：每次点互动物重挂一次，动画才会重新播
+        h(
+          "g",
+          {
+            key: lean ? `lean-${lean.until}` : "rest",
+            className: lean ? "fh-character-peek" : void 0,
+            "data-dir": lean ? String(lean.dir) : void 0
+          },
+          // 朝向：左向的锚点把立绘水平镜像（正面立绘看不出，换侧身素材后生效）
+          h("g", { className: "fh-facing-flip", transform: anchor && /left/i.test(String(anchor.facing)) ? "scale(-1, 1)" : void 0 }, characterNode)
+        )
+      ),
+      // 气泡：贴着角色头顶，宽度按字数估
+      say ? (() => {
+        const text = fillText4(String(say.text), home);
+        const fontSize = 18;
+        const lineHeight = 26;
+        const padX = 16;
+        const padY = 10;
+        const wrapped = wrapBubbleText(text, { fontSize, maxWidth: 250, maxLines: 3 });
+        const boxW = Math.max(90, Math.min(282, wrapped.width + padX * 2));
+        const boxH = wrapped.lines.length * lineHeight + padY * 2;
+        const bubbleScale = sceneRef6.value && Number.isFinite(sceneRef6.value.characterScale) && Number(sceneRef6.value.characterScale) > 0 ? Number(sceneRef6.value.characterScale) : 1;
+        const top = -Math.round((sceneRef6.value && Number.isFinite(sceneRef6.value.characterHeight) ? sceneRef6.value.characterHeight : (geom8.wall || 280) * 0.62) * bubbleScale) - 18 - boxH;
+        return h(
+          "g",
+          { className: "fh-say", pointerEvents: "none" },
+          h("rect", {
+            x: -boxW / 2,
+            y: top,
+            width: boxW,
+            height: boxH,
+            rx: 14,
+            fill: "#fffdf7",
+            stroke: "#c9a882",
+            strokeWidth: 2
+          }),
+          h("polygon", {
+            points: `-7,${top + boxH} 7,${top + boxH} 0,${top + boxH + 10}`,
+            fill: "#fffdf7",
+            stroke: "#c9a882",
+            strokeWidth: 2
+          }),
+          h("text", {
+            x: 0,
+            y: top + padY + fontSize,
+            textAnchor: "middle",
+            fontSize,
+            fill: "#5b4636"
+          }, wrapped.lines.map((line, index) => h("tspan", {
+            key: index,
+            x: 0,
+            dy: index === 0 ? 0 : lineHeight
+          }, line)))
+        );
+      })() : null
+    );
+  }
+  function wrapBubbleText(text, options) {
+    const config = options || {};
+    const fontSize = Number(config.fontSize) > 0 ? Number(config.fontSize) : 18;
+    const maxWidth = Number(config.maxWidth) > 0 ? Number(config.maxWidth) : 250;
+    const maxLines = Number(config.maxLines) > 0 ? Number(config.maxLines) : 3;
+    const charWidth = (ch) => {
+      const code = ch.codePointAt(0);
+      if (code >= 11904) return fontSize;
+      if (ch === " ") return fontSize * 0.3;
+      if (/[iIl1.,'!|:;]/.test(ch)) return fontSize * 0.32;
+      if (/[A-Z0-9]/.test(ch)) return fontSize * 0.64;
+      return fontSize * 0.54;
+    };
+    const widthOf = (line2) => {
+      let width2 = 0;
+      for (const ch of line2) width2 += charWidth(ch);
+      return width2;
+    };
+    const source = typeof text === "string" ? text : "";
+    const lines = [];
+    let line = "";
+    let width = 0;
+    const push = (value) => lines.push(value.replace(/^\s+/, "").replace(/\s+$/, ""));
+    for (const ch of source) {
+      if (ch === "\n") {
+        push(line);
+        line = "";
+        width = 0;
+        continue;
+      }
+      const w = charWidth(ch);
+      if (width + w > maxWidth && line !== "") {
+        push(line);
+        line = "";
+        width = 0;
+      }
+      line += ch;
+      width += w;
+    }
+    if (line !== "") push(line);
+    if (lines.length === 0) lines.push("");
+    const truncated = lines.length > maxLines;
+    const kept = truncated ? lines.slice(0, maxLines) : lines;
+    if (truncated) {
+      const last = kept[kept.length - 1];
+      kept[kept.length - 1] = last.length > 1 ? `${last.slice(0, -1)}\u2026` : "\u2026";
+    }
+    const boxWidth = Math.max(...kept.map((item) => widthOf(item)));
+    return { lines: kept, width: boxWidth, truncated };
+  }
+  function RoomStage(props) {
+    const { home, views, now, t, actions, edit, onSelect, onDragStart, onResizeStart, zoom, sceneKey } = props;
+    const clock = timeSnapshot5(new Date(now), localeRef6.value);
+    const roomLit = roomLightState3(home, clock);
+    const worldProps = home.world.props || {};
+    const curtainFactor = curtainLightFactor3(worldProps);
+    const daylightEff = clock.daylight * curtainFactor;
+    const ambientAlpha = (0.01 + (1 - daylightEff) * 0.14) * (roomLit ? 0.4 : 1);
+    return h(
+      "div",
+      {
+        className: "fh-stage",
+        "data-period": home.world.period,
+        "data-season": home.world.season || "",
+        // 注意：要看的是「当前正在看的房间」，不是她所在的房间，否则切到花园看也不会变色
+        "data-map": sceneRef6.value && sceneRef6.value.id || home.world.map || "",
+        "data-room-light": roomLit ? "on" : "off",
+        "data-edit": edit && edit.on ? "on" : "off",
+        style: {
+          aspectRatio: (() => {
+            if (zoom === "fit") return `${geom8.canvasW} / ${geom8.canvasH}`;
+            const z = Number(zoom);
+            const k = Number.isFinite(z) && z > 0 ? z : 1;
+            const w = Math.min(geom8.canvasW, (geom8.camera && geom8.camera.windowW ? geom8.camera.windowW : geom8.canvasW) / k);
+            const h2 = Math.min(geom8.canvasH, (geom8.camera && geom8.camera.windowH ? geom8.camera.windowH : geom8.canvasH) / k);
+            return `${w} / ${h2}`;
+          })(),
+          "--fh-ambient-alpha": ambientAlpha.toFixed(3)
+        }
+      },
+      h(SceneSvg2, {
+        // 切房间时强制重挂载：万一家具数据换了而某类节点没被 diff 掉（残留旧房间的窗），
+        // 重建整棵场景树最稳；代价只是切场景那一下动画从头开始。
+        key: sceneKey || "scene",
+        home,
+        views,
+        t,
+        now,
+        onProp: (target) => actions.interact(target),
+        onScene: (id) => actions.gotoScene && actions.gotoScene(id),
+        zoom,
+        onToggle: (key) => actions.toggle(key),
+        edit,
+        onSelect,
+        onDragStart,
+        onResizeStart
+      }),
+      h(
+        "div",
+        { className: "fh-room-badge" },
+        h("span", { className: "fh-room-name" }, home.roomName || t("room.title", { name: home.characterName })),
+        h("span", { className: "fh-room-meta" }, `${clock.clock} \xB7 ${t(`season.${home.world.season}`)} ${home.world.temperature}\xB0${outdoorSuffix(home)}`)
+      ),
+      h(
+        "div",
+        { className: "fh-room-actions" },
+        h("button", { type: "button", className: "fh-room-action", onClick: () => actions.interact("pat") }, t("action.pat")),
+        h("button", { type: "button", className: "fh-room-action", onClick: () => actions.openCharacter() }, t("action.character"))
+      )
+    );
+  }
+  function Chip(props) {
+    const { children, tone } = props;
+    return h("span", { className: `fh-chip${tone ? ` fh-chip-${tone}` : ""}` }, children);
+  }
+  function Meter(props) {
+    const { label, value, hint, icon, tone, kind } = props;
+    const rounded = Math.round(value);
+    return h(
+      "div",
+      { className: `fh-meter${kind ? ` fh-meter-kind-${kind}` : ""}${tone ? ` fh-meter-${tone}` : ""}` },
+      h(
+        "div",
+        { className: "fh-meter-head" },
+        h("span", { className: "fh-meter-label" }, icon ? h("span", { className: "fh-meter-icon" }, icon) : null, label),
+        h("span", { className: "fh-meter-value" }, `${rounded}`)
+      ),
+      h("div", {
+        className: "fh-meter-track",
+        role: "progressbar",
+        "aria-valuemin": 0,
+        "aria-valuemax": 100,
+        "aria-valuenow": rounded,
+        "aria-label": label
+      }, h("div", { className: "fh-meter-fill", style: { width: `${Math.max(2, rounded)}%` } })),
+      hint ? h("p", { className: "fh-meter-hint" }, hint) : null
+    );
+  }
+  function StatusCard(props) {
+    const { home, now, t } = props;
+    const character = home.character;
+    const behavior = behaviorByKey6(character.behaviorId, home.world && home.world.map) || defaultBehavior6(home.world && home.world.map);
+    const total = Math.max(1, character.until - character.since);
+    const elapsed = clamp014((now - character.since) / total);
+    const sleeping = eventIdMatches5("sleep", character.behaviorId || "") || eventIdMatches5("nap", character.behaviorId || "");
+    const remain = Math.max(0, Math.ceil((character.until - now) / 1e3));
+    return h(
+      "section",
+      { className: "fh-card" },
+      h(
+        "header",
+        { className: "fh-card-head" },
+        h("span", null, h("span", { className: "fh-card-icon" }, "\u23F0"), t("status.title")),
+        h("span", { className: "fh-muted" }, t("status.remain", { seconds: remain }))
+      ),
+      h(
+        "div",
+        { className: "fh-nowline" },
+        h("span", { className: `fh-dot${sleeping ? " fh-dot-sleep" : ""}` }),
+        h("span", { className: "fh-now" }, t(`behavior.${behavior.id}`))
+      ),
+      h("p", { className: "fh-flavor" }, t(`flavor.${behavior.id}`)),
+      h(
+        "div",
+        { className: "fh-progress" },
+        h("div", { className: "fh-progress-fill", style: { width: `${Math.round(elapsed * 100)}%` } })
+      )
+    );
+  }
+  function NeedsCard(props) {
+    const { home, t } = props;
+    const character = home.character;
+    return h(
+      "section",
+      { className: "fh-card" },
+      h(
+        "header",
+        { className: "fh-card-head" },
+        h("span", null, fillText4(t("needs.title"), home)),
+        h("span", { className: "fh-muted" }, t("needs.day", { days: home.stats.daysLived }))
+      ),
+      h(Meter, { icon: "\u26A1", kind: "energy", tone: energyTier(character.energy), label: t("needs.energy"), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
+      h(Meter, { icon: "\u{1F35A}", kind: "satiety", tone: satietyTier(character.satiety), label: t("needs.satiety"), value: character.satiety, hint: t(`needs.satietyHint.${satietyTier(character.satiety)}`) }),
+      h(Meter, { icon: "\u{1F499}", kind: "mood", tone: moodTier(character.mood), label: t("needs.mood"), value: character.mood, hint: t(`needs.moodHint.${moodTier(character.mood)}`) })
+    );
+  }
+  function ActivityCard(props) {
+    const { t, activity, home, now } = props;
+    const [note, setNote] = runtime.useState("");
+    const [tip, setTip] = runtime.useState("");
+    if (!activity) return null;
+    const running = Number(activity.running) || 0;
+    const counters = activity.counters || {};
+    const rawRecent = Array.isArray(activity.recent) ? activity.recent.slice(-8).reverse() : [];
+    const recent = [];
+    for (const item of rawRecent) {
+      const key = `${item.kind}|${item.detail || ""}`;
+      const found = recent.find((row) => row.key === key);
+      if (found) {
+        found.count += 1;
+        continue;
+      }
+      if (recent.length >= 3) continue;
+      recent.push({ key, kind: item.kind, detail: item.detail, at: item.at, count: 1 });
+    }
+    const time = (at) => {
+      const date = new Date(Number(at) || now);
+      return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    };
+    return h(
+      "section",
+      { className: "fh-card fh-activity" },
+      h(
+        "header",
+        { className: "fh-card-head" },
+        h("span", null, t("activity.title")),
+        h("span", { className: `fh-activity-dot${running > 0 ? " is-on" : ""}` }),
+        h("span", { className: "fh-muted" }, running > 0 ? t("activity.busy", { count: running }) : t("activity.idle"))
+      ),
+      h("p", { className: "fh-flavor" }, fillText4(t(running > 0 ? "activity.hintBusy" : "activity.hintIdle"), home)),
+      h(
+        "div",
+        { className: "fh-activity-stats" },
+        h("span", null, t("activity.tools"), h("b", null, String(Number(counters.tools) || 0))),
+        h("span", null, t("activity.messages"), h("b", null, String(Number(counters.messages) || 0))),
+        h("span", null, t("activity.errors"), h("b", null, String(Number(counters.errors) || 0)))
+      ),
+      // 跟她说一句：预览模式只在屋子里说，inject 模式会送进当前会话
+      props.onNote ? h(
+        "div",
+        { className: "fh-note" },
+        h("input", {
+          type: "text",
+          className: "fh-input fh-input-text fh-note-input",
+          value: note,
+          maxLength: 200,
+          placeholder: t("activity.notePlaceholder"),
+          onChange: (event) => setNote(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            const text = note.trim();
+            if (text === "") return;
+            setNote("");
+            void props.onNote(text).then((result) => {
+              if (!result) return setTip("");
+              if (result.delivered) return setTip(t("activity.noteSent"));
+              setTip(result.ok ? "" : result.error || "");
+            });
+          }
+        }),
+        h("button", {
+          type: "button",
+          className: "fh-toggle fh-note-send",
+          disabled: note.trim() === "",
+          onClick: () => {
+            const text = note.trim();
+            if (text === "") return;
+            setNote("");
+            void props.onNote(text).then((result) => setTip(result && result.ok ? "" : result && result.error || ""));
+          }
+        }, t("activity.noteSend"))
+      ) : null,
+      props.onNote ? h(
+        "p",
+        { className: "fh-note-hint" },
+        t((props.canDeliver !== void 0 ? props.canDeliver : !!(activity.notes && activity.notes.mode === "inject")) ? "activity.noteInject" : "activity.notePreview"),
+        activity.notes && activity.notes.mode === "inject" ? ` \xB7 ${activity.notes.targetFresh ? t("activity.noteTarget", { target: activity.notes.target }) : t("activity.noteNoTarget")}` : null,
+        activity.notes && activity.notes.pending > 0 ? ` \xB7 ${t("activity.notePending", { count: activity.notes.pending })}` : null,
+        tip ? ` \xB7 ${tip}` : null
+      ) : null,
+      recent.length > 0 ? h(
+        "ul",
+        { className: "fh-activity-list" },
+        recent.map((item) => h(
+          "li",
+          { key: item.key },
+          h("span", { className: "fh-activity-time" }, time(item.at)),
+          h("span", null, t(`activity.kind.${item.kind}`)),
+          item.detail ? h("span", { className: "fh-muted" }, item.detail) : null,
+          item.count > 1 ? h("span", { className: "fh-activity-count" }, `\xD7${item.count}`) : null
+        ))
+      ) : null
+    );
+  }
+  function energyTier(v) {
+    return v < 30 ? "low" : v < 65 ? "mid" : "high";
+  }
+  function satietyTier(v) {
+    return v < 30 ? "low" : v < 65 ? "mid" : "high";
+  }
+  function moodTier(v) {
+    return v < 35 ? "low" : v < 70 ? "mid" : "high";
+  }
+  function LogCard(props) {
+    const { home, t } = props;
+    const entries = home.log.slice(0, 40);
+    return h(
+      "section",
+      { className: "fh-card fh-card-log" },
+      h(
+        "header",
+        { className: "fh-card-head" },
+        h("span", null, t("log.title")),
+        h("span", { className: "fh-muted" }, t("log.count", { count: home.log.length }))
+      ),
+      entries.length === 0 ? h("p", { className: "fh-empty" }, t("log.empty")) : h(
+        "ul",
+        { className: "fh-log" },
+        entries.map((entry) => h(
+          "li",
+          { key: `${entry.at}-${entry.code}-${entry.at % 997}`, className: "fh-log-row" },
+          h("span", { className: "fh-log-time" }, formatLogTime(entry.at)),
+          h("span", { className: "fh-log-text" }, fillText4(logText(t, entry), home))
+        ))
+      )
+    );
+  }
+  function formatLogTime(at) {
+    const date = new Date(at);
+    return `${pad23(date.getHours())}:${pad23(date.getMinutes())}`;
+  }
+  function logText(t, entry) {
+    switch (entry.code) {
+      case "offline": {
+        const minutes = entry.arg && Number.isFinite(entry.arg.minutes) ? entry.arg.minutes : 0;
+        return t("log.offline", { span: formatSpan(t, minutes) });
+      }
+      case "read":
+        return t("log.read");
+      case "work":
+        return t("log.work");
+      case "window":
+        return t("log.window");
+      case "hungryWake":
+        return t("log.hungryWake");
+      case "meal":
+        return t("log.meal");
+      case "tea":
+        return t("log.tea");
+      case "swing":
+        return t("behavior.swing");
+      case "stargaze":
+        return t("log.stargaze");
+      case "play":
+        return t("log.play");
+      case "snack":
+        return t("log.snack");
+      case "nap":
+        return t("log.nap");
+      case "sleep":
+        return t("log.sleep");
+      case "dream": {
+        const variant = entry.arg && typeof entry.arg.variant === "string" ? entry.arg.variant : "sweet";
+        return t(`log.dream.${variant}`);
+      }
+      case "alarm": {
+        const snoozed = entry.arg && entry.arg.snoozed === true;
+        return t(snoozed ? "log.alarm.snooze" : "log.alarm");
+      }
+      case "wake":
+        return t("log.wake");
+      case "goBedroom":
+        return t("log.goBedroom");
+      case "backHere":
+        return t("log.backHere");
+      case "roomOut": {
+        const mapId2 = entry.arg && typeof entry.arg.map === "string" ? entry.arg.map : "";
+        const roomName = mapId2 ? t(`map.${mapId2}`) : "";
+        return t("log.roomOut", { room: roomName });
+      }
+      case "pat":
+        return t("log.pat");
+      case "boot":
+        return t("log.boot");
+      case "deskLampOn":
+        return t("log.deskLampOn");
+      case "deskLampOff":
+        return t("log.deskLampOff");
+      case "bedLampOn":
+        return t("log.bedLampOn");
+      case "bedLampOff":
+        return t("log.bedLampOff");
+      case "move":
+        return t("log.move");
+      case "bench_rest":
+        return t("log.bench_rest");
+      case "sit":
+        return t("log.sit");
+      case "watch_tv":
+        return t("log.watch_tv");
+      case "cook":
+        return t("log.cook");
+      case "eat":
+        return t("log.eat");
+      case "doze":
+        return t("log.doze");
+      case "sofa_play":
+        return t("log.sofa_play");
+      case "stretch":
+        return t("log.stretch");
+      case "idle":
+        return t("log.idle");
+      case "agentReply": {
+        const text = entry.arg && typeof entry.arg.text === "string" ? entry.arg.text : "";
+        return t("log.agentReply", { text });
+      }
+      case "noteDelivered":
+        return t("log.noteDelivered");
+      case "noteReply": {
+        const text = entry.arg && typeof entry.arg.text === "string" ? entry.arg.text : "";
+        return t("log.noteReply", { text });
+      }
+      case "noteQueued":
+        return t("log.noteQueued");
+      case "sessionStart":
+        return t("log.sessionStart");
+      case "sessionEnd":
+        return t("log.sessionEnd");
+      case "sessionError":
+        return t("log.sessionError");
+      case "curtainOpen":
+        return t("log.curtainOpen");
+      case "curtainClose":
+        return t("log.curtainClose");
+      default: {
+        const toggle = /^(.+?)(On|Off)$/.exec(String(entry.code || ""));
+        if (toggle) {
+          const key = toggle[1];
+          const shortKey = `prop.toggle.${key}`;
+          const shortName = t(shortKey);
+          const what = shortName !== shortKey ? shortName : t(`prop.${key}`);
+          if (what !== `prop.${key}`) {
+            const isCurtain = /curtain/i.test(key);
+            const turnedOn = toggle[2] === "On";
+            const opens = /Closed$/i.test(key) ? !turnedOn : turnedOn;
+            const stateText = isCurtain ? opens ? t("state.openIt") : t("state.closeIt") : turnedOn ? t("state.on") : t("state.off");
+            return t("log.toggle", { what, state: stateText });
+          }
+        }
+        const label = entry.arg && typeof entry.arg.label === "string" ? entry.arg.label : "";
+        return t("log.fallback", { label });
+      }
+    }
+  }
+  function formatSpan(t, minutes) {
+    if (minutes < 60) return t("span.minutes", { minutes });
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest === 0 ? t("span.hours", { hours }) : t("span.hoursMinutes", { hours, minutes: rest });
+  }
+  async function rasterizeSceneSvg(svg, lines, options = {}) {
+    const injectCss = options.injectCss !== false;
+    const scale = Number(options.scale) > 0 ? Number(options.scale) : 2;
+    const clone = svg.cloneNode(true);
+    for (const ambient of Array.from(clone.querySelectorAll(".fh-ambient"))) {
+      ambient.setAttribute("fill", "none");
+      ambient.setAttribute("opacity", "0");
+    }
+    const images = Array.from(clone.querySelectorAll("image"));
+    let inlined = 0;
+    const failed = [];
+    const readAsDataUrl = (blob2) => new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(blob2);
+    });
+    const inlineOne = async (href) => {
+      const candidates = [href];
+      try {
+        const absolute = new URL(href, typeof location !== "undefined" ? location.href : "http://localhost").href;
+        if (absolute !== href) candidates.push(absolute);
+      } catch {
+      }
+      let lastError = null;
+      for (const url2 of candidates) {
+        try {
+          const response = await fetch(url2);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const dataUrl = await readAsDataUrl(await response.blob());
+          if (!dataUrl) throw new Error("empty data url");
+          return dataUrl;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError || new Error("fetch failed");
+    };
+    await Promise.all(images.map(async (node) => {
+      const href = node.getAttribute("href") || node.getAttribute("xlink:href");
+      if (!href || href.startsWith("data:")) return;
+      try {
+        const dataUrl = await inlineOne(href);
+        node.setAttribute("href", dataUrl);
+        inlined += 1;
+      } catch (error) {
+        failed.push(`${href}\uFF08${error && error.message ? error.message : error}\uFF09`);
+      }
+    }));
+    try {
+      if (!injectCss) throw new Error("skip css");
+      const css = Array.from(document.styleSheets).map((sheet) => {
+        try {
+          return Array.from(sheet.cssRules).map((rule) => rule.cssText).join("\n");
+        } catch {
+          return "";
+        }
+      }).join("\n");
+      if (css !== "") {
+        const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        style.textContent = css;
+        clone.insertBefore(style, clone.firstChild);
+      }
+    } catch {
+    }
+    const viewBox = svg.viewBox && svg.viewBox.baseVal;
+    const width = viewBox && viewBox.width > 0 ? viewBox.width : svg.clientWidth || 1e3;
+    const height = viewBox && viewBox.height > 0 ? viewBox.height : svg.clientHeight || 643;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(width));
+    clone.setAttribute("height", String(height));
+    if (Array.isArray(lines) && lines.length > 0) {
+      const fontSize = Math.max(10, Math.round(width / 78));
+      const pad = Math.round(fontSize * 0.6);
+      const lineHeight = Math.round(fontSize * 1.35);
+      const boxW = Math.min(width - pad * 2, Math.max(...lines.map((line) => line.length)) * fontSize * 0.62 + pad * 2);
+      const boxH = lineHeight * lines.length + pad * 2;
+      const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", String(pad));
+      rect.setAttribute("y", String(pad));
+      rect.setAttribute("width", String(boxW));
+      rect.setAttribute("height", String(boxH));
+      rect.setAttribute("rx", String(Math.round(fontSize * 0.5)));
+      rect.setAttribute("fill", "rgba(20, 28, 44, 0.55)");
+      group.appendChild(rect);
+      lines.forEach((line, index) => {
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", String(pad * 2));
+        text.setAttribute("y", String(pad * 2 + lineHeight * (index + 1) - lineHeight * 0.25));
+        text.setAttribute("fill", "#f4f8ff");
+        text.setAttribute("font-family", "Consolas, Menlo, monospace");
+        text.setAttribute("font-size", String(fontSize));
+        text.textContent = line;
+        group.appendChild(text);
+      });
+      clone.appendChild(group);
+    }
+    const source = new XMLSerializer().serializeToString(clone);
+    const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    try {
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("SVG \u8F6C\u56FE\u7247\u5931\u8D25"));
+        img.src = url;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const probe = document.createElement("canvas");
+      probe.width = 200;
+      probe.height = 130;
+      const probeCtx = probe.getContext("2d");
+      probeCtx.drawImage(image, 0, 0, probe.width, probe.height);
+      const pixels = probeCtx.getImageData(0, 0, probe.width, probe.height).data;
+      let solid = 0;
+      let dark = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] <= 8) continue;
+        solid += 1;
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) dark += 1;
+      }
+      const coverage = solid / (probe.width * probe.height);
+      const darkRatio = solid > 0 ? dark / solid : 1;
+      if (typeof console !== "undefined") {
+        console.log("[fishhome] \u622A\u56FE\u81EA\u68C0", { coverage: Math.round(coverage * 100) / 100, darkRatio: Math.round(darkRatio * 100) / 100, inlined, images: images.length });
+      }
+      if (darkRatio > 0.85 && coverage > 0.15) {
+        throw new Error(`\u753B\u9762\u51E0\u4E4E\u5168\u9ED1\uFF08\u6697\u50CF\u7D20 ${Math.round(darkRatio * 100)}%\uFF0C\u53EF\u80FD\u662F\u6837\u5F0F\u8868\u7684\u53D8\u91CF\u5728\u8FD9\u4E2A\u4E0A\u4E0B\u6587\u91CC\u6CA1\u89E3\u6790\uFF09`);
+      }
+      if (failed.length > 0 && typeof console !== "undefined") {
+        console.warn("[fishhome] \u622A\u56FE\uFF1A\u8FD9\u4E9B\u56FE\u6CA1\u80FD\u5185\u8054", failed.slice(0, 5));
+      }
+      if (coverage < 0.15) {
+        const hint = failed.length > 0 ? `\uFF0C\u9996\u5F20\u5931\u8D25\uFF1A${failed[0]}` : "";
+        throw new Error(`\u753B\u9762\u51E0\u4E4E\u7A7A\u767D\uFF08\u8986\u76D6\u7387 ${Math.round(coverage * 100)}%\uFF0C\u56FE\u7247 ${inlined}/${images.length} \u5DF2\u5185\u8054${hint}\uFF09`);
+      }
+      return canvas.toDataURL("image/png");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  function outdoorSuffix(home) {
+    const props = home && home.world && home.world.props || {};
+    const temp = Number(props.liveWeatherTemp);
+    if (props.weatherEnabled !== true || !Number.isFinite(temp) || !(Number(props.liveWeatherAt) > 0)) return "";
+    return ` \xB7 \u5BA4\u5916 ${Math.round(temp)}\xB0`;
+  }
+  function HeaderActions(props) {
+    const { t, clock, onRefresh, saveState, editOn, onToggleEdit, settingsOn, onToggleSettings, maps, currentMap, onSwitchMap, elsewhere, elsewhereName, onCallPet, zoom, onZoom, onShot, shotTip, weather } = props;
+    const saveLabel = saveState === "saved" ? t("head.saved") : saveState === "saving" ? t("head.saving") : saveState === "offline" ? t("head.offline") : t("head.pending");
+    const weatherNow = weather || clock && clock.weather || "clear";
+    const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText4(t(`weather.${weatherNow}`))) : null;
+    const moonInfo = moonPhase4();
+    const moonChip = h(Chip, {
+      title: `${Math.round(moonInfo.illumination * 100)}%`
+    }, fillText4(t("moon.chip", { name: t(`moon.${moonPhaseKey3(moonInfo)}`) })));
+    return h(
+      "div",
+      { className: "fh-head-side" },
+      h(
+        "div",
+        { className: "fh-head-chips" },
+        elsewhere ? h("button", {
+          type: "button",
+          className: "fh-chip fh-chip-action",
+          title: t("head.callHint"),
+          onClick: () => onCallPet && onCallPet()
+        }, fillText4(t("head.elsewhere", { room: elsewhere }), { characterName: elsewhereName })) : null,
+        h(Chip, null, clock.dateText),
+        weatherChip,
+        moonChip,
+        h(Chip, null, `${clock.clock}`),
+        h(Chip, null, t(`season.${clock.season}`)),
+        h(Chip, null, t(`period.${clock.period}`))
+      ),
+      h(
+        "select",
+        {
+          className: "fh-map-select",
+          value: String(zoom),
+          title: t("head.zoom"),
+          onChange: (event) => onZoom(event.target.value)
+        },
+        h("option", { value: "1" }, t("zoom.near")),
+        h("option", { value: "0.75" }, t("zoom.mid")),
+        h("option", { value: "0.5" }, t("zoom.far")),
+        h("option", { value: "fit" }, t("zoom.fit"))
+      ),
+      Array.isArray(maps) && maps.length > 1 ? h("select", {
+        className: "fh-map-select",
+        value: currentMap || maps[0],
+        title: t("head.map"),
+        onChange: (event) => onSwitchMap(event.target.value)
+      }, maps.map((id) => h("option", { key: id, value: id }, id))) : null,
+      h("button", {
+        type: "button",
+        className: `fh-ghost-button${editOn ? " is-on" : ""}`,
+        "aria-pressed": !!editOn,
+        onClick: onToggleEdit
+      }, t("head.edit")),
+      h("button", {
+        type: "button",
+        className: `fh-ghost-button${settingsOn ? " is-on" : ""}`,
+        "aria-pressed": !!settingsOn,
+        onClick: onToggleSettings
+      }, t("head.settings")),
+      h("button", {
+        type: "button",
+        className: "fh-ghost-button",
+        onClick: onRefresh,
+        title: saveLabel
+      }, t("head.refresh")),
+      h("button", {
+        type: "button",
+        className: "fh-ghost-button",
+        onClick: onShot,
+        title: shotTip || t("head.shotHint")
+      }, t("head.shot"))
+    );
+  }
+  function SettingsBar(props) {
+    const { t, profile, onChange, onSave, onClose, paths, configs, onOpen, onCopy, openTip, sessionTargets, noteTarget, onNoteTarget, hostRev } = props;
+    const field = (label, key, placeholder) => h(
+      "label",
+      { className: "fh-field" },
+      h("span", { className: "fh-field-label" }, label),
+      h("input", {
+        type: "text",
+        className: "fh-input fh-input-text",
+        value: profile[key] || "",
+        placeholder,
+        onChange: (event) => onChange(key, event.target.value)
+      })
+    );
+    return h(
+      "div",
+      { className: "fh-editor" },
+      h(
+        "div",
+        { className: "fh-editor-main" },
+        h("span", { className: "fh-editor-title" }, t("settings.title")),
+        h("span", { className: "fh-muted" }, t("settings.hint"))
+      ),
+      h(
+        "div",
+        { className: "fh-form" },
+        h(
+          "label",
+          { className: "fh-field" },
+          h("span", { className: "fh-field-label" }, t("settings.weather")),
+          h(
+            "span",
+            { className: "fh-field-row" },
+            h("input", {
+              type: "checkbox",
+              checked: profile.weatherEnabled === true,
+              onChange: (event) => onChange("weatherEnabled", event.target.checked)
+            }),
+            h("span", { className: "fh-muted" }, t("settings.weatherHint"))
+          )
+        ),
+        field(t("settings.weatherPlace"), "weatherPlace", "\u6210\u90FD"),
+        field(t("settings.weatherLat"), "weatherLat", "30.5728"),
+        field(t("settings.weatherLon"), "weatherLon", "104.0668"),
+        field(t("settings.characterName"), "characterName", "\u5927\u80A5\u9C7C"),
+        field(t("settings.selfName"), "selfName", "\u6211"),
+        field(t("settings.userName"), "userName", "\u7528\u6237"),
+        field(t("settings.roomName"), "roomName", "\u5927\u80A5\u9C7C\u7684\u5C0F\u5C4B")
+      ),
+      // 文件位置：点一下复制路径，省得去翻目录
+      paths && paths.length > 0 ? h(
+        "div",
+        { className: "fh-form" },
+        h("span", { className: "fh-field-label" }, t("settings.files")),
+        h(
+          "div",
+          { className: "fh-paths" },
+          paths.map((item) => h("button", {
+            key: item.label,
+            type: "button",
+            className: "fh-path",
+            title: item.value,
+            onClick: () => {
+              if (typeof navigator !== "undefined" && navigator.clipboard) {
+                void navigator.clipboard.writeText(item.value);
+              }
+            }
+          }, h("span", { className: "fh-path-label" }, item.label), h("code", null, item.value)))
+        )
+      ) : null,
+      // 配置文件：一键用系统默认程序打开，不用自己去翻目录
+      configs && configs.length > 0 ? h(
+        "div",
+        { className: "fh-form" },
+        h("span", { className: "fh-field-label" }, t("settings.configs")),
+        h(
+          "div",
+          { className: "fh-open-list" },
+          configs.map((item) => h(
+            "div",
+            { key: item.path, className: "fh-open-row" },
+            h("span", { className: "fh-open-name" }, item.label),
+            h(
+              "div",
+              { className: "fh-open-pathwrap" },
+              h("code", { className: "fh-open-path", title: item.path }, item.path),
+              h("button", {
+                type: "button",
+                className: "fh-open-copyicon",
+                title: t("settings.copyHint"),
+                "aria-label": t("settings.copy"),
+                onClick: () => onCopy(item.path)
+              }, "\u29C9")
+            ),
+            h("button", {
+              type: "button",
+              className: "fh-toggle",
+              onClick: () => onOpen(item.kind || "file", item.path)
+            }, item.kind === "folder" ? t("settings.openFolder") : t("settings.open")),
+            h("button", {
+              type: "button",
+              className: "fh-toggle",
+              onClick: () => onOpen("reveal", item.path)
+            }, t("settings.reveal"))
+          ))
+        ),
+        openTip ? h("span", { className: "fh-muted" }, openTip) : null
+      ) : null,
+      // 便条送进哪个会话（有活会话时才列出来）
+      sessionTargets && sessionTargets.length > 0 ? h(
+        "div",
+        { className: "fh-form" },
+        h(
+          "label",
+          { className: "fh-field" },
+          h("span", { className: "fh-field-label" }, t("settings.noteTarget")),
+          h(
+            "select",
+            {
+              className: "fh-editor-select",
+              value: noteTarget || "",
+              onChange: (event) => onNoteTarget(event.target.value)
+            },
+            h("option", { value: "" }, t("settings.noteTargetAuto")),
+            sessionTargets.map((item) => h(
+              "option",
+              { key: item.id, value: item.id },
+              `${item.label}${item.running ? " \xB7 \u8FD0\u884C\u4E2D" : ""}`
+            ))
+          )
+        ),
+        h("span", { className: "fh-muted" }, t("settings.noteTargetHint"))
+      ) : null,
+      h("p", { className: "fh-build-info", title: "client / host \u6784\u5EFA\u53F7" }, t("settings.buildInfo", { host: props.hostRev || "?", client: runtime.BUILD_REV })),
+      h(
+        "div",
+        { className: "fh-editor-actions" },
+        h("button", { type: "button", className: "fh-toggle", onClick: onSave }, t("settings.save")),
+        h("button", { type: "button", className: "fh-toggle", onClick: onClose }, t("settings.close"))
+      )
+    );
+  }
+  function EditorBar(props) {
+    const {
+      t,
+      edit,
+      info,
+      canTransform,
+      images,
+      currentSrc,
+      size,
+      objects,
+      selectedId,
+      onPickObject,
+      onBumpZ,
+      onRotate,
+      onFlip,
+      onImage,
+      onResize,
+      onAdd,
+      onRemove,
+      onDuplicate,
+      eventsOpen,
+      onToggleEvents,
+      onOpenSource,
+      mapId: mapId2,
+      skew,
+      onSkew,
+      canUndo,
+      onUndo,
+      proj,
+      onSave,
+      onDiscard,
+      onExit
+    } = props;
+    const options = [];
+    for (const name of [currentSrc].concat(images || [])) {
+      if (typeof name === "string" && name !== "" && !options.includes(name)) options.push(name);
+    }
+    return h(
+      "div",
+      { className: "fh-editor" },
+      h(
+        "div",
+        { className: "fh-editor-main" },
+        h("span", { className: "fh-editor-title" }, t("edit.title")),
+        Array.isArray(objects) && objects.length > 0 ? h(
+          "select",
+          {
+            className: "fh-map-select",
+            value: selectedId || "",
+            title: t("edit.pickObjectHint"),
+            onChange: (event) => onPickObject(event.target.value)
+          },
+          h("option", { value: "" }, t("edit.pickObject")),
+          objects.map((item) => h("option", { key: item.id, value: item.id }, `${item.label}\uFF08${item.id}\uFF09`))
+        ) : null,
+        info ? h("code", { className: "fh-editor-code" }, info) : h("span", { className: "fh-muted" }, t("edit.none"))
+      ),
+      h(
+        "div",
+        { className: "fh-editor-actions" },
+        h("button", { type: "button", className: "fh-toggle", onClick: () => onBumpZ(1) }, "z +1"),
+        h("button", { type: "button", className: "fh-toggle", onClick: () => onBumpZ(-1) }, "z \u22121"),
+        h("button", { type: "button", className: "fh-toggle", disabled: !canTransform, onClick: () => onRotate(-5) }, "\u27F2 5\xB0"),
+        h("button", { type: "button", className: "fh-toggle", disabled: !canTransform, onClick: () => onRotate(5) }, "\u27F3 5\xB0"),
+        h("button", { type: "button", className: "fh-toggle", disabled: !canTransform, onClick: onFlip }, t("edit.flip")),
+        canTransform && options.length > 0 ? h(
+          "label",
+          { className: "fh-editor-pick" },
+          t("edit.image"),
+          h("select", {
+            className: "fh-editor-select",
+            value: currentSrc || "",
+            onChange: (event) => onImage(event.target.value)
+          }, options.map((name) => h("option", { key: name, value: name }, name)))
+        ) : null,
+        canTransform && size ? h(
+          "label",
+          { className: "fh-editor-pick" },
+          t("edit.size"),
+          h("input", {
+            type: "number",
+            className: "fh-input",
+            min: 8,
+            step: 2,
+            value: size.w,
+            onChange: (event) => onResize(Number(event.target.value), size.h)
+          }),
+          h("span", { className: "fh-field-sep" }, "\xD7"),
+          h("input", {
+            type: "number",
+            className: "fh-input",
+            min: 8,
+            step: 2,
+            value: size.h,
+            onChange: (event) => onResize(size.w, Number(event.target.value))
+          })
+        ) : null,
+        canTransform && skew !== null ? h(
+          "label",
+          { className: "fh-editor-pick", title: t("edit.skewHint") },
+          t("edit.skew"),
+          // 贴墙预设：斜率 = ±房间 projection（左墙负、右墙正）
+          h("button", {
+            type: "button",
+            className: "fh-mini",
+            title: t("edit.skewLeftHint"),
+            onClick: () => onSkew(-Math.max(0.05, Math.min(0.8, proj || 0.375)))
+          }, t("edit.skewLeft")),
+          h("button", {
+            type: "button",
+            className: "fh-mini",
+            title: t("edit.skewRightHint"),
+            onClick: () => onSkew(Math.max(0.05, Math.min(0.8, proj || 0.375)))
+          }, t("edit.skewRight")),
+          h("input", {
+            type: "number",
+            className: "fh-input",
+            min: -0.8,
+            max: 0.8,
+            step: 0.01,
+            value: skew,
+            onChange: (event) => onSkew(Number(event.target.value))
+          })
+        ) : null,
+        h("button", {
+          type: "button",
+          className: "fh-toggle",
+          disabled: !canUndo,
+          onClick: onUndo,
+          title: t("edit.undoHint")
+        }, t("edit.undo")),
+        h("button", { type: "button", className: "fh-toggle", onClick: onAdd }, t("edit.addFurniture")),
+        h("button", {
+          type: "button",
+          className: "fh-toggle",
+          disabled: !edit.selected,
+          onClick: onRemove
+        }, t("edit.removeFurniture")),
+        h("button", {
+          type: "button",
+          className: "fh-toggle",
+          disabled: !edit.selected,
+          onClick: onDuplicate
+        }, t("edit.duplicate")),
+        h("button", {
+          type: "button",
+          className: "fh-toggle",
+          disabled: !edit.selected,
+          title: t("edit.openSourceHint"),
+          onClick: () => {
+            if (!edit.selected) return;
+            onOpenSource({ kind: "file", path: `data/maps/${mapId2}/furniture/${edit.selected.defId}.json` });
+          }
+        }, t("edit.openSource")),
+        h("button", {
+          type: "button",
+          className: `fh-toggle${eventsOpen ? " is-on" : ""}`,
+          "aria-expanded": !!eventsOpen,
+          onClick: onToggleEvents
+        }, t("edit.events")),
+        h("button", { type: "button", className: "fh-toggle", onClick: onSave }, t("edit.save")),
+        h("button", { type: "button", className: "fh-toggle", onClick: onDiscard }, t("edit.discard")),
+        h("button", { type: "button", className: "fh-toggle", onClick: onExit }, t("edit.exit"))
+      ),
+      h("p", { className: "fh-editor-hint" }, t("edit.hint")),
+      edit.status ? h("p", { className: "fh-editor-status" }, edit.status) : null
+    );
+  }
+  function cloneEvent(event) {
+    return event ? JSON.parse(JSON.stringify(event)) : null;
+  }
+  function EventForm(props) {
+    const { t, draft, events, spots, anims, vocabs, onPick, onChange, onApply, onOpenSource, mapId: mapId2 } = props;
+    if (!draft) return null;
+    const label = draft.label && typeof draft.label === "object" ? draft.label : {};
+    const duration = Array.isArray(draft.duration) ? draft.duration : [60, 140];
+    const tick = draft.onTick && typeof draft.onTick === "object" ? draft.onTick : {};
+    const weight = draft.weight && typeof draft.weight === "object" ? draft.weight : null;
+    const mods = weight && Array.isArray(weight.mods) ? weight.mods : [];
+    const toNumber = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+    const numberInput = (value, handler, step) => h("input", {
+      type: "number",
+      className: "fh-input",
+      step: step || 1,
+      value: toNumber(value),
+      onChange: (event) => handler(toNumber(event.target.value))
+    });
+    const textInput = (value, handler) => h("input", {
+      type: "text",
+      className: "fh-input fh-input-text",
+      value: typeof value === "string" ? value : "",
+      onChange: (event) => handler(event.target.value)
+    });
+    const selectInput = (options, value, handler) => h("select", {
+      className: "fh-editor-select",
+      value: value || "",
+      onChange: (event) => handler(event.target.value)
+    }, options.map((option) => h("option", { key: option, value: option }, option)));
+    const field = (title, children) => h(
+      "div",
+      { className: "fh-field" },
+      h("span", { className: "fh-field-label" }, title),
+      h("div", { className: "fh-field-body" }, children)
+    );
+    const setWeightMods = (next) => onChange({ weight: { ...weight, mods: next } });
+    return h(
+      "div",
+      { className: "fh-editor" },
+      h(
+        "div",
+        { className: "fh-editor-main" },
+        h("span", { className: "fh-editor-title" }, t("edit.events")),
+        h("select", {
+          className: "fh-editor-select",
+          value: draft.id,
+          onChange: (event) => onPick(event.target.value)
+        }, events.map((event) => h("option", { key: event.id, value: event.id }, event.id))),
+        h("button", { type: "button", className: "fh-toggle", onClick: onApply }, t("edit.apply")),
+        onOpenSource ? h("button", {
+          type: "button",
+          className: "fh-toggle",
+          title: t("edit.openSourceHint"),
+          onClick: () => onOpenSource({ kind: "file", path: `data/maps/${mapId2}/events/${draft.id}.json` })
+        }, t("edit.openSource")) : null
+      ),
+      h(
+        "div",
+        { className: "fh-form" },
+        field(t("edit.field.label"), textInput(label.zh, (value) => onChange({ label: { ...label, zh: value } }))),
+        field(t("edit.field.spot"), selectInput(spots, draft.spot, (value) => onChange({ spot: value }))),
+        field(t("edit.field.anim"), selectInput(anims, draft.anim, (value) => onChange({ anim: value }))),
+        field(t("edit.field.duration"), [
+          numberInput(duration[0], (value) => onChange({ duration: [value, toNumber(duration[1])] })),
+          h("span", { className: "fh-field-sep" }, "~"),
+          numberInput(duration[1], (value) => onChange({ duration: [toNumber(duration[0]), value] })),
+          h("span", { className: "fh-field-unit" }, t("edit.unit.second"))
+        ]),
+        field(t("edit.field.cooldown"), [
+          numberInput(draft.cooldown, (value) => onChange({ cooldown: value })),
+          h("span", { className: "fh-field-unit" }, t("edit.unit.second"))
+        ]),
+        field(t("edit.field.log"), textInput(draft.log, (value) => onChange({ log: value }))),
+        field(t("edit.field.ontick"), [
+          h("span", { className: "fh-field-unit" }, t("needs.energy")),
+          numberInput(tick.energy, (value) => onChange({ onTick: { ...tick, energy: value } }), 1e-3),
+          h("span", { className: "fh-field-unit" }, t("needs.satiety")),
+          numberInput(tick.satiety, (value) => onChange({ onTick: { ...tick, satiety: value } }), 1e-3),
+          h("span", { className: "fh-field-unit" }, t("needs.mood")),
+          numberInput(tick.mood, (value) => onChange({ onTick: { ...tick, mood: value } }), 1e-3)
+        ]),
+        field(t("edit.field.weight"), [
+          h(
+            "label",
+            { className: "fh-check" },
+            h("input", {
+              type: "checkbox",
+              checked: !!weight,
+              onChange: (event) => onChange({
+                weight: event.target.checked ? { base: 1, mods: [] } : null
+              })
+            }),
+            t("edit.weightEnable")
+          ),
+          weight ? numberInput(weight.base, (value) => onChange({ weight: { ...weight, base: value } }), 0.05) : null
+        ])
+      ),
+      weight ? h(
+        "div",
+        { className: "fh-mods" },
+        mods.map((mod, index) => h(
+          "div",
+          { className: "fh-mod-row", key: `mod-${index}` },
+          selectInput(vocabs, mod.when, (value) => {
+            const next = mods.slice();
+            next[index] = { ...mod, when: value };
+            setWeightMods(next);
+          }),
+          h("span", { className: "fh-field-sep" }, "\xD7"),
+          numberInput(mod.mul, (value) => {
+            const next = mods.slice();
+            next[index] = { ...mod, mul: value };
+            setWeightMods(next);
+          }, 0.05),
+          h("button", {
+            type: "button",
+            className: "fh-toggle",
+            onClick: () => setWeightMods(mods.filter((_, at) => at !== index))
+          }, t("edit.remove"))
+        )),
+        h("button", {
+          type: "button",
+          className: "fh-toggle",
+          onClick: () => setWeightMods(mods.concat([{ when: vocabs[0], mul: 1 }]))
+        }, t("edit.addMod"))
+      ) : null,
+      h("p", { className: "fh-editor-hint" }, t("edit.eventsHint"))
+    );
+  }
+  function LoadingView(props) {
+    const { t } = props;
+    return h(
+      "div",
+      { className: "fh-centered" },
+      h(
+        "div",
+        { className: "fh-loading-card" },
+        h("div", { className: "fh-loading-dot" }),
+        h("p", { className: "fh-loading-title" }, t("loading.title")),
+        h("p", { className: "fh-loading-hint" }, t("loading.hint"))
+      )
+    );
+  }
+  function ErrorView(props) {
+    const { t, error, onRetry } = props;
+    return h(
+      "div",
+      { className: "fh-centered" },
+      h(
+        "div",
+        { className: "fh-error-card" },
+        h("p", { className: "fh-loading-title" }, t("error.title")),
+        h("p", { className: "fh-loading-hint" }, error),
+        h("button", { type: "button", className: "fh-primary-button", onClick: onRetry }, t("error.retry"))
+      )
+    );
+  }
+  function FishHomePanel(props) {
+    return h(PanelBoundary, null, h(FishHomePanelView, props));
+  }
+  function SidebarIcon(props) {
+    const size = props.size || 20;
+    return h(
+      "svg",
+      {
+        width: size,
+        height: size,
+        viewBox: "0 0 32 32",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.7,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+      },
+      h("path", { d: "M4.6 14.2 16 5.4l11.4 8.8" }),
+      h("path", { d: "M7 12.7v13.5a1.2 1.2 0 0 0 1.2 1.2h15.6a1.2 1.2 0 0 0 1.2-1.2V12.7" }),
+      h("ellipse", { cx: 14.6, cy: 21.4, rx: 4.4, ry: 2.9 }),
+      h("path", { d: "M18.9 21.4 22 19.2v4.4z" })
+    );
+  }
+  var BoundaryBase = runtime.React && typeof runtime.React.Component === "function" ? runtime.React.Component : null;
+  var PanelBoundary = BoundaryBase ? class PanelBoundary2 extends BoundaryBase {
+    constructor(props) {
+      super(props);
+      this.state = { error: null };
+      this.retry = this.retry.bind(this);
+    }
+    static getDerivedStateFromError(error) {
+      return { error };
+    }
+    componentDidCatch(error, info) {
+      if (typeof console !== "undefined" && console.error) {
+        console.error("[fishhome] panel render error", error, info);
+      }
+    }
+    retry() {
+      this.setState({ error: null });
+    }
+    render() {
+      const { error } = this.state;
+      if (!error) return this.props.children;
+      return h(
+        "div",
+        { className: "fh-panel" },
+        h(
+          "div",
+          { className: "fh-error-box" },
+          h("strong", null, "\u5BB6\u56ED\u9762\u677F\u51FA\u4E86\u70B9\u95EE\u9898"),
+          h("p", null, String(error && error.message || error)),
+          h("button", { type: "button", className: "fh-toggle", onClick: this.retry }, "\u91CD\u8BD5")
+        )
+      );
+    }
+  } : function PanelBoundary3(props) {
+    return props.children;
+  };
+  function FishHomePanelView(props) {
+    const { store: store2, translate, localeSubscribe } = props;
+    const [snapshot, setSnapshot] = runtime.useState(store2.getSnapshot());
+    const [, setLocaleTick] = runtime.useState(0);
+    const [edit, setEdit] = runtime.useState({ on: false, selected: null, status: "" });
+    const [packImages, setPackImages] = runtime.useState([]);
+    const [settingsOpen, setSettingsOpen] = runtime.useState(false);
+    const [openTip, setOpenTip] = runtime.useState("");
+    const [eventsOpen, setEventsOpen] = runtime.useState(false);
+    const [zoom, setZoom] = runtime.useState(() => {
+      try {
+        const saved = window.localStorage.getItem(`${LS_KEY5}:zoom`);
+        if (saved === "fit") return "fit";
+        const n = Number(saved);
+        if (Number.isFinite(n) && n >= 0.3 && n <= 1) return n;
+      } catch {
+      }
+      return 1;
+    });
+    const [dragging, setDragging] = runtime.useState(false);
+    const [resizing, setResizing] = runtime.useState(false);
+    const resizeRef = runtime.useRef(null);
+    const dragRef = runtime.useRef(null);
+    const [maps, setMaps] = runtime.useState([]);
+    const [profile, setProfile] = runtime.useState({ characterName: "", selfName: "", roomName: "", userName: "" });
+    const [draft, setDraft] = runtime.useState(null);
+    runtime.useEffect(() => store2.subscribe(setSnapshot), [store2]);
+    runtime.useEffect(() => {
+      if (typeof window === "undefined") return void 0;
+      window.__fhSwing = () => {
+        const home = store2 && store2.home;
+        const character = home && home.character;
+        return {
+          behavior: character ? character.behaviorId : "?",
+          herIndex: typeof swingState4.frameIndex === "number" ? swingState4.frameIndex : -1,
+          chairPhase: home ? swingPhaseOf4(home, Date.now()) : "?",
+          table: Array.isArray(swingState4.phaseTable) ? swingState4.phaseTable.slice() : null,
+          offset: typeof SWING_PHASE_OFFSET3 === "number" ? SWING_PHASE_OFFSET3 : null,
+          leadMs: typeof SWING_CHAIR_LEAD_MS === "number" ? SWING_CHAIR_LEAD_MS : null,
+          since: character ? character.since : 0,
+          now: Date.now()
+        };
+      };
+      return () => {
+        delete window.__fhSwing;
+      };
+    }, [store2]);
+    runtime.useEffect(() => {
+      if (typeof store2.refreshWeather !== "function") return void 0;
+      let alive = true;
+      let timer = null;
+      const delays = [0, 5e3, 3e4, 12e4];
+      const tick = async (index) => {
+        if (!alive) return;
+        const done = await store2.refreshWeather();
+        if (!alive || done === true) {
+          if (alive) {
+            timer = setInterval(() => {
+              void store2.refreshWeather();
+            }, 10 * 60 * 1e3);
+          }
+          return;
+        }
+        if (index + 1 < delays.length) {
+          timer = setTimeout(() => {
+            void tick(index + 1);
+          }, delays[index + 1]);
+        } else {
+          if (typeof console !== "undefined") console.warn("[fishhome] \u771F\u5B9E\u5929\u6C14\u591A\u6B21\u62C9\u53D6\u5931\u8D25\uFF0C\u6CBF\u7528\u4E0A\u6B21\u6570\u636E");
+        }
+      };
+      void tick(0);
+      return () => {
+        alive = false;
+        if (timer) {
+          clearTimeout(timer);
+          clearInterval(timer);
+        }
+      };
+    }, [store2]);
+    runtime.useEffect(() => {
+      if (typeof store2.loadMaps !== "function") return void 0;
+      let alive = true;
+      void store2.loadMaps().then((list) => {
+        if (alive) setMaps(list);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [store2]);
+    runtime.useEffect(() => localeSubscribe(() => setLocaleTick((n) => n + 1)), [localeSubscribe]);
+    runtime.useEffect(() => {
+      if (!edit.on) return void 0;
+      let alive = true;
+      void store2.loadPackFiles().then((files) => {
+        if (alive) setPackImages(files);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [edit.on, store2]);
+    const [shotBusy, setShotBusy] = runtime.useState(false);
+    const [shotTip, setShotTip] = runtime.useState("");
+    const captureShot = async () => {
+      try {
+        const svg = typeof document !== "undefined" ? document.querySelector("svg.fh-scene") : null;
+        if (!svg) {
+          setShotTip(t("shot.noScene"));
+          return;
+        }
+        const meta = snapshot.meta || {};
+        const home = snapshot.home || {};
+        const world = home.world || {};
+        const character = home.character || {};
+        const clockNow = timeSnapshot5(new Date(snapshot.now || Date.now()), localeRef6.value);
+        const map = meta.map || "room";
+        const behaviorLabel = t(`behavior.${behaviorKind5(character.behaviorId) || "idle"}`);
+        const lines = [
+          `${map} \xB7 ${clockNow.dateText} ${clockNow.clock} \xB7 ${t(`season.${world.season || "autumn"}`)} ${t(`period.${clockNow.period || "day"}`)} \xB7 ${world.temperature ?? "?"}\xB0C`,
+          `\u884C\u4E3A ${behaviorLabel} \xB7 \u7CBE\u529B ${Math.round(character.energy || 0)} \xB7 \u9971\u8179 ${Math.round(character.satiety || 0)} \xB7 \u5FC3\u60C5 ${Math.round(character.mood || 0)}`,
+          `\u5BB6\u5177 ${(furnitureRef7.value || []).length} \xB7 \u7F29\u653E ${String(zoom)} \xB7 pack ${meta.pack && meta.pack.version || "?"}`,
+          `client ${runtime.BUILD_REV} \xB7 host ${meta.hostRev || "?"}`
+        ];
+        if (typeof window !== "undefined") {
+          window.__fhShot = captureShot;
+          window.__fhWeather = (value) => {
+            const target = !value || value === "auto" ? "" : String(value);
+            if (target && !["overcast", "drizzle", "rain", "snow"].includes(target)) {
+              return { ok: false, error: `\u672A\u77E5\u5929\u6C14: ${target}` };
+            }
+            if (store2 && typeof store2.setWeatherOverride === "function") store2.setWeatherOverride(target);
+            return { ok: true, weatherOverride: target };
+          };
+        }
+        let dataUrl = "";
+        let lastError = null;
+        for (const attempt of [{ injectCss: true, scale: 2 }, { injectCss: false, scale: 2 }, { injectCss: false, scale: 1 }]) {
+          try {
+            dataUrl = await rasterizeSceneSvg(svg, lines, attempt);
+            lastError = null;
+            break;
+          } catch (error) {
+            lastError = error;
+            if (typeof console !== "undefined") console.warn("[fishhome] \u622A\u56FE\u5C1D\u8BD5\u5931\u8D25", attempt, error);
+          }
+        }
+        if (!dataUrl) throw lastError || new Error("\u622A\u56FE\u6E32\u67D3\u5931\u8D25");
+        if (dataUrl.length > 3 * 1024 * 1024) {
+          try {
+            dataUrl = await rasterizeSceneSvg(svg, lines, { injectCss: false, scale: 1 });
+          } catch (error) {
+            if (typeof console !== "undefined") console.warn("[fishhome] \u964D\u5206\u8FA8\u7387\u91CD\u622A\u5931\u8D25", error);
+          }
+        }
+        if (typeof store2.saveShot !== "function") {
+          setShotTip(t("shot.noHost"));
+          return;
+        }
+        const result = await store2.saveShot({ map, dataUrl });
+        const shotPath = result && result.dir ? `${String(result.dir).replace(/[\\/]+$/, "")}\\${result.file}` : result && result.file || "";
+        setShotTip(result.ok ? t("shot.saved", { file: shotPath }) : t("shot.failed", { error: result.error || "?" }));
+        if (typeof console !== "undefined") {
+          console.log("[fishhome] \u622A\u56FE\u7ED3\u679C", { ok: result.ok, file: result.file, bytes: result.bytes, payloadKb: Math.round(dataUrl.length / 1024) });
+        }
+      } catch (error) {
+        setShotTip(t("shot.failed", { error: error instanceof Error ? error.message : String(error) }));
+      } finally {
+        setShotBusy(false);
+      }
+    };
+    const now = useNow(1e3);
+    const t = translate;
+    const clock = timeSnapshot5(new Date(snapshot.now || now), localeRef6.value);
+    const actions = runtime.useMemo(() => ({
+      interact: (target, furnitureId) => store2.interact(target, furnitureId),
+      gotoScene: (id) => {
+        if (typeof store2.gotoScene === "function") void store2.gotoScene(id);
+      },
+      toggle: (key) => store2.toggleProp(key),
+      refresh: () => void store2.reload(),
+      retry: () => void store2.boot(),
+      openCharacter: () => store2.interact("pat")
+    }), [store2]);
+    const selectPart = (defId, partId) => {
+      const def = furnitureRef7.value.find((item) => item.id === defId);
+      const part = def && (partId === "*" ? def.parts.find((item) => item && item.sprite && !item.preset) : def.parts.find((item) => (item.id || "part") === partId));
+      const isSprite = !!(part && part.sprite && !part.preset);
+      setEdit((prev) => ({ ...prev, selected: { defId, partId, isSprite }, status: "" }));
+    };
+    const undo = () => {
+      const done = store2.undo();
+      setEdit((prev) => ({ ...prev, status: done ? "\u5DF2\u64A4\u9500\u4E0A\u4E00\u6B65" : "\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u6539\u52A8" }));
+    };
+    const openSource = (spec) => {
+      if (!spec || typeof spec.path !== "string" || spec.path === "") return;
+      void store2.openPath(spec.kind || "file", spec.path).then((result) => {
+        const via = result.openedWith ? `\uFF08${result.openedWith}\uFF09` : "";
+        const text = result.ok ? `\u5DF2\u6253\u5F00 ${spec.path}${via}` : `\u6253\u4E0D\u5F00\uFF1A${result.error || "\u672A\u77E5\u9519\u8BEF"}`;
+        setOpenTip(text);
+        setEdit((prev) => ({ ...prev, status: text }));
+      });
+    };
+    runtime.useEffect(() => {
+      if (!edit.on) return void 0;
+      const onKey = (event) => {
+        const target = event.target;
+        if (target && typeof target.tagName === "string" && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+        if ((event.ctrlKey || event.metaKey) && (event.key === "z" || event.key === "Z")) {
+          event.preventDefault();
+          const done = store2.undo();
+          setEdit((prev) => ({ ...prev, status: done ? "\u5DF2\u64A4\u9500\u4E0A\u4E00\u6B65" : "\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u6539\u52A8" }));
+          return;
+        }
+        if (!edit.selected) return;
+        const { defId, partId, isSprite } = edit.selected;
+        const px = event.shiftKey ? 10 : 1;
+        const grid = event.shiftKey ? 0.5 : 0.1;
+        let handled = true;
+        if (event.key === "ArrowLeft") {
+          if (isSprite) store2.movePart(defId, partId, -px, 0);
+          else store2.movePartByGrid(defId, partId, -grid, 0);
+        } else if (event.key === "ArrowRight") {
+          if (isSprite) store2.movePart(defId, partId, px, 0);
+          else store2.movePartByGrid(defId, partId, grid, 0);
+        } else if (event.key === "ArrowUp") {
+          if (isSprite) store2.movePart(defId, partId, 0, -px);
+          else store2.movePartByGrid(defId, partId, 0, -grid);
+        } else if (event.key === "ArrowDown") {
+          if (isSprite) store2.movePart(defId, partId, 0, px);
+          else store2.movePartByGrid(defId, partId, 0, grid);
+        } else if (event.key === "PageUp") {
+          store2.bumpPartZ(defId, partId, 1);
+        } else if (event.key === "PageDown") {
+          store2.bumpPartZ(defId, partId, -1);
+        } else if (event.key === "[" && isSprite) {
+          store2.rotatePart(defId, partId, event.shiftKey ? -15 : -5);
+        } else if (event.key === "]" && isSprite) {
+          store2.rotatePart(defId, partId, event.shiftKey ? 15 : 5);
+        } else if ((event.key === "f" || event.key === "F") && isSprite) {
+          store2.flipPart(defId, partId);
+        } else if (event.key === "Escape") {
+          setEdit((prev) => ({ ...prev, selected: null }));
+        } else {
+          handled = false;
+        }
+        if (handled) event.preventDefault();
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
+    }, [edit, store2]);
+    const resizeStart = (defId, partId, event) => {
+      if (!edit.on || !event) return;
+      const target = event.currentTarget;
+      const svg = target && target.ownerSVGElement;
+      if (!svg || typeof svg.getScreenCTM !== "function" || typeof DOMPoint !== "function") return;
+      const def = furnitureRef7.value.find((item) => item.id === defId);
+      const part = def && def.parts.find((item) => (item.id || "part") === partId);
+      const rect = part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null;
+      if (!rect) return;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+      resizeRef.current = { defId, partId, svg, rect, start: { x: point.x, y: point.y } };
+      setResizing(true);
+      if (typeof event.preventDefault === "function") event.preventDefault();
+      if (typeof event.stopPropagation === "function") event.stopPropagation();
+    };
+    runtime.useEffect(() => {
+      if (!resizing) return void 0;
+      const onMove = (event) => {
+        const drag = resizeRef.current;
+        if (!drag) return;
+        const ctm = drag.svg.getScreenCTM();
+        if (!ctm) return;
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+        const width = Math.max(16, Math.round(point.x - drag.rect[0]));
+        const height = Math.max(16, Math.round(drag.rect[1] + drag.rect[3] - point.y));
+        if (width === drag.lastW && height === drag.lastH) return;
+        drag.lastW = width;
+        drag.lastH = height;
+        store2.resizePart(drag.defId, drag.partId, width, height);
+      };
+      const onUp = () => {
+        resizeRef.current = null;
+        setResizing(false);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      return () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+    }, [resizing, store2]);
+    const dragStart = (defId, partId, event) => {
+      if (!edit.on || !event) return;
+      const target = event.currentTarget;
+      const svg = target && target.ownerSVGElement;
+      if (!svg || typeof svg.getScreenCTM !== "function" || typeof DOMPoint !== "function") return;
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+      dragRef.current = { defId, partId, svg, start: { x: point.x, y: point.y }, applied: { x: 0, y: 0 } };
+      if (typeof store2.pushHistory === "function") store2.pushHistory(`${defId}:drag`);
+      selectPart(defId, partId);
+      setDragging(true);
+      if (typeof event.preventDefault === "function") event.preventDefault();
+    };
+    runtime.useEffect(() => {
+      if (!dragging) return void 0;
+      const onMove = (event) => {
+        const drag = dragRef.current;
+        if (!drag) return;
+        const ctm = drag.svg.getScreenCTM();
+        if (!ctm) return;
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+        const stepX = point.x - drag.start.x - drag.applied.x;
+        const stepY = point.y - drag.start.y - drag.applied.y;
+        if (Math.abs(stepX) < 0.01 && Math.abs(stepY) < 0.01) return;
+        drag.applied.x += stepX;
+        drag.applied.y += stepY;
+        drag.pending = drag.pending || { x: 0, y: 0 };
+        drag.pending.x += stepX;
+        drag.pending.y += stepY;
+        if (!drag.scheduled) {
+          drag.scheduled = true;
+          requestAnimationFrame(() => {
+            drag.scheduled = false;
+            const p = drag.pending;
+            drag.pending = { x: 0, y: 0 };
+            if (p && (Math.abs(p.x) > 0.01 || Math.abs(p.y) > 0.01)) {
+              store2.movePartLive(drag.defId, drag.partId, p.x, p.y);
+            }
+          });
+        }
+      };
+      const onUp = () => {
+        dragRef.current = null;
+        setDragging(false);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      return () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+      };
+    }, [dragging, store2]);
+    const objects = (furnitureRef7.value || []).map((def) => ({
+      id: def.id,
+      label: def.name && (def.name.zh || def.name.en) || def.id,
+      parts: def.parts ? def.parts.length : 0
+    }));
+    const selectedInfo = (() => {
+      if (!edit.selected) return "";
+      const def = furnitureRef7.value.find((item) => item.id === edit.selected.defId);
+      if (def && edit.selected.partId === "*") {
+        return `${def.id} \xB7 \u6574\u4EF6\uFF08${def.parts.length} \u4E2A\u90E8\u4EF6\uFF09`;
+      }
+      const part = def && def.parts.find((item) => (item.id || "part") === edit.selected.partId);
+      if (!part) return "";
+      const where = part.sprite && Array.isArray(part.sprite.rect) ? `rect ${part.sprite.rect.map((n) => Math.round(Number(n))).join(", ")}` : `offset ${part.offset && part.offset.fx || 0}, ${part.offset && part.offset.fy || 0}`;
+      const sprite = part.sprite ? ` \xB7 \u65CB\u8F6C ${Math.round((Number(part.sprite.rotate) || 0) * 10) / 10}\xB0${part.sprite.flipX ? " \xB7 \u955C\u50CF" : ""}` : "";
+      return `${edit.selected.defId}:${edit.selected.partId} \xB7 z ${part.z || 0} \xB7 ${where}${sprite}`;
+    })();
+    const selectedSprite = (() => {
+      if (!edit.selected) return null;
+      const def = furnitureRef7.value.find((item) => item.id === edit.selected.defId);
+      if (!def) return null;
+      if (edit.selected.partId === "*") {
+        const first = def.parts.find((item) => item && item.sprite && !item.preset);
+        return first && first.sprite ? first.sprite : null;
+      }
+      const part = def.parts.find((item) => (item.id || "part") === edit.selected.partId);
+      return part && part.sprite ? part.sprite : null;
+    })();
+    const body = snapshot.phase === "loading" ? h(LoadingView, { t }) : snapshot.phase === "error" ? h(ErrorView, { t, error: snapshot.error, onRetry: actions.retry }) : h(
+      "div",
+      { className: "fh-inner" },
+      h(
+        "header",
+        { className: "fh-head" },
+        h(
+          "div",
+          null,
+          h("h1", { className: "fh-title" }, t("panel.title")),
+          h("p", { className: "fh-sub" }, t("panel.subtitle"))
+        ),
+        h(HeaderActions, {
+          t,
+          clock,
+          onRefresh: () => {
+            actions.refresh();
+            if (store2 && typeof store2.reloadScene === "function") void store2.reloadScene();
+          },
+          onShot: () => {
+            if (shotBusy) return;
+            setShotBusy(true);
+            void captureShot();
+          },
+          shotTip,
+          maps,
+          zoom,
+          onZoom: (value) => {
+            try {
+              window.localStorage.setItem(`${LS_KEY5}:zoom`, String(value));
+            } catch {
+            }
+            setZoom(value === "fit" ? "fit" : Number(value));
+          },
+          currentMap: snapshot.meta && snapshot.meta.map || "",
+          elsewhere: (() => {
+            const homeMap = snapshot.home && snapshot.home.world ? snapshot.home.world.map : "";
+            const viewMap = snapshot.meta && snapshot.meta.map || "";
+            if (!homeMap || !viewMap || homeMap === viewMap) return "";
+            const name = snapshot.home.world.mapName || homeMap;
+            return name;
+          })(),
+          elsewhereName: snapshot.home.characterName || "",
+          onCallPet: () => {
+            if (typeof store2.bringPetHere === "function") {
+              store2.bringPetHere();
+              store2.publish();
+            }
+          },
+          onSwitchMap: (id) => {
+            if (typeof store2.setMap === "function") void store2.setMap(id);
+          },
+          saveState: snapshot.saveState,
+          editOn: edit.on,
+          onToggleEdit: () => {
+            const next = !edit.on;
+            if (next) setDraft(cloneEvent(BEHAVIORS5[0]));
+            setEdit((prev) => ({ ...prev, on: next, selected: null, status: "" }));
+          },
+          settingsOn: settingsOpen,
+          weather: snapshot.home ? currentWeather5(snapshot.home) : "clear",
+          onToggleSettings: () => {
+            const next = !settingsOpen;
+            if (next && snapshot.home) {
+              setProfile({
+                characterName: snapshot.home.characterName || "",
+                selfName: snapshot.home.selfName || "\u6211",
+                userName: snapshot.home.userName || "\u7528\u6237",
+                roomName: snapshot.home.roomName || "",
+                weatherEnabled: (snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherEnabled) === true,
+                weatherPlace: snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherPlace || "\u6210\u90FD",
+                weatherLat: String((snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherLat) ?? 30.5728),
+                weatherLon: String((snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherLon) ?? 104.0668)
+              });
+            }
+            setSettingsOpen(next);
+          }
+        })
+      ),
+      settingsOpen ? h(SettingsBar, {
+        t,
+        profile,
+        paths: [
+          { label: "\u573A\u666F\u6570\u636E", value: (snapshot.meta && snapshot.meta.dataDir ? snapshot.meta.dataDir : "") + "\\maps" },
+          { label: "\u5B58\u6863\u6587\u4EF6", value: snapshot.meta && snapshot.meta.saveFile || "" },
+          { label: "\u89D2\u8272\u5305", value: snapshot.meta && snapshot.meta.packDir || "" }
+        ].filter((item) => item.value !== ""),
+        // 当前房间的配置文件：一键用系统程序打开 / 在资源管理器里定位
+        configs: (() => {
+          const map = snapshot.meta && snapshot.meta.map || "bedroom";
+          return [
+            { label: t("settings.file.scene"), path: `data/maps/${map}/scene.json` },
+            { label: t("settings.file.background"), path: `data/maps/${map}/background.json` },
+            { label: t("settings.file.events"), path: `data/maps/${map}/events`, kind: "folder" },
+            { label: t("settings.file.furniture"), path: `data/maps/${map}/furniture`, kind: "folder" },
+            { label: t("settings.file.pet"), path: "pack/pet.json" },
+            { label: t("settings.file.actions"), path: "pack/actions", kind: "folder" },
+            { label: t("settings.file.save"), path: "save/state.json" }
+          ];
+        })(),
+        openTip,
+        hostRev: snapshot.meta && snapshot.meta.hostRev || "",
+        sessionTargets: snapshot.activity && snapshot.activity.notes && snapshot.activity.notes.sessions || [],
+        noteTarget: snapshot.activity && snapshot.activity.notes && snapshot.activity.notes.pinned || "",
+        onNoteTarget: (id) => {
+          void store2.setNoteTarget(id).then(() => {
+            setOpenTip(id === "" ? t("settings.noteTargetAuto") : id.slice(0, 8));
+          });
+        },
+        onOpen: (kind, target) => {
+          void store2.openPath(kind, target).then(async (result) => {
+            if (result.ok) {
+              setOpenTip(t("settings.opened", { path: target, via: result.openedWith ? `\uFF08${result.openedWith}\uFF09` : "" }));
+              return;
+            }
+            const absolute = result.absolute || (typeof store2.absolutePathFor === "function" ? store2.absolutePathFor(target) : "");
+            let copied = false;
+            try {
+              if (absolute && typeof navigator !== "undefined" && navigator.clipboard) {
+                await navigator.clipboard.writeText(absolute.replace(/\//g, "\\"));
+                copied = true;
+              }
+            } catch {
+            }
+            setOpenTip(t("settings.openFailed", { error: result.error || "\u672A\u77E5\u9519\u8BEF" }) + (copied ? t("settings.openFailedCopied", { path: absolute }) : ""));
+          });
+        },
+        onCopy: (target) => {
+          const absolute = typeof store2.absolutePathFor === "function" ? store2.absolutePathFor(target) : "";
+          const text = absolute || target;
+          void (async () => {
+            try {
+              if (typeof navigator !== "undefined" && navigator.clipboard) await navigator.clipboard.writeText(text);
+              setOpenTip(t("settings.copied", { path: text }));
+            } catch {
+              setOpenTip(t("settings.copyFailed", { path: text }));
+            }
+          })();
+        },
+        onChange: (key, value) => setProfile((prev) => ({ ...prev, [key]: value })),
+        onSave: () => {
+          store2.updateProfile(profile);
+          if (typeof store2.refreshWeather === "function") void store2.refreshWeather();
+          setSettingsOpen(false);
+        },
+        onClose: () => setSettingsOpen(false)
+      }) : null,
+      edit.on ? h(EditorBar, {
+        t,
+        edit,
+        info: selectedInfo,
+        objects,
+        mapId: snapshot.meta && snapshot.meta.map || "bedroom",
+        onOpenSource: openSource,
+        selectedId: edit.selected ? edit.selected.defId : "",
+        onPickObject: (id) => {
+          const def = furnitureRef7.value.find((item) => item.id === id);
+          if (!def) return;
+          const partId = def.editAsOne === true ? "*" : def.parts[0] && (def.parts[0].id || "part") || "part";
+          selectPart(id, partId);
+        },
+        canTransform: !!(edit.selected && edit.selected.isSprite),
+        images: packImages,
+        currentSrc: selectedSprite ? selectedSprite.src : "",
+        size: selectedSprite && Array.isArray(selectedSprite.rect) ? { w: Math.round(Number(selectedSprite.rect[2])), h: Math.round(Number(selectedSprite.rect[3])) } : null,
+        canUndo: typeof store2.canUndo === "function" ? store2.canUndo() : false,
+        onUndo: undo,
+        skew: selectedSprite ? Number(selectedSprite.skew) || 0 : null,
+        proj: geom8.ky && geom8.kx ? geom8.ky / geom8.kx : 0.375,
+        onSkew: (value) => {
+          if (edit.selected) store2.setPartSkew(edit.selected.defId, edit.selected.partId, value);
+        },
+        onBumpZ: (delta) => {
+          if (!edit.selected) return;
+          const done = store2.bumpPartZ(edit.selected.defId, edit.selected.partId, delta);
+          setEdit((prev) => ({ ...prev, status: done ? `z ${delta > 0 ? "+" : ""}${delta}\uFF08${prev.selected && prev.selected.partId === "*" ? "\u6574\u4EF6" : "\u8BE5\u90E8\u4EF6"}\uFF09` : "\u8C03\u6574 z \u5931\u8D25" }));
+        },
+        onRotate: (deg) => {
+          if (edit.selected) store2.rotatePart(edit.selected.defId, edit.selected.partId, deg);
+        },
+        onFlip: () => {
+          if (edit.selected) store2.flipPart(edit.selected.defId, edit.selected.partId);
+        },
+        onAdd: () => {
+          const id = store2.addFurniture();
+          setEdit((prev) => ({ ...prev, selected: { defId: id, partId: "body", isSprite: true }, status: "\u5DF2\u65B0\u5EFA\u5BB6\u5177\uFF0C\u8BB0\u5F97\u6362\u4E2A\u56FE" }));
+        },
+        onRemove: () => {
+          if (!edit.selected) return;
+          const gone = edit.selected.defId;
+          const whole = edit.selected.partId === "*";
+          const ok = store2.removeFurniture(gone);
+          setEdit((prev) => ({ ...prev, selected: null, status: ok ? `\u5DF2\u5220\u9664 ${gone}${whole ? "\uFF08\u6574\u4EF6\uFF09" : ""}\uFF08\u4FDD\u5B58\u540E\u624D\u4F1A\u5220\u6587\u4EF6\uFF09` : "\u5220\u9664\u5931\u8D25" }));
+        },
+        onDuplicate: () => {
+          if (!edit.selected) return;
+          if (edit.selected.partId && edit.selected.partId !== "*" && typeof store2.duplicatePart === "function") {
+            const made = store2.duplicatePart(edit.selected.defId, edit.selected.partId);
+            if (made) {
+              setEdit((prev) => ({
+                ...prev,
+                selected: {
+                  defId: made.defId,
+                  partId: made.partId,
+                  isSprite: true
+                },
+                status: `\u5DF2\u590D\u5236\u90E8\u4EF6 ${made.partId}\uFF08\u4FDD\u5B58\u540E\u624D\u4F1A\u5199\u6587\u4EF6\uFF09`
+              }));
+              return;
+            }
+          }
+          const id = store2.duplicateFurniture(edit.selected.defId);
+          if (!id) return;
+          const def = furnitureRef7.value.find((item) => item.id === id);
+          const first = def && def.parts[0];
+          setEdit((prev) => ({
+            ...prev,
+            selected: first ? { defId: id, partId: def.editAsOne === true ? "*" : first.id || "part", isSprite: !!(first.sprite && !first.preset) } : null,
+            status: `\u5DF2\u590D\u5236\u6210 ${id}\uFF08\u4FDD\u5B58\u540E\u624D\u4F1A\u5199\u6587\u4EF6\uFF09`
+          }));
+        },
+        eventsOpen,
+        onToggleEvents: () => setEventsOpen((open) => !open),
+        onResize: (w, h2) => {
+          if (edit.selected) store2.resizePart(edit.selected.defId, edit.selected.partId, w, h2);
+        },
+        onImage: (name) => {
+          if (edit.selected) store2.setPartImage(edit.selected.defId, edit.selected.partId, name);
+        },
+        onSave: () => {
+          void (async () => {
+            try {
+              const furnitureCount = await store2.saveFurniture();
+              const eventCount = await store2.saveEvents();
+              setEdit((prev) => ({ ...prev, status: `\u5DF2\u4FDD\u5B58 ${furnitureCount} \u4EF6\u5BB6\u5177\u3001${eventCount} \u4E2A\u4E8B\u4EF6` }));
+            } catch (error) {
+              setEdit((prev) => ({ ...prev, status: `\u4FDD\u5B58\u5931\u8D25\uFF1A${error.message}` }));
+            }
+          })();
+        },
+        onDiscard: () => {
+          store2.discardFurniture();
+          setEdit((prev) => ({ ...prev, status: "\u5DF2\u653E\u5F03\u672A\u4FDD\u5B58\u7684\u6539\u52A8" }));
+        },
+        onExit: () => setEdit({ on: false, selected: null, status: "" })
+      }) : null,
+      edit.on && eventsOpen ? h(EventForm, {
+        t,
+        events: BEHAVIORS5,
+        mapId: snapshot.meta && snapshot.meta.map || "bedroom",
+        onOpenSource: openSource,
+        draft,
+        spots: Object.keys(SPOTS6),
+        anims: Object.keys(ANIM_TAGS3),
+        vocabs: Object.keys(WEIGHT_VOCAB3),
+        onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID4[id] || behaviorByKey6(id, mapId))),
+        onChange: (patch) => setDraft((prev) => prev ? { ...prev, ...patch } : prev),
+        onApply: () => {
+          if (!draft) return;
+          const ok = store2.updateEvent(draft.id, draft);
+          setDraft(cloneEvent(BEHAVIOR_BY_ID4[draft.id] || behaviorByKey6(draft.id, mapId)));
+          setEdit((prev) => ({
+            ...prev,
+            status: ok ? `${draft.id} \u5DF2\u5E94\u7528\uFF08\u8FD8\u6CA1\u5199\u76D8\uFF09` : "\u5E94\u7528\u5931\u8D25\uFF1A\u4E8B\u4EF6 id \u4E0D\u5339\u914D"
+          }));
+        }
+      }) : null,
+      h(
+        "div",
+        { className: "fh-grid" },
+        h(
+          "div",
+          { className: "fh-room-wrap" },
+          h(RoomStage, {
+            // 切房间就换 key：强制整棵场景树重挂载，避免残留上一个房间的家具节点
+            sceneKey: "scene:" + (snapshot.meta && snapshot.meta.map || "") + ":" + (store2.sceneToken || 0),
+            home: snapshot.home,
+            views: snapshot.views || {},
+            now,
+            t,
+            actions,
+            edit,
+            onSelect: selectPart,
+            onDragStart: dragStart,
+            onResizeStart: resizeStart,
+            zoom
+          }),
+          h("div", { className: "fh-controls" }, (() => {
+            const lang = localeRef6.value;
+            const props2 = snapshot.home.world.props || {};
+            const declared = normalizeControls2(sceneRef6.value && sceneRef6.value.controls);
+            if (declared.length === 0) {
+              return [
+                h(
+                  "button",
+                  { key: "legacy-desk", type: "button", className: `fh-toggle${props2.deskLamp ? " is-on" : ""}`, onClick: () => actions.toggle("deskLamp") },
+                  `${t("prop.deskLamp")} ${props2.deskLamp ? t("state.on") : t("state.off")}`
+                ),
+                h(
+                  "button",
+                  { key: "legacy-bed", type: "button", className: `fh-toggle${props2.bedLamp ? " is-on" : ""}`, onClick: () => actions.toggle("bedLamp") },
+                  `${t("prop.bedLamp")} ${props2.bedLamp ? t("state.on") : t("state.off")}`
+                ),
+                h(
+                  "button",
+                  { key: "legacy-curtain", type: "button", className: "fh-toggle", onClick: () => actions.toggle("curtainOpen") },
+                  props2.curtainOpen ? t("prop.curtainClose") : t("prop.curtainOpen")
+                ),
+                h("button", { key: "legacy-whale", type: "button", className: "fh-toggle", onClick: () => actions.interact("whale") }, t("prop.whale")),
+                h("button", { key: "legacy-read", type: "button", className: "fh-toggle", onClick: () => actions.interact("read") }, t("prop.book")),
+                h("button", { key: "legacy-sleep", type: "button", className: "fh-toggle", onClick: () => actions.interact("bed") }, t("prop.bed")),
+                h("button", { key: "legacy-reset", type: "button", className: "fh-toggle", onClick: () => actions.interact("reset") }, t("prop.reset"))
+              ];
+            }
+            return declared.map((item) => {
+              if (item.kind === "toggle") {
+                const on = !!props2[item.prop];
+                let text = localizeText2(item.label, lang);
+                if (item.variants) {
+                  const variant = on ? item.variants.on : item.variants.off;
+                  if (variant) text = localizeText2(variant, lang);
+                } else if (item.suffix) {
+                  text = `${text} ${on ? t("state.on") : t("state.off")}`;
+                }
+                return h("button", { key: item.key, type: "button", className: `fh-toggle${on ? " is-on" : ""}`, "aria-pressed": on, onClick: () => actions.toggle(item.prop) }, text);
+              }
+              if (item.kind === "event") {
+                return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact(item.id) }, localizeText2(item.label, lang));
+              }
+              return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact("reset") }, localizeText2(item.label, lang));
+            });
+          })()),
+          h("p", { className: "fh-hint" }, shotTip || t("room.hint"))
+        ),
+        h(
+          "div",
+          { className: "fh-side" },
+          h(StatusCard, { home: snapshot.home, now, t }),
+          h(NeedsCard, { home: snapshot.home, t }),
+          h(ActivityCard, {
+            t,
+            activity: snapshot.activity,
+            home: snapshot.home,
+            now,
+            onNote: (text) => store2.sendNote(text),
+            canDeliver: !!(store2.clientSessions || snapshot.activity && snapshot.activity.notes && snapshot.activity.notes.mode === "inject")
+          }),
+          h(LogCard, { home: snapshot.home, t }),
+          h("p", { className: "fh-foot" }, t("saved.at", { time: snapshot.lastSavedAt ? formatLogTime(snapshot.lastSavedAt) : t("saved.never") }))
+        )
+      )
+    );
+    return h(
+      "div",
+      { className: "fh-panel" },
+      h("style", null, CSS3),
+      h("div", { className: "fh-scroll" }, body)
+    );
+  }
+  runtime.CharacterNode = CharacterNode;
+
+  // src/index.js
+  var src_exports = {};
+  __export(src_exports, {
+    plugin: () => plugin,
+    readLocale: () => readLocale,
+    store: () => store
+  });
+  var { NS: NS3, PANEL_ID: PANEL_ID3 } = env_exports;
+  var { EN: EN3, ZH: ZH3, localeRef: localeRef7, makeTranslate: makeTranslate5, readLocaleId: readLocaleId3 } = locale_exports;
+  var { BEHAVIORS: BEHAVIORS6, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID5, WEIGHT_VOCAB: WEIGHT_VOCAB4, activityWeightMul: activityWeightMul3, applyEvents: applyEvents5, behaviorWeight: behaviorWeight3, blendIndoorTemp: blendIndoorTemp3, buildAnimationView: buildAnimationView4, createHome: createHome3, currentWeather: currentWeather6, enterBehavior: enterBehavior4, fillText: fillText5, matchReply: matchReply4, moonLitPath: moonLitPath4, moonPhase: moonPhase5, moonPhaseKey: moonPhaseKey4, normalizeActivity: normalizeActivity4, normalizeEvent: normalizeEvent3, normalizeHome: normalizeHome5, normalizeReplies: normalizeReplies4, outdoorComfortOf: outdoorComfortOf3, outdoorTempOf: outdoorTempOf3, pickBehavior: pickBehavior3, pickSay: pickSay4, pushLog: pushLog5, refusalText: refusalText4, requestAccepted: requestAccepted4, setActivity: setActivity4, stepHome: stepHome4, swingPhaseOf: swingPhaseOf5, timeSnapshot: timeSnapshot6, weatherCodeToId: weatherCodeToId3, weatherOf: weatherOf3 } = model_exports;
+  var { settleOffline: settleOffline4 } = model_offline_exports;
+  var { project: project7 } = scene_geom_exports;
+  var { DEFAULT_FURNITURE: DEFAULT_FURNITURE3, applyBackground: applyBackground3, applyFurniture: applyFurniture5, applyScene: applyScene3, bgRef: bgRef3, furnitureRef: furnitureRef8, geom: geom9, resolveDataPath: resolveDataPath3, sceneRef: sceneRef7 } = scene_data_exports;
+  var { loadCharacterActions: loadCharacterActions3, loadReplies: loadReplies3 } = store_save_exports;
+  var { HomeStore: HomeStore6 } = store_exports;
+  var { localizeText: localizeText3 } = scene_light_exports;
+  var { SelectedBox: SelectedBox2, constellationsForSeason: constellationsForSeason2, furnitureItems: furnitureItems3, gardenBody: gardenBody2, normalizeAnchor: normalizeAnchor2, normalizeControls: normalizeControls3, partOffsetTransform: partOffsetTransform2, partVisible: partVisible2, resolveAnchor: resolveAnchor3, roomLightOn: roomLightOn2, spriteTransform: spriteTransform2 } = scene_parts_exports;
+  var { SceneSvg: SceneSvg3 } = scene_render_exports;
+  var { ActivityCard: ActivityCard2, EditorBar: EditorBar2, EventForm: EventForm2, FishHomePanel: FishHomePanel2, FishHomePanelView: FishHomePanelView2, SettingsBar: SettingsBar2, SidebarIcon: SidebarIcon2, formatSpan: formatSpan2, logText: logText2, wrapBubbleText: wrapBubbleText2 } = ui_exports;
+  var store = new HomeStore6();
+  function readLocale(ctx) {
+    try {
+      const snapshot = ctx.locale.getLocale();
+      return readLocaleId3(snapshot);
+    } catch {
+      return "zh";
+    }
+  }
+  var plugin = {
+    inject: ["slots"],
+    apply(ctx) {
+      localeRef7.value = readLocale(ctx);
+      const translate = makeTranslate5(localeRef7.value);
+      const localeSubscribe = (listener) => {
+        try {
+          return ctx.locale.subscribe(() => {
+            localeRef7.value = readLocale(ctx);
+            listener();
+          });
+        } catch {
+          return () => {
+          };
+        }
+      };
+      const t = (key, params) => makeTranslate5(localeRef7.value)(key, params);
+      runtime.t = t;
+      const remoteProbe = { direct: "not-tried", sessionService: "not-fired", inject: "not-fired" };
+      try {
+        window.__fhRemoteProbe = remoteProbe;
+      } catch {
+      }
+      const injectService = (name, use) => {
+        try {
+          if (typeof ctx.inject === "function") ctx.inject([name], (inner) => use(inner));
+          else use(ctx);
+        } catch {
+        }
+      };
+      injectService("sessions", (inner) => {
+        try {
+          store.clientSessions = inner.sessions || (typeof inner.get === "function" ? inner.get("sessions") : null) || store.clientSessions;
+        } catch {
+        }
+      });
+      const wireRemote = (remote) => {
+        const api = remote && remote.session;
+        if (!api || typeof api.openWorkspacePath !== "function") return;
+        store.openRemote = async (absolutePath, reveal) => {
+          try {
+            const result = await api.openWorkspacePath(reveal ? { path: absolutePath, action: "reveal" } : { path: absolutePath });
+            if (result && result.ok) return "ok";
+            return result && (result.error || result.message) || "failed";
+          } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+          }
+        };
+      };
+      try {
+        const direct = ctx.remote;
+        remoteProbe.direct = direct ? "ok" : "undefined";
+        wireRemote(direct);
+      } catch (error) {
+        remoteProbe.direct = error instanceof Error ? error.message : String(error);
+      }
+      injectService("session", (inner) => {
+        remoteProbe.sessionService = "fired";
+        try {
+          const api = inner.session;
+          remoteProbe.sessionService = api && typeof api.openWorkspacePath === "function" ? "fired-with-openWorkspacePath" : "fired-without-openWorkspacePath";
+          if (api && typeof api.openWorkspacePath === "function") wireRemote({ session: api });
+        } catch (error) {
+          remoteProbe.sessionService = error instanceof Error ? error.message : String(error);
+        }
+      });
+      injectService("remote", (inner) => {
+        remoteProbe.inject = "fired";
+        try {
+          const value = inner.remote || inner;
+          remoteProbe.inject = value && value.session ? "fired-with-session" : "fired-without-session";
+          wireRemote(value);
+        } catch (error) {
+          remoteProbe.inject = error instanceof Error ? error.message : String(error);
+        }
+      });
+      try {
+        ctx.effect(() => ctx.locale.register(NS3, "zh", ZH3), "dsh-fishhome: zh dictionary");
+        ctx.effect(() => ctx.locale.register(NS3, "en", EN3), "dsh-fishhome: en dictionary");
+      } catch {
+      }
+      ctx.effect(() => {
+        store.start();
+        return () => store.stop();
+      }, "dsh-fishhome: life loop");
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        const onHide = () => {
+          if (document.visibilityState === "hidden") void store.flushSave();
+        };
+        window.addEventListener("pagehide", onHide);
+        ctx.effect(() => () => window.removeEventListener("pagehide", onHide), "dsh-fishhome: pagehide");
+      }
+      if (typeof window !== "undefined") {
+        try {
+          window.__fhDebug = () => ({
+            scene: sceneRef7.value && sceneRef7.value.id ? sceneRef7.value.id : null,
+            furniture: (furnitureRef8.value || []).map((def) => def && def.id || "?"),
+            herMap: store.home && store.home.world ? store.home.world.map : null,
+            viewedMap: store.meta ? store.meta.map : null,
+            mapPath: store.mapPath || null,
+            token: store.sceneToken || 0,
+            build: typeof BUILD_REV === "string" ? BUILD_REV : null,
+            // 原生打开通道有没有接上（false = 只能复制路径）
+            remoteWired: typeof store.openRemote === "function",
+            // 排查「玩偶看不见 / 贴图不对」时看这几项
+            behavior: store.home && store.home.character ? store.home.character.behaviorId : null,
+            energy: store.home && store.home.character ? Math.round(store.home.character.energy) : null,
+            herScene: store.home && store.home.world ? store.home.world.map : null,
+            // 玩偶诊断：家具表里有没有、visibleWhen 算出来是显示还是隐藏
+            whaleToy: (() => {
+              try {
+                const def = (furnitureRef8.value || []).find((item) => item && item.id === "whale_toy");
+                if (!def || !Array.isArray(def.parts) || !def.parts[0]) return "not-in-scene";
+                const part = def.parts[0];
+                return {
+                  visible: partVisible2(part, store.home),
+                  rect: part.sprite && part.sprite.rect,
+                  z: part.z,
+                  src: part.sprite && part.sprite.src,
+                  behavior: store.home && store.home.character ? store.home.character.behaviorId : null
+                };
+              } catch (error) {
+                return String(error && error.message ? error.message : error);
+              }
+            })(),
+            remoteProbe: (() => {
+              try {
+                return window.__fhRemoteProbe || null;
+              } catch {
+                return null;
+              }
+            })(),
+            // 画面上真实出现的精灵：href + 它挂在哪个 fh-prop-* 下面
+            drawn: (() => {
+              try {
+                if (typeof document === "undefined") return null;
+                return [...document.querySelectorAll("svg.fh-scene image")].map((img) => {
+                  const host = img.closest('[class*="fh-prop"]');
+                  return {
+                    href: String(img.getAttribute("href") || "").split("/").pop(),
+                    prop: host ? host.getAttribute("class") : null
+                  };
+                });
+              } catch {
+                return null;
+              }
+            })()
+          });
+        } catch {
+        }
+      }
+      ctx.slots.inject("main", () => ctx.slots.inject("sidebar.panellist", () => {
+        const stopMain = ctx.slots.register({
+          name: "main",
+          key: PANEL_ID3,
+          inject: () => ({ store, translate: t, localeSubscribe })
+        }, FishHomePanel2);
+        let stopIcon;
+        try {
+          stopIcon = ctx.slots.register({
+            name: "sidebar.panellist",
+            id: PANEL_ID3,
+            order: 40,
+            label: () => makeTranslate5(localeRef7.value)("panel.title"),
+            locale: NS3
+          }, SidebarIcon2);
+        } catch (error) {
+          stopMain();
+          throw error;
+        }
+        return () => {
+          stopIcon();
+          stopMain();
+        };
+      }));
+    },
+    __internals: {
+      createHome: createHome3,
+      normalizeHome: normalizeHome5,
+      logText: logText2,
+      normalizeActivity: normalizeActivity4,
+      normalizeReplies: normalizeReplies4,
+      matchReply: matchReply4,
+      loadReplies: loadReplies3,
+      setActivity: setActivity4,
+      activityWeightMul: activityWeightMul3,
+      furnitureItems: furnitureItems3,
+      normalizeControls: normalizeControls3,
+      localizeText: localizeText3,
+      fillText: fillText5,
+      stepHome: stepHome4,
+      settleOffline: settleOffline4,
+      BEHAVIORS: BEHAVIORS6,
+      BEHAVIOR_BY_ID: BEHAVIOR_BY_ID5,
+      applyEvents: applyEvents5,
+      normalizeEvent: normalizeEvent3,
+      behaviorWeight: behaviorWeight3,
+      pushLog: pushLog5,
+      pickBehavior: pickBehavior3,
+      enterBehavior: enterBehavior4,
+      timeSnapshot: timeSnapshot6,
+      buildAnimationView: buildAnimationView4,
+      formatSpan: (minutes) => formatSpan2(makeTranslate5("zh"), minutes),
+      makeTranslate: makeTranslate5,
+      HomeStore: HomeStore6,
+      loadCharacterActions: loadCharacterActions3,
+      FishHomePanelView: FishHomePanelView2,
+      EventForm: EventForm2,
+      SettingsBar: SettingsBar2,
+      ActivityCard: ActivityCard2,
+      wrapBubbleText: wrapBubbleText2,
+      EditorBar: EditorBar2,
+      WEIGHT_VOCAB: WEIGHT_VOCAB4,
+      requestAccepted: requestAccepted4,
+      pickSay: pickSay4,
+      refusalText: refusalText4,
+      applyScene: applyScene3,
+      applyBackground: applyBackground3,
+      applyFurniture: applyFurniture5,
+      furnitureRef: furnitureRef8,
+      DEFAULT_FURNITURE: DEFAULT_FURNITURE3,
+      partVisible: partVisible2,
+      partOffsetTransform: partOffsetTransform2,
+      spriteTransform: spriteTransform2,
+      SelectedBox: SelectedBox2,
+      SceneSvg: SceneSvg3,
+      resolveAnchor: resolveAnchor3,
+      normalizeAnchor: normalizeAnchor2,
+      roomLightOn: roomLightOn2,
+      resolveDataPath: resolveDataPath3,
+      project: project7,
+      geom: geom9,
+      gardenBody: gardenBody2,
+      moonPhase: moonPhase5,
+      weatherOf: weatherOf3,
+      outdoorTempOf: outdoorTempOf3,
+      outdoorComfortOf: outdoorComfortOf3,
+      weatherCodeToId: weatherCodeToId3,
+      currentWeather: currentWeather6,
+      swingPhaseOf: swingPhaseOf5,
+      blendIndoorTemp: blendIndoorTemp3,
+      moonPhaseKey: moonPhaseKey4,
+      constellationsForSeason: constellationsForSeason2,
+      moonLitPath: moonLitPath4,
+      bgRef: bgRef3,
+      sceneRef: sceneRef7
+    }
+  };
+
   // .build-entry.js
   window.__ModuleLoader__.load({
     id: "dsh-fishhome",
     factory(require2) {
       const React = require2("react");
-      const h = React.createElement;
+      const h2 = React.createElement;
       const { useState, useEffect, useRef, useMemo } = React;
       const { runtime: runtime2 } = runtime_exports;
-      const { PANEL_ID: PANEL_ID3, NS: NS3, ROUTE: ROUTE10, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY5, TICK_MS: TICK_MS4, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS4, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS5, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY3, SLEEP_ROOM: SLEEP_ROOM4, SESSION_FLAP_MS: SESSION_FLAP_MS4, WORK_NUDGE_MS: WORK_NUDGE_MS4, USER_PRIORITY_MS: USER_PRIORITY_MS4, NOTE_MARK: NOTE_MARK4 } = env_exports;
-      const { ZH: ZH3, EN: EN3, localeRef: localeRef6, isZhLocale: isZhLocale3, readLocaleId: readLocaleId3, makeTranslate: makeTranslate5 } = locale_exports;
-      const { CSS: CSS3 } = styles_exports;
-      const { clampNumber: clampNumber10, clamp01: clamp014, pad2: pad23, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf3, currentWeather: currentWeather5, weatherCodeToId: weatherCodeToId3, blendIndoorTemp: blendIndoorTemp3, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, swingState: swingState4, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables4, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf4, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase4, moonPhaseKey: moonPhaseKey3, moonLitPath: moonLitPath4, daylight: daylight5, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot5, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS5, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB3, outdoorTempOf: outdoorTempOf3, outdoorComfortOf: outdoorComfortOf3, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS6, DEFAULT_PROPS: DEFAULT_PROPS4, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind5, behaviorKey: behaviorKey4, behaviorByKey: behaviorByKey6, defaultBehavior: defaultBehavior6, eventIdMatches: eventIdMatches5, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent3, normalizeSay: normalizeSay3, pickSay: pickSay4, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted4, refusalText: refusalText4, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents5, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies4, matchReply: matchReply4, activityRef: activityRef3, normalizeActivity: normalizeActivity4, setActivity: setActivity4, sleepGate: sleepGate3, activityWeightMul: activityWeightMul3, behaviorWeight: behaviorWeight3, pickBehavior: pickBehavior3, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog5, enterBehavior: enterBehavior4, createHome: createHome3, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText4, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome5, stepHome: stepHome4, ANIM_TAGS: ANIM_TAGS3, findAnimation: findAnimation3, buildAnimationView: buildAnimationView4 } = model_exports;
-      const { settleOfflineFast: settleOfflineFast2, settleOffline: settleOffline4 } = model_offline_exports;
-      const { project: project6, points: points4, raise: raise3, isoBox: isoBox3, PALETTE: PALETTE3, gradientVector: gradientVector3 } = scene_geom_exports;
-      const { DEFAULT_ROOM: DEFAULT_ROOM2, geom: geom8, sceneRef: sceneRef6, bgRef: bgRef3, resolveDataPath: resolveDataPath3, applyScene: applyScene3, DEFAULT_BACKGROUND: DEFAULT_BACKGROUND2, applyBackground: applyBackground3, DEFAULT_FURNITURE: DEFAULT_FURNITURE3, furnitureRef: furnitureRef7, applyFurniture: applyFurniture5 } = scene_data_exports;
-      const { fetchJson: fetchJson6, loadReplies: loadReplies3, readSave: readSave4, readLocalSave: readLocalSave2, writeLocalSave: writeLocalSave2, spriteRectSignature: spriteRectSignature3, EVENT_IDS: EVENT_IDS3, cloneJson: cloneJson4, stripRuntimeKeys: stripRuntimeKeys3, loadCharacterActions: loadCharacterActions3, writeSave: writeSave4 } = store_save_exports;
-      const { HomeStore: HomeStore6 } = store_exports;
+      const { PANEL_ID: PANEL_ID4, NS: NS4, ROUTE: ROUTE10, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY6, TICK_MS: TICK_MS4, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS4, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS5, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY4, SLEEP_ROOM: SLEEP_ROOM4, SESSION_FLAP_MS: SESSION_FLAP_MS4, WORK_NUDGE_MS: WORK_NUDGE_MS4, USER_PRIORITY_MS: USER_PRIORITY_MS4, NOTE_MARK: NOTE_MARK4 } = env_exports;
+      const { ZH: ZH4, EN: EN4, localeRef: localeRef8, isZhLocale: isZhLocale3, readLocaleId: readLocaleId4, makeTranslate: makeTranslate6 } = locale_exports;
+      const { CSS: CSS4 } = styles_exports;
+      const { clampNumber: clampNumber10, clamp01: clamp015, pad2: pad24, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf4, currentWeather: currentWeather7, weatherCodeToId: weatherCodeToId4, blendIndoorTemp: blendIndoorTemp4, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET4, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS4, swingState: swingState5, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables4, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf6, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase6, moonPhaseKey: moonPhaseKey5, moonLitPath: moonLitPath5, daylight: daylight6, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot7, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS7, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID6, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB5, outdoorTempOf: outdoorTempOf4, outdoorComfortOf: outdoorComfortOf4, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS7, DEFAULT_PROPS: DEFAULT_PROPS4, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind6, behaviorKey: behaviorKey4, behaviorByKey: behaviorByKey7, defaultBehavior: defaultBehavior7, eventIdMatches: eventIdMatches6, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent4, normalizeSay: normalizeSay3, pickSay: pickSay5, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted5, refusalText: refusalText5, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents6, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies5, matchReply: matchReply5, activityRef: activityRef3, normalizeActivity: normalizeActivity5, setActivity: setActivity5, sleepGate: sleepGate3, activityWeightMul: activityWeightMul4, behaviorWeight: behaviorWeight4, pickBehavior: pickBehavior4, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog6, enterBehavior: enterBehavior5, createHome: createHome4, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText6, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome6, stepHome: stepHome5, ANIM_TAGS: ANIM_TAGS4, findAnimation: findAnimation3, buildAnimationView: buildAnimationView5 } = model_exports;
+      const { settleOfflineFast: settleOfflineFast2, settleOffline: settleOffline5 } = model_offline_exports;
+      const { project: project8, points: points5, raise: raise3, isoBox: isoBox3, PALETTE: PALETTE3, gradientVector: gradientVector3 } = scene_geom_exports;
+      const { DEFAULT_ROOM: DEFAULT_ROOM2, geom: geom10, sceneRef: sceneRef8, bgRef: bgRef4, resolveDataPath: resolveDataPath4, applyScene: applyScene4, DEFAULT_BACKGROUND: DEFAULT_BACKGROUND2, applyBackground: applyBackground4, DEFAULT_FURNITURE: DEFAULT_FURNITURE4, furnitureRef: furnitureRef9, applyFurniture: applyFurniture6 } = scene_data_exports;
+      const { fetchJson: fetchJson6, loadReplies: loadReplies4, readSave: readSave4, readLocalSave: readLocalSave2, writeLocalSave: writeLocalSave2, spriteRectSignature: spriteRectSignature3, EVENT_IDS: EVENT_IDS3, cloneJson: cloneJson4, stripRuntimeKeys: stripRuntimeKeys3, loadCharacterActions: loadCharacterActions4, writeSave: writeSave4 } = store_save_exports;
+      const { HomeStore: HomeStore7 } = store_exports;
       const { SCENE_METHODS: SCENE_METHODS2 } = store_scene_exports;
       const { EDIT_METHODS: EDIT_METHODS2 } = store_edit_exports;
       const { activitySignature: activitySignature2, VIEW_METHODS: VIEW_METHODS2 } = store_view_exports;
       const { BackgroundDefs: BackgroundDefs2, texturePattern: texturePattern2, RoomDefs: RoomDefs3, Backdrop: Backdrop3, DeskView: DeskView3, DeskGlow: DeskGlow3, NIGHT_LAMP: NIGHT_LAMP2, NightLampView: NightLampView3, NightLampGlow: NightLampGlow3, ShelfView: ShelfView3, RugView: RugView3, PlantView: PlantView3 } = scene_art_exports;
-      const { DAYLIGHT_TINTS: DAYLIGHT_TINTS2, windowLightColor: windowLightColor2, WindowLight: WindowLight3, renderWindowLight: renderWindowLight2, TVGlow: TVGlow3, localizeText: localizeText2 } = scene_light_exports;
-      const { normalizeControls: normalizeControls2, PropGroup: PropGroup2, sunAltitude: sunAltitude2, sunMoonWindow: sunMoonWindow2, gardenBody: gardenBody2, SEASON_CONSTELLATIONS: SEASON_CONSTELLATIONS2, seededRandom: seededRandom2, SEASON_SEED: SEASON_SEED2, WEATHER_SEED: WEATHER_SEED2, constellationsForSeason: constellationsForSeason2, PRESETS: PRESETS2, DECOR_Z: DECOR_Z3, CHARACTER_Z: CHARACTER_Z3, OVERLAY_Z: OVERLAY_Z3, normalizeAnchor: normalizeAnchor2, parseAnchorRef: parseAnchorRef2, anchorPointOnPart: anchorPointOnPart2, resolveAnchor: resolveAnchor3, spotOf: spotOf3, partVisible: partVisible2, partOffsetTransform: partOffsetTransform2, spriteTransform: spriteTransform2, labelHue: labelHue2, Placeholder: Placeholder2, SpritePart: SpritePart2, SelectedBox: SelectedBox2, unionSprite: unionSprite2, furnitureItems: furnitureItems3, Ambient: Ambient3, curtainLightFactor: curtainLightFactor3, roomLightState: roomLightState3, roomLightOn: roomLightOn2, RoomGlow: RoomGlow3 } = scene_parts_exports;
-      const { SceneSvg: SceneSvg2 } = scene_render_exports;
-      runtime2.h = h;
+      const { DAYLIGHT_TINTS: DAYLIGHT_TINTS2, windowLightColor: windowLightColor2, WindowLight: WindowLight3, renderWindowLight: renderWindowLight2, TVGlow: TVGlow3, localizeText: localizeText4 } = scene_light_exports;
+      const { normalizeControls: normalizeControls4, PropGroup: PropGroup2, sunAltitude: sunAltitude2, sunMoonWindow: sunMoonWindow2, gardenBody: gardenBody3, SEASON_CONSTELLATIONS: SEASON_CONSTELLATIONS2, seededRandom: seededRandom2, SEASON_SEED: SEASON_SEED2, WEATHER_SEED: WEATHER_SEED2, constellationsForSeason: constellationsForSeason3, PRESETS: PRESETS2, DECOR_Z: DECOR_Z3, CHARACTER_Z: CHARACTER_Z3, OVERLAY_Z: OVERLAY_Z3, normalizeAnchor: normalizeAnchor3, parseAnchorRef: parseAnchorRef2, anchorPointOnPart: anchorPointOnPart2, resolveAnchor: resolveAnchor4, spotOf: spotOf3, partVisible: partVisible3, partOffsetTransform: partOffsetTransform3, spriteTransform: spriteTransform3, labelHue: labelHue2, Placeholder: Placeholder3, SpritePart: SpritePart2, SelectedBox: SelectedBox3, unionSprite: unionSprite2, furnitureItems: furnitureItems4, Ambient: Ambient3, curtainLightFactor: curtainLightFactor4, roomLightState: roomLightState4, roomLightOn: roomLightOn3, RoomGlow: RoomGlow3 } = scene_parts_exports;
+      const { SceneSvg: SceneSvg4 } = scene_render_exports;
+      const { useNow: useNow2, reduceMotionCache: reduceMotionCache2, prefersReducedMotion: prefersReducedMotion2, CharacterSprite: CharacterSprite2, CharacterNode: CharacterNode2, wrapBubbleText: wrapBubbleText3, RoomStage: RoomStage2, Chip: Chip2, Meter: Meter2, StatusCard: StatusCard2, NeedsCard: NeedsCard2, ActivityCard: ActivityCard3, energyTier: energyTier2, satietyTier: satietyTier2, moodTier: moodTier2, LogCard: LogCard2, formatLogTime: formatLogTime2, logText: logText3, formatSpan: formatSpan3, rasterizeSceneSvg: rasterizeSceneSvg2, outdoorSuffix: outdoorSuffix2, HeaderActions: HeaderActions2, SettingsBar: SettingsBar3, EditorBar: EditorBar3, cloneEvent: cloneEvent2, EventForm: EventForm3, LoadingView: LoadingView2, ErrorView: ErrorView2, FishHomePanel: FishHomePanel3, SidebarIcon: SidebarIcon3, BoundaryBase: BoundaryBase2, PanelBoundary: PanelBoundary4, FishHomePanelView: FishHomePanelView3 } = ui_exports;
+      const { store: store2, readLocale: readLocale2, plugin: plugin2 } = src_exports;
+      runtime2.React = React;
+      runtime2.h = h2;
       runtime2.useState = useState;
       runtime2.useEffect = useEffect;
-      const BUILD_REV = "81f5b38c";
-      function useNow(intervalMs) {
-        const [now, setNow] = useState(Date.now());
-        useEffect(() => {
-          const timer = setInterval(() => setNow(Date.now()), intervalMs);
-          return () => clearInterval(timer);
-        }, [intervalMs]);
-        return now;
-      }
-      let reduceMotionCache = null;
-      function prefersReducedMotion() {
-        if (reduceMotionCache !== null) return reduceMotionCache;
-        try {
-          reduceMotionCache = typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
-        } catch {
-          reduceMotionCache = false;
-        }
-        return reduceMotionCache;
-      }
-      function CharacterSprite(props) {
-        const { view } = props;
-        const frames = view.frames;
-        const groupSize = Number(view.groupSize) > 1 ? Math.round(Number(view.groupSize)) : 1;
-        const groups = Math.max(1, Math.floor(frames.length / groupSize));
-        const [index, setIndex] = useState(() => {
-          if (!view.randomStart) return 0;
-          const g = Math.floor(Math.random() * groups);
-          return g * groupSize;
-        });
-        useEffect(() => {
-          setIndex(0);
-        }, [view.key]);
-        useEffect(() => {
-          swingState4.frameIndex = index % Math.max(1, frames.length);
-          const frame2 = frames[index % frames.length];
-          if (view.hold || frames.length <= 1) return void 0;
-          const timer = setTimeout(() => {
-            setIndex((current) => {
-              const base = groupSize > 1 ? Math.floor(current / groupSize) * groupSize : 0;
-              const span = groupSize > 1 ? groupSize : frames.length;
-              return base + (current - base + 1) % span;
-            });
-          }, frame2.ms);
-          return () => clearTimeout(timer);
-        }, [index, view.key, frames]);
-        const frame = frames[index % frames.length];
-        const cell = view.cell || frame.rect;
-        const sceneOverride = sceneRef6.value && Number.isFinite(sceneRef6.value.characterHeight) ? Number(sceneRef6.value.characterHeight) : 0;
-        const sceneScale = sceneRef6.value && Number.isFinite(sceneRef6.value.characterScale) && Number(sceneRef6.value.characterScale) > 0 ? Number(sceneRef6.value.characterScale) : 1;
-        const charHeight = (sceneOverride > 0 ? sceneOverride : (geom8.wall || 280) * 0.62) * sceneScale;
-        const baseHeight = charHeight * (Number(view.scale) > 0 ? Number(view.scale) : 1);
-        const height = baseHeight - (Number(frame.squash) > 0 ? Number(frame.squash) : 0);
-        const width = height * (cell.w / cell.h);
-        const bubble = view.bubble;
-        const bubbleSize = bubble ? Math.max(24, Number(bubble.size) || 120) : 0;
-        const bubbleW = bubbleSize;
-        const bubbleH = bubble ? bubbleSize * (Number(bubble.aspect) || 0.8) : 0;
-        const breathe = prefersReducedMotion() ? null : h("animateTransform", {
-          attributeName: "transform",
-          type: "scale",
-          values: "1 1; 1 1.025; 1 1",
-          keyTimes: "0;0.5;1",
-          calcMode: "spline",
-          keySplines: "0.42 0 0.58 1;0.42 0 0.58 1",
-          dur: "2s",
-          repeatCount: "indefinite"
-        });
-        return h(
-          "g",
-          { className: "fh-sprite-breathe" },
-          breathe,
-          h(
-            "svg",
-            {
-              x: -width / 2,
-              y: -height,
-              width,
-              height,
-              viewBox: `${frame.rect.x} ${frame.rect.y} ${frame.rect.w} ${frame.rect.h}`,
-              preserveAspectRatio: "none",
-              overflow: "hidden"
-            },
-            h("image", {
-              href: frame.url,
-              x: 0,
-              y: 0,
-              width: frame.sheet.w,
-              height: frame.sheet.h,
-              preserveAspectRatio: "none"
-            })
-          ),
-          bubble ? h("image", {
-            className: "fh-thought-bubble",
-            href: bubble.url,
-            x: (Number(bubble.dx) || 0) - bubbleW / 2,
-            y: -height - (Number(bubble.dy) || 0) - bubbleH * 0.35,
-            width: bubbleW,
-            height: bubbleH,
-            preserveAspectRatio: "none"
-          }) : null
-        );
-      }
-      function CharacterNode(props) {
-        const { home, views, now, t, anchor } = props;
-        const character = home.character;
-        const behavior = behaviorByKey6(character.behaviorId, home.world && home.world.map) || defaultBehavior6(home.world && home.world.map);
-        const spot = SPOTS6[behavior.spot] || SPOTS6.center;
-        const emote = character.emote && character.emote.until > now ? character.emote : null;
-        const sleeping = !emote && (eventIdMatches5("sleep", character.behaviorId || "") || eventIdMatches5("nap", character.behaviorId || ""));
-        const targetX = anchor ? anchor.x : project6(spot.fx, spot.fy)[0];
-        const targetY = anchor ? anchor.y : project6(spot.fx, spot.fy)[1];
-        const [place, setPlace] = useState({ x: targetX, y: targetY });
-        const [visible, setVisible] = useState(true);
-        const placeRef = useRef({ x: targetX, y: targetY });
-        useEffect(() => {
-          const last = placeRef.current;
-          if (Math.abs(last.x - targetX) < 0.5 && Math.abs(last.y - targetY) < 0.5) return void 0;
-          setVisible(false);
-          const timer = setTimeout(() => {
-            placeRef.current = { x: targetX, y: targetY };
-            setPlace({ x: targetX, y: targetY });
-            setVisible(true);
-          }, 460);
-          return () => clearTimeout(timer);
-        }, [targetX, targetY]);
-        const sayRaw = character.say && character.say.until > now ? character.say : null;
-        const sayText = sayRaw ? typeof sayRaw.text === "string" && sayRaw.text !== "" ? sayRaw.text : sayRaw.code && typeof t === "function" ? t(`say.${sayRaw.code}`) : "" : "";
-        const say = sayText ? { text: sayText } : null;
-        const lean = character.lean && character.lean.until > now ? character.lean : null;
-        const anchorTag = anchor && anchor.animation ? anchor.animation : null;
-        let tag = emote ? emote.tag : behavior.anim && views[behavior.anim] ? behavior.anim : anchorTag || behavior.anim;
-        if (!emote && !anchorTag && home.character.energy < TIRED_ENERGY3 && views[`${tag}_tired`]) {
-          tag = `${tag}_tired`;
-        }
-        const view = views[tag] || views.idle;
-        const swingElapsed = home && home.character ? Date.now() - Number(home.character.since) : 0;
-        const __curBeh = home && home.character ? behaviorByKey6(home.character.behaviorId, home.world && home.world.map) : null;
-        const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS3;
-        const seatedForSwing = !!(home && home.character && __curBeh && __curBeh.composite === true && Number.isFinite(swingElapsed) && swingElapsed >= __compDelay);
-        const blankCharacter = String(view && view.key || "") === "blank" || seatedForSwing;
-        const characterNode = view && !blankCharacter ? h(CharacterSprite, { view }) : blankCharacter ? null : h(Placeholder2, {
-          rect: [-45, -135, 90, 135],
-          label: home.characterName || "character",
-          note: "\u7F3A\u89D2\u8272\u56FE"
-        });
-        if (sleeping && !anchor) return null;
-        const x = place.x;
-        const y = place.y;
-        return h(
-          "g",
-          {
-            className: "fh-character",
-            "data-period": home.world.period,
-            "data-fade": visible ? "in" : "out",
-            style: { transform: `translate(${x}px, ${y}px)`, opacity: visible ? 1 : 0 }
-          },
-          h(
-            "g",
-            { className: "fh-character-body" },
-            h("ellipse", {
-              className: "fh-character-shadow",
-              cx: 0,
-              cy: 0,
-              rx: (geom8.wall || 280) * 0.09,
-              ry: (geom8.wall || 280) * 0.024,
-              fill: "url(#fh-shadow)"
-            }),
-            // 偏头：每次点互动物重挂一次，动画才会重新播
-            h(
-              "g",
-              {
-                key: lean ? `lean-${lean.until}` : "rest",
-                className: lean ? "fh-character-peek" : void 0,
-                "data-dir": lean ? String(lean.dir) : void 0
-              },
-              // 朝向：左向的锚点把立绘水平镜像（正面立绘看不出，换侧身素材后生效）
-              h("g", { className: "fh-facing-flip", transform: anchor && /left/i.test(String(anchor.facing)) ? "scale(-1, 1)" : void 0 }, characterNode)
-            )
-          ),
-          // 气泡：贴着角色头顶，宽度按字数估
-          say ? (() => {
-            const text = fillText4(String(say.text), home);
-            const fontSize = 18;
-            const lineHeight = 26;
-            const padX = 16;
-            const padY = 10;
-            const wrapped = wrapBubbleText(text, { fontSize, maxWidth: 250, maxLines: 3 });
-            const boxW = Math.max(90, Math.min(282, wrapped.width + padX * 2));
-            const boxH = wrapped.lines.length * lineHeight + padY * 2;
-            const bubbleScale = sceneRef6.value && Number.isFinite(sceneRef6.value.characterScale) && Number(sceneRef6.value.characterScale) > 0 ? Number(sceneRef6.value.characterScale) : 1;
-            const top = -Math.round((sceneRef6.value && Number.isFinite(sceneRef6.value.characterHeight) ? sceneRef6.value.characterHeight : (geom8.wall || 280) * 0.62) * bubbleScale) - 18 - boxH;
-            return h(
-              "g",
-              { className: "fh-say", pointerEvents: "none" },
-              h("rect", {
-                x: -boxW / 2,
-                y: top,
-                width: boxW,
-                height: boxH,
-                rx: 14,
-                fill: "#fffdf7",
-                stroke: "#c9a882",
-                strokeWidth: 2
-              }),
-              h("polygon", {
-                points: `-7,${top + boxH} 7,${top + boxH} 0,${top + boxH + 10}`,
-                fill: "#fffdf7",
-                stroke: "#c9a882",
-                strokeWidth: 2
-              }),
-              h("text", {
-                x: 0,
-                y: top + padY + fontSize,
-                textAnchor: "middle",
-                fontSize,
-                fill: "#5b4636"
-              }, wrapped.lines.map((line, index) => h("tspan", {
-                key: index,
-                x: 0,
-                dy: index === 0 ? 0 : lineHeight
-              }, line)))
-            );
-          })() : null
-        );
-      }
-      function wrapBubbleText(text, options) {
-        const config = options || {};
-        const fontSize = Number(config.fontSize) > 0 ? Number(config.fontSize) : 18;
-        const maxWidth = Number(config.maxWidth) > 0 ? Number(config.maxWidth) : 250;
-        const maxLines = Number(config.maxLines) > 0 ? Number(config.maxLines) : 3;
-        const charWidth = (ch) => {
-          const code = ch.codePointAt(0);
-          if (code >= 11904) return fontSize;
-          if (ch === " ") return fontSize * 0.3;
-          if (/[iIl1.,'!|:;]/.test(ch)) return fontSize * 0.32;
-          if (/[A-Z0-9]/.test(ch)) return fontSize * 0.64;
-          return fontSize * 0.54;
-        };
-        const widthOf = (line2) => {
-          let width2 = 0;
-          for (const ch of line2) width2 += charWidth(ch);
-          return width2;
-        };
-        const source = typeof text === "string" ? text : "";
-        const lines = [];
-        let line = "";
-        let width = 0;
-        const push = (value) => lines.push(value.replace(/^\s+/, "").replace(/\s+$/, ""));
-        for (const ch of source) {
-          if (ch === "\n") {
-            push(line);
-            line = "";
-            width = 0;
-            continue;
-          }
-          const w = charWidth(ch);
-          if (width + w > maxWidth && line !== "") {
-            push(line);
-            line = "";
-            width = 0;
-          }
-          line += ch;
-          width += w;
-        }
-        if (line !== "") push(line);
-        if (lines.length === 0) lines.push("");
-        const truncated = lines.length > maxLines;
-        const kept = truncated ? lines.slice(0, maxLines) : lines;
-        if (truncated) {
-          const last = kept[kept.length - 1];
-          kept[kept.length - 1] = last.length > 1 ? `${last.slice(0, -1)}\u2026` : "\u2026";
-        }
-        const boxWidth = Math.max(...kept.map((item) => widthOf(item)));
-        return { lines: kept, width: boxWidth, truncated };
-      }
-      function RoomStage(props) {
-        const { home, views, now, t, actions, edit, onSelect, onDragStart, onResizeStart, zoom, sceneKey } = props;
-        const clock = timeSnapshot5(new Date(now), localeRef6.value);
-        const roomLit = roomLightState3(home, clock);
-        const worldProps = home.world.props || {};
-        const curtainFactor = curtainLightFactor3(worldProps);
-        const daylightEff = clock.daylight * curtainFactor;
-        const ambientAlpha = (0.01 + (1 - daylightEff) * 0.14) * (roomLit ? 0.4 : 1);
-        return h(
-          "div",
-          {
-            className: "fh-stage",
-            "data-period": home.world.period,
-            "data-season": home.world.season || "",
-            // 注意：要看的是「当前正在看的房间」，不是她所在的房间，否则切到花园看也不会变色
-            "data-map": sceneRef6.value && sceneRef6.value.id || home.world.map || "",
-            "data-room-light": roomLit ? "on" : "off",
-            "data-edit": edit && edit.on ? "on" : "off",
-            style: {
-              aspectRatio: (() => {
-                if (zoom === "fit") return `${geom8.canvasW} / ${geom8.canvasH}`;
-                const z = Number(zoom);
-                const k = Number.isFinite(z) && z > 0 ? z : 1;
-                const w = Math.min(geom8.canvasW, (geom8.camera && geom8.camera.windowW ? geom8.camera.windowW : geom8.canvasW) / k);
-                const h2 = Math.min(geom8.canvasH, (geom8.camera && geom8.camera.windowH ? geom8.camera.windowH : geom8.canvasH) / k);
-                return `${w} / ${h2}`;
-              })(),
-              "--fh-ambient-alpha": ambientAlpha.toFixed(3)
-            }
-          },
-          h(SceneSvg2, {
-            // 切房间时强制重挂载：万一家具数据换了而某类节点没被 diff 掉（残留旧房间的窗），
-            // 重建整棵场景树最稳；代价只是切场景那一下动画从头开始。
-            key: sceneKey || "scene",
-            home,
-            views,
-            t,
-            now,
-            onProp: (target) => actions.interact(target),
-            onScene: (id) => actions.gotoScene && actions.gotoScene(id),
-            zoom,
-            onToggle: (key) => actions.toggle(key),
-            edit,
-            onSelect,
-            onDragStart,
-            onResizeStart
-          }),
-          h(
-            "div",
-            { className: "fh-room-badge" },
-            h("span", { className: "fh-room-name" }, home.roomName || t("room.title", { name: home.characterName })),
-            h("span", { className: "fh-room-meta" }, `${clock.clock} \xB7 ${t(`season.${home.world.season}`)} ${home.world.temperature}\xB0${outdoorSuffix(home)}`)
-          ),
-          h(
-            "div",
-            { className: "fh-room-actions" },
-            h("button", { type: "button", className: "fh-room-action", onClick: () => actions.interact("pat") }, t("action.pat")),
-            h("button", { type: "button", className: "fh-room-action", onClick: () => actions.openCharacter() }, t("action.character"))
-          )
-        );
-      }
-      function Chip(props) {
-        const { children, tone } = props;
-        return h("span", { className: `fh-chip${tone ? ` fh-chip-${tone}` : ""}` }, children);
-      }
-      function Meter(props) {
-        const { label, value, hint, icon, tone, kind } = props;
-        const rounded = Math.round(value);
-        return h(
-          "div",
-          { className: `fh-meter${kind ? ` fh-meter-kind-${kind}` : ""}${tone ? ` fh-meter-${tone}` : ""}` },
-          h(
-            "div",
-            { className: "fh-meter-head" },
-            h("span", { className: "fh-meter-label" }, icon ? h("span", { className: "fh-meter-icon" }, icon) : null, label),
-            h("span", { className: "fh-meter-value" }, `${rounded}`)
-          ),
-          h("div", {
-            className: "fh-meter-track",
-            role: "progressbar",
-            "aria-valuemin": 0,
-            "aria-valuemax": 100,
-            "aria-valuenow": rounded,
-            "aria-label": label
-          }, h("div", { className: "fh-meter-fill", style: { width: `${Math.max(2, rounded)}%` } })),
-          hint ? h("p", { className: "fh-meter-hint" }, hint) : null
-        );
-      }
-      function StatusCard(props) {
-        const { home, now, t } = props;
-        const character = home.character;
-        const behavior = behaviorByKey6(character.behaviorId, home.world && home.world.map) || defaultBehavior6(home.world && home.world.map);
-        const total = Math.max(1, character.until - character.since);
-        const elapsed = clamp014((now - character.since) / total);
-        const sleeping = eventIdMatches5("sleep", character.behaviorId || "") || eventIdMatches5("nap", character.behaviorId || "");
-        const remain = Math.max(0, Math.ceil((character.until - now) / 1e3));
-        return h(
-          "section",
-          { className: "fh-card" },
-          h(
-            "header",
-            { className: "fh-card-head" },
-            h("span", null, h("span", { className: "fh-card-icon" }, "\u23F0"), t("status.title")),
-            h("span", { className: "fh-muted" }, t("status.remain", { seconds: remain }))
-          ),
-          h(
-            "div",
-            { className: "fh-nowline" },
-            h("span", { className: `fh-dot${sleeping ? " fh-dot-sleep" : ""}` }),
-            h("span", { className: "fh-now" }, t(`behavior.${behavior.id}`))
-          ),
-          h("p", { className: "fh-flavor" }, t(`flavor.${behavior.id}`)),
-          h(
-            "div",
-            { className: "fh-progress" },
-            h("div", { className: "fh-progress-fill", style: { width: `${Math.round(elapsed * 100)}%` } })
-          )
-        );
-      }
-      function NeedsCard(props) {
-        const { home, t } = props;
-        const character = home.character;
-        return h(
-          "section",
-          { className: "fh-card" },
-          h(
-            "header",
-            { className: "fh-card-head" },
-            h("span", null, fillText4(t("needs.title"), home)),
-            h("span", { className: "fh-muted" }, t("needs.day", { days: home.stats.daysLived }))
-          ),
-          h(Meter, { icon: "\u26A1", kind: "energy", tone: energyTier(character.energy), label: t("needs.energy"), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
-          h(Meter, { icon: "\u{1F35A}", kind: "satiety", tone: satietyTier(character.satiety), label: t("needs.satiety"), value: character.satiety, hint: t(`needs.satietyHint.${satietyTier(character.satiety)}`) }),
-          h(Meter, { icon: "\u{1F499}", kind: "mood", tone: moodTier(character.mood), label: t("needs.mood"), value: character.mood, hint: t(`needs.moodHint.${moodTier(character.mood)}`) })
-        );
-      }
-      function ActivityCard(props) {
-        const { t, activity, home, now } = props;
-        const [note, setNote] = useState("");
-        const [tip, setTip] = useState("");
-        if (!activity) return null;
-        const running = Number(activity.running) || 0;
-        const counters = activity.counters || {};
-        const rawRecent = Array.isArray(activity.recent) ? activity.recent.slice(-8).reverse() : [];
-        const recent = [];
-        for (const item of rawRecent) {
-          const key = `${item.kind}|${item.detail || ""}`;
-          const found = recent.find((row) => row.key === key);
-          if (found) {
-            found.count += 1;
-            continue;
-          }
-          if (recent.length >= 3) continue;
-          recent.push({ key, kind: item.kind, detail: item.detail, at: item.at, count: 1 });
-        }
-        const time = (at) => {
-          const date = new Date(Number(at) || now);
-          return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-        };
-        return h(
-          "section",
-          { className: "fh-card fh-activity" },
-          h(
-            "header",
-            { className: "fh-card-head" },
-            h("span", null, t("activity.title")),
-            h("span", { className: `fh-activity-dot${running > 0 ? " is-on" : ""}` }),
-            h("span", { className: "fh-muted" }, running > 0 ? t("activity.busy", { count: running }) : t("activity.idle"))
-          ),
-          h("p", { className: "fh-flavor" }, fillText4(t(running > 0 ? "activity.hintBusy" : "activity.hintIdle"), home)),
-          h(
-            "div",
-            { className: "fh-activity-stats" },
-            h("span", null, t("activity.tools"), h("b", null, String(Number(counters.tools) || 0))),
-            h("span", null, t("activity.messages"), h("b", null, String(Number(counters.messages) || 0))),
-            h("span", null, t("activity.errors"), h("b", null, String(Number(counters.errors) || 0)))
-          ),
-          // 跟她说一句：预览模式只在屋子里说，inject 模式会送进当前会话
-          props.onNote ? h(
-            "div",
-            { className: "fh-note" },
-            h("input", {
-              type: "text",
-              className: "fh-input fh-input-text fh-note-input",
-              value: note,
-              maxLength: 200,
-              placeholder: t("activity.notePlaceholder"),
-              onChange: (event) => setNote(event.target.value),
-              onKeyDown: (event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                const text = note.trim();
-                if (text === "") return;
-                setNote("");
-                void props.onNote(text).then((result) => {
-                  if (!result) return setTip("");
-                  if (result.delivered) return setTip(t("activity.noteSent"));
-                  setTip(result.ok ? "" : result.error || "");
-                });
-              }
-            }),
-            h("button", {
-              type: "button",
-              className: "fh-toggle fh-note-send",
-              disabled: note.trim() === "",
-              onClick: () => {
-                const text = note.trim();
-                if (text === "") return;
-                setNote("");
-                void props.onNote(text).then((result) => setTip(result && result.ok ? "" : result && result.error || ""));
-              }
-            }, t("activity.noteSend"))
-          ) : null,
-          props.onNote ? h(
-            "p",
-            { className: "fh-note-hint" },
-            t((props.canDeliver !== void 0 ? props.canDeliver : !!(activity.notes && activity.notes.mode === "inject")) ? "activity.noteInject" : "activity.notePreview"),
-            activity.notes && activity.notes.mode === "inject" ? ` \xB7 ${activity.notes.targetFresh ? t("activity.noteTarget", { target: activity.notes.target }) : t("activity.noteNoTarget")}` : null,
-            activity.notes && activity.notes.pending > 0 ? ` \xB7 ${t("activity.notePending", { count: activity.notes.pending })}` : null,
-            tip ? ` \xB7 ${tip}` : null
-          ) : null,
-          recent.length > 0 ? h(
-            "ul",
-            { className: "fh-activity-list" },
-            recent.map((item) => h(
-              "li",
-              { key: item.key },
-              h("span", { className: "fh-activity-time" }, time(item.at)),
-              h("span", null, t(`activity.kind.${item.kind}`)),
-              item.detail ? h("span", { className: "fh-muted" }, item.detail) : null,
-              item.count > 1 ? h("span", { className: "fh-activity-count" }, `\xD7${item.count}`) : null
-            ))
-          ) : null
-        );
-      }
-      function energyTier(v) {
-        return v < 30 ? "low" : v < 65 ? "mid" : "high";
-      }
-      function satietyTier(v) {
-        return v < 30 ? "low" : v < 65 ? "mid" : "high";
-      }
-      function moodTier(v) {
-        return v < 35 ? "low" : v < 70 ? "mid" : "high";
-      }
-      function LogCard(props) {
-        const { home, t } = props;
-        const entries = home.log.slice(0, 40);
-        return h(
-          "section",
-          { className: "fh-card fh-card-log" },
-          h(
-            "header",
-            { className: "fh-card-head" },
-            h("span", null, t("log.title")),
-            h("span", { className: "fh-muted" }, t("log.count", { count: home.log.length }))
-          ),
-          entries.length === 0 ? h("p", { className: "fh-empty" }, t("log.empty")) : h(
-            "ul",
-            { className: "fh-log" },
-            entries.map((entry) => h(
-              "li",
-              { key: `${entry.at}-${entry.code}-${entry.at % 997}`, className: "fh-log-row" },
-              h("span", { className: "fh-log-time" }, formatLogTime(entry.at)),
-              h("span", { className: "fh-log-text" }, fillText4(logText(t, entry), home))
-            ))
-          )
-        );
-      }
-      function formatLogTime(at) {
-        const date = new Date(at);
-        return `${pad23(date.getHours())}:${pad23(date.getMinutes())}`;
-      }
-      function logText(t, entry) {
-        switch (entry.code) {
-          case "offline": {
-            const minutes = entry.arg && Number.isFinite(entry.arg.minutes) ? entry.arg.minutes : 0;
-            return t("log.offline", { span: formatSpan(t, minutes) });
-          }
-          case "read":
-            return t("log.read");
-          case "work":
-            return t("log.work");
-          case "window":
-            return t("log.window");
-          case "hungryWake":
-            return t("log.hungryWake");
-          case "meal":
-            return t("log.meal");
-          case "tea":
-            return t("log.tea");
-          case "swing":
-            return t("behavior.swing");
-          case "stargaze":
-            return t("log.stargaze");
-          case "play":
-            return t("log.play");
-          case "snack":
-            return t("log.snack");
-          case "nap":
-            return t("log.nap");
-          case "sleep":
-            return t("log.sleep");
-          case "dream": {
-            const variant = entry.arg && typeof entry.arg.variant === "string" ? entry.arg.variant : "sweet";
-            return t(`log.dream.${variant}`);
-          }
-          case "alarm": {
-            const snoozed = entry.arg && entry.arg.snoozed === true;
-            return t(snoozed ? "log.alarm.snooze" : "log.alarm");
-          }
-          case "wake":
-            return t("log.wake");
-          case "goBedroom":
-            return t("log.goBedroom");
-          case "backHere":
-            return t("log.backHere");
-          case "roomOut": {
-            const mapId2 = entry.arg && typeof entry.arg.map === "string" ? entry.arg.map : "";
-            const roomName = mapId2 ? t(`map.${mapId2}`) : "";
-            return t("log.roomOut", { room: roomName });
-          }
-          case "pat":
-            return t("log.pat");
-          case "boot":
-            return t("log.boot");
-          case "deskLampOn":
-            return t("log.deskLampOn");
-          case "deskLampOff":
-            return t("log.deskLampOff");
-          case "bedLampOn":
-            return t("log.bedLampOn");
-          case "bedLampOff":
-            return t("log.bedLampOff");
-          case "move":
-            return t("log.move");
-          case "bench_rest":
-            return t("log.bench_rest");
-          case "sit":
-            return t("log.sit");
-          case "watch_tv":
-            return t("log.watch_tv");
-          case "cook":
-            return t("log.cook");
-          case "eat":
-            return t("log.eat");
-          case "doze":
-            return t("log.doze");
-          case "sofa_play":
-            return t("log.sofa_play");
-          case "stretch":
-            return t("log.stretch");
-          case "idle":
-            return t("log.idle");
-          case "agentReply": {
-            const text = entry.arg && typeof entry.arg.text === "string" ? entry.arg.text : "";
-            return t("log.agentReply", { text });
-          }
-          case "noteDelivered":
-            return t("log.noteDelivered");
-          case "noteReply": {
-            const text = entry.arg && typeof entry.arg.text === "string" ? entry.arg.text : "";
-            return t("log.noteReply", { text });
-          }
-          case "noteQueued":
-            return t("log.noteQueued");
-          case "sessionStart":
-            return t("log.sessionStart");
-          case "sessionEnd":
-            return t("log.sessionEnd");
-          case "sessionError":
-            return t("log.sessionError");
-          case "curtainOpen":
-            return t("log.curtainOpen");
-          case "curtainClose":
-            return t("log.curtainClose");
-          default: {
-            const toggle = /^(.+?)(On|Off)$/.exec(String(entry.code || ""));
-            if (toggle) {
-              const key = toggle[1];
-              const shortKey = `prop.toggle.${key}`;
-              const shortName = t(shortKey);
-              const what = shortName !== shortKey ? shortName : t(`prop.${key}`);
-              if (what !== `prop.${key}`) {
-                const isCurtain = /curtain/i.test(key);
-                const turnedOn = toggle[2] === "On";
-                const opens = /Closed$/i.test(key) ? !turnedOn : turnedOn;
-                const stateText = isCurtain ? opens ? t("state.openIt") : t("state.closeIt") : turnedOn ? t("state.on") : t("state.off");
-                return t("log.toggle", { what, state: stateText });
-              }
-            }
-            const label = entry.arg && typeof entry.arg.label === "string" ? entry.arg.label : "";
-            return t("log.fallback", { label });
-          }
-        }
-      }
-      function formatSpan(t, minutes) {
-        if (minutes < 60) return t("span.minutes", { minutes });
-        const hours = Math.floor(minutes / 60);
-        const rest = minutes % 60;
-        return rest === 0 ? t("span.hours", { hours }) : t("span.hoursMinutes", { hours, minutes: rest });
-      }
-      async function rasterizeSceneSvg(svg, lines, options = {}) {
-        const injectCss = options.injectCss !== false;
-        const scale = Number(options.scale) > 0 ? Number(options.scale) : 2;
-        const clone = svg.cloneNode(true);
-        for (const ambient of Array.from(clone.querySelectorAll(".fh-ambient"))) {
-          ambient.setAttribute("fill", "none");
-          ambient.setAttribute("opacity", "0");
-        }
-        const images = Array.from(clone.querySelectorAll("image"));
-        let inlined = 0;
-        const failed = [];
-        const readAsDataUrl = (blob2) => new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ""));
-          reader.onerror = () => resolve("");
-          reader.readAsDataURL(blob2);
-        });
-        const inlineOne = async (href) => {
-          const candidates = [href];
-          try {
-            const absolute = new URL(href, typeof location !== "undefined" ? location.href : "http://localhost").href;
-            if (absolute !== href) candidates.push(absolute);
-          } catch {
-          }
-          let lastError = null;
-          for (const url2 of candidates) {
-            try {
-              const response = await fetch(url2);
-              if (!response.ok) throw new Error(`HTTP ${response.status}`);
-              const dataUrl = await readAsDataUrl(await response.blob());
-              if (!dataUrl) throw new Error("empty data url");
-              return dataUrl;
-            } catch (error) {
-              lastError = error;
-            }
-          }
-          throw lastError || new Error("fetch failed");
-        };
-        await Promise.all(images.map(async (node) => {
-          const href = node.getAttribute("href") || node.getAttribute("xlink:href");
-          if (!href || href.startsWith("data:")) return;
-          try {
-            const dataUrl = await inlineOne(href);
-            node.setAttribute("href", dataUrl);
-            inlined += 1;
-          } catch (error) {
-            failed.push(`${href}\uFF08${error && error.message ? error.message : error}\uFF09`);
-          }
-        }));
-        try {
-          if (!injectCss) throw new Error("skip css");
-          const css = Array.from(document.styleSheets).map((sheet) => {
-            try {
-              return Array.from(sheet.cssRules).map((rule) => rule.cssText).join("\n");
-            } catch {
-              return "";
-            }
-          }).join("\n");
-          if (css !== "") {
-            const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-            style.textContent = css;
-            clone.insertBefore(style, clone.firstChild);
-          }
-        } catch {
-        }
-        const viewBox = svg.viewBox && svg.viewBox.baseVal;
-        const width = viewBox && viewBox.width > 0 ? viewBox.width : svg.clientWidth || 1e3;
-        const height = viewBox && viewBox.height > 0 ? viewBox.height : svg.clientHeight || 643;
-        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        clone.setAttribute("width", String(width));
-        clone.setAttribute("height", String(height));
-        if (Array.isArray(lines) && lines.length > 0) {
-          const fontSize = Math.max(10, Math.round(width / 78));
-          const pad = Math.round(fontSize * 0.6);
-          const lineHeight = Math.round(fontSize * 1.35);
-          const boxW = Math.min(width - pad * 2, Math.max(...lines.map((line) => line.length)) * fontSize * 0.62 + pad * 2);
-          const boxH = lineHeight * lines.length + pad * 2;
-          const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
-          const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-          rect.setAttribute("x", String(pad));
-          rect.setAttribute("y", String(pad));
-          rect.setAttribute("width", String(boxW));
-          rect.setAttribute("height", String(boxH));
-          rect.setAttribute("rx", String(Math.round(fontSize * 0.5)));
-          rect.setAttribute("fill", "rgba(20, 28, 44, 0.55)");
-          group.appendChild(rect);
-          lines.forEach((line, index) => {
-            const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-            text.setAttribute("x", String(pad * 2));
-            text.setAttribute("y", String(pad * 2 + lineHeight * (index + 1) - lineHeight * 0.25));
-            text.setAttribute("fill", "#f4f8ff");
-            text.setAttribute("font-family", "Consolas, Menlo, monospace");
-            text.setAttribute("font-size", String(fontSize));
-            text.textContent = line;
-            group.appendChild(text);
-          });
-          clone.appendChild(group);
-        }
-        const source = new XMLSerializer().serializeToString(clone);
-        const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        try {
-          const image = await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = () => reject(new Error("SVG \u8F6C\u56FE\u7247\u5931\u8D25"));
-            img.src = url;
-          });
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(width * scale);
-          canvas.height = Math.round(height * scale);
-          const context = canvas.getContext("2d");
-          context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          const probe = document.createElement("canvas");
-          probe.width = 200;
-          probe.height = 130;
-          const probeCtx = probe.getContext("2d");
-          probeCtx.drawImage(image, 0, 0, probe.width, probe.height);
-          const pixels = probeCtx.getImageData(0, 0, probe.width, probe.height).data;
-          let solid = 0;
-          let dark = 0;
-          for (let i = 0; i < pixels.length; i += 4) {
-            if (pixels[i + 3] <= 8) continue;
-            solid += 1;
-            if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 60) dark += 1;
-          }
-          const coverage = solid / (probe.width * probe.height);
-          const darkRatio = solid > 0 ? dark / solid : 1;
-          if (typeof console !== "undefined") {
-            console.log("[fishhome] \u622A\u56FE\u81EA\u68C0", { coverage: Math.round(coverage * 100) / 100, darkRatio: Math.round(darkRatio * 100) / 100, inlined, images: images.length });
-          }
-          if (darkRatio > 0.85 && coverage > 0.15) {
-            throw new Error(`\u753B\u9762\u51E0\u4E4E\u5168\u9ED1\uFF08\u6697\u50CF\u7D20 ${Math.round(darkRatio * 100)}%\uFF0C\u53EF\u80FD\u662F\u6837\u5F0F\u8868\u7684\u53D8\u91CF\u5728\u8FD9\u4E2A\u4E0A\u4E0B\u6587\u91CC\u6CA1\u89E3\u6790\uFF09`);
-          }
-          if (failed.length > 0 && typeof console !== "undefined") {
-            console.warn("[fishhome] \u622A\u56FE\uFF1A\u8FD9\u4E9B\u56FE\u6CA1\u80FD\u5185\u8054", failed.slice(0, 5));
-          }
-          if (coverage < 0.15) {
-            const hint = failed.length > 0 ? `\uFF0C\u9996\u5F20\u5931\u8D25\uFF1A${failed[0]}` : "";
-            throw new Error(`\u753B\u9762\u51E0\u4E4E\u7A7A\u767D\uFF08\u8986\u76D6\u7387 ${Math.round(coverage * 100)}%\uFF0C\u56FE\u7247 ${inlined}/${images.length} \u5DF2\u5185\u8054${hint}\uFF09`);
-          }
-          return canvas.toDataURL("image/png");
-        } finally {
-          URL.revokeObjectURL(url);
-        }
-      }
-      function outdoorSuffix(home) {
-        const props = home && home.world && home.world.props || {};
-        const temp = Number(props.liveWeatherTemp);
-        if (props.weatherEnabled !== true || !Number.isFinite(temp) || !(Number(props.liveWeatherAt) > 0)) return "";
-        return ` \xB7 \u5BA4\u5916 ${Math.round(temp)}\xB0`;
-      }
-      function HeaderActions(props) {
-        const { t, clock, onRefresh, saveState, editOn, onToggleEdit, settingsOn, onToggleSettings, maps, currentMap, onSwitchMap, elsewhere, elsewhereName, onCallPet, zoom, onZoom, onShot, shotTip, weather } = props;
-        const saveLabel = saveState === "saved" ? t("head.saved") : saveState === "saving" ? t("head.saving") : saveState === "offline" ? t("head.offline") : t("head.pending");
-        const weatherNow = weather || clock && clock.weather || "clear";
-        const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText4(t(`weather.${weatherNow}`))) : null;
-        const moonInfo = moonPhase4();
-        const moonChip = h(Chip, {
-          title: `${Math.round(moonInfo.illumination * 100)}%`
-        }, fillText4(t("moon.chip", { name: t(`moon.${moonPhaseKey3(moonInfo)}`) })));
-        return h(
-          "div",
-          { className: "fh-head-side" },
-          h(
-            "div",
-            { className: "fh-head-chips" },
-            elsewhere ? h("button", {
-              type: "button",
-              className: "fh-chip fh-chip-action",
-              title: t("head.callHint"),
-              onClick: () => onCallPet && onCallPet()
-            }, fillText4(t("head.elsewhere", { room: elsewhere }), { characterName: elsewhereName })) : null,
-            h(Chip, null, clock.dateText),
-            weatherChip,
-            moonChip,
-            h(Chip, null, `${clock.clock}`),
-            h(Chip, null, t(`season.${clock.season}`)),
-            h(Chip, null, t(`period.${clock.period}`))
-          ),
-          h(
-            "select",
-            {
-              className: "fh-map-select",
-              value: String(zoom),
-              title: t("head.zoom"),
-              onChange: (event) => onZoom(event.target.value)
-            },
-            h("option", { value: "1" }, t("zoom.near")),
-            h("option", { value: "0.75" }, t("zoom.mid")),
-            h("option", { value: "0.5" }, t("zoom.far")),
-            h("option", { value: "fit" }, t("zoom.fit"))
-          ),
-          Array.isArray(maps) && maps.length > 1 ? h("select", {
-            className: "fh-map-select",
-            value: currentMap || maps[0],
-            title: t("head.map"),
-            onChange: (event) => onSwitchMap(event.target.value)
-          }, maps.map((id) => h("option", { key: id, value: id }, id))) : null,
-          h("button", {
-            type: "button",
-            className: `fh-ghost-button${editOn ? " is-on" : ""}`,
-            "aria-pressed": !!editOn,
-            onClick: onToggleEdit
-          }, t("head.edit")),
-          h("button", {
-            type: "button",
-            className: `fh-ghost-button${settingsOn ? " is-on" : ""}`,
-            "aria-pressed": !!settingsOn,
-            onClick: onToggleSettings
-          }, t("head.settings")),
-          h("button", {
-            type: "button",
-            className: "fh-ghost-button",
-            onClick: onRefresh,
-            title: saveLabel
-          }, t("head.refresh")),
-          h("button", {
-            type: "button",
-            className: "fh-ghost-button",
-            onClick: onShot,
-            title: shotTip || t("head.shotHint")
-          }, t("head.shot"))
-        );
-      }
-      function SettingsBar(props) {
-        const { t, profile, onChange, onSave, onClose, paths, configs, onOpen, onCopy, openTip, sessionTargets, noteTarget, onNoteTarget, hostRev } = props;
-        const field = (label, key, placeholder) => h(
-          "label",
-          { className: "fh-field" },
-          h("span", { className: "fh-field-label" }, label),
-          h("input", {
-            type: "text",
-            className: "fh-input fh-input-text",
-            value: profile[key] || "",
-            placeholder,
-            onChange: (event) => onChange(key, event.target.value)
-          })
-        );
-        return h(
-          "div",
-          { className: "fh-editor" },
-          h(
-            "div",
-            { className: "fh-editor-main" },
-            h("span", { className: "fh-editor-title" }, t("settings.title")),
-            h("span", { className: "fh-muted" }, t("settings.hint"))
-          ),
-          h(
-            "div",
-            { className: "fh-form" },
-            h(
-              "label",
-              { className: "fh-field" },
-              h("span", { className: "fh-field-label" }, t("settings.weather")),
-              h(
-                "span",
-                { className: "fh-field-row" },
-                h("input", {
-                  type: "checkbox",
-                  checked: profile.weatherEnabled === true,
-                  onChange: (event) => onChange("weatherEnabled", event.target.checked)
-                }),
-                h("span", { className: "fh-muted" }, t("settings.weatherHint"))
-              )
-            ),
-            field(t("settings.weatherPlace"), "weatherPlace", "\u6210\u90FD"),
-            field(t("settings.weatherLat"), "weatherLat", "30.5728"),
-            field(t("settings.weatherLon"), "weatherLon", "104.0668"),
-            field(t("settings.characterName"), "characterName", "\u5927\u80A5\u9C7C"),
-            field(t("settings.selfName"), "selfName", "\u6211"),
-            field(t("settings.userName"), "userName", "\u7528\u6237"),
-            field(t("settings.roomName"), "roomName", "\u5927\u80A5\u9C7C\u7684\u5C0F\u5C4B")
-          ),
-          // 文件位置：点一下复制路径，省得去翻目录
-          paths && paths.length > 0 ? h(
-            "div",
-            { className: "fh-form" },
-            h("span", { className: "fh-field-label" }, t("settings.files")),
-            h(
-              "div",
-              { className: "fh-paths" },
-              paths.map((item) => h("button", {
-                key: item.label,
-                type: "button",
-                className: "fh-path",
-                title: item.value,
-                onClick: () => {
-                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                    void navigator.clipboard.writeText(item.value);
-                  }
-                }
-              }, h("span", { className: "fh-path-label" }, item.label), h("code", null, item.value)))
-            )
-          ) : null,
-          // 配置文件：一键用系统默认程序打开，不用自己去翻目录
-          configs && configs.length > 0 ? h(
-            "div",
-            { className: "fh-form" },
-            h("span", { className: "fh-field-label" }, t("settings.configs")),
-            h(
-              "div",
-              { className: "fh-open-list" },
-              configs.map((item) => h(
-                "div",
-                { key: item.path, className: "fh-open-row" },
-                h("span", { className: "fh-open-name" }, item.label),
-                h(
-                  "div",
-                  { className: "fh-open-pathwrap" },
-                  h("code", { className: "fh-open-path", title: item.path }, item.path),
-                  h("button", {
-                    type: "button",
-                    className: "fh-open-copyicon",
-                    title: t("settings.copyHint"),
-                    "aria-label": t("settings.copy"),
-                    onClick: () => onCopy(item.path)
-                  }, "\u29C9")
-                ),
-                h("button", {
-                  type: "button",
-                  className: "fh-toggle",
-                  onClick: () => onOpen(item.kind || "file", item.path)
-                }, item.kind === "folder" ? t("settings.openFolder") : t("settings.open")),
-                h("button", {
-                  type: "button",
-                  className: "fh-toggle",
-                  onClick: () => onOpen("reveal", item.path)
-                }, t("settings.reveal"))
-              ))
-            ),
-            openTip ? h("span", { className: "fh-muted" }, openTip) : null
-          ) : null,
-          // 便条送进哪个会话（有活会话时才列出来）
-          sessionTargets && sessionTargets.length > 0 ? h(
-            "div",
-            { className: "fh-form" },
-            h(
-              "label",
-              { className: "fh-field" },
-              h("span", { className: "fh-field-label" }, t("settings.noteTarget")),
-              h(
-                "select",
-                {
-                  className: "fh-editor-select",
-                  value: noteTarget || "",
-                  onChange: (event) => onNoteTarget(event.target.value)
-                },
-                h("option", { value: "" }, t("settings.noteTargetAuto")),
-                sessionTargets.map((item) => h(
-                  "option",
-                  { key: item.id, value: item.id },
-                  `${item.label}${item.running ? " \xB7 \u8FD0\u884C\u4E2D" : ""}`
-                ))
-              )
-            ),
-            h("span", { className: "fh-muted" }, t("settings.noteTargetHint"))
-          ) : null,
-          h("p", { className: "fh-build-info", title: "client / host \u6784\u5EFA\u53F7" }, t("settings.buildInfo", { host: props.hostRev || "?", client: BUILD_REV })),
-          h(
-            "div",
-            { className: "fh-editor-actions" },
-            h("button", { type: "button", className: "fh-toggle", onClick: onSave }, t("settings.save")),
-            h("button", { type: "button", className: "fh-toggle", onClick: onClose }, t("settings.close"))
-          )
-        );
-      }
-      function EditorBar(props) {
-        const {
-          t,
-          edit,
-          info,
-          canTransform,
-          images,
-          currentSrc,
-          size,
-          objects,
-          selectedId,
-          onPickObject,
-          onBumpZ,
-          onRotate,
-          onFlip,
-          onImage,
-          onResize,
-          onAdd,
-          onRemove,
-          onDuplicate,
-          eventsOpen,
-          onToggleEvents,
-          onOpenSource,
-          mapId: mapId2,
-          skew,
-          onSkew,
-          canUndo,
-          onUndo,
-          proj,
-          onSave,
-          onDiscard,
-          onExit
-        } = props;
-        const options = [];
-        for (const name of [currentSrc].concat(images || [])) {
-          if (typeof name === "string" && name !== "" && !options.includes(name)) options.push(name);
-        }
-        return h(
-          "div",
-          { className: "fh-editor" },
-          h(
-            "div",
-            { className: "fh-editor-main" },
-            h("span", { className: "fh-editor-title" }, t("edit.title")),
-            Array.isArray(objects) && objects.length > 0 ? h(
-              "select",
-              {
-                className: "fh-map-select",
-                value: selectedId || "",
-                title: t("edit.pickObjectHint"),
-                onChange: (event) => onPickObject(event.target.value)
-              },
-              h("option", { value: "" }, t("edit.pickObject")),
-              objects.map((item) => h("option", { key: item.id, value: item.id }, `${item.label}\uFF08${item.id}\uFF09`))
-            ) : null,
-            info ? h("code", { className: "fh-editor-code" }, info) : h("span", { className: "fh-muted" }, t("edit.none"))
-          ),
-          h(
-            "div",
-            { className: "fh-editor-actions" },
-            h("button", { type: "button", className: "fh-toggle", onClick: () => onBumpZ(1) }, "z +1"),
-            h("button", { type: "button", className: "fh-toggle", onClick: () => onBumpZ(-1) }, "z \u22121"),
-            h("button", { type: "button", className: "fh-toggle", disabled: !canTransform, onClick: () => onRotate(-5) }, "\u27F2 5\xB0"),
-            h("button", { type: "button", className: "fh-toggle", disabled: !canTransform, onClick: () => onRotate(5) }, "\u27F3 5\xB0"),
-            h("button", { type: "button", className: "fh-toggle", disabled: !canTransform, onClick: onFlip }, t("edit.flip")),
-            canTransform && options.length > 0 ? h(
-              "label",
-              { className: "fh-editor-pick" },
-              t("edit.image"),
-              h("select", {
-                className: "fh-editor-select",
-                value: currentSrc || "",
-                onChange: (event) => onImage(event.target.value)
-              }, options.map((name) => h("option", { key: name, value: name }, name)))
-            ) : null,
-            canTransform && size ? h(
-              "label",
-              { className: "fh-editor-pick" },
-              t("edit.size"),
-              h("input", {
-                type: "number",
-                className: "fh-input",
-                min: 8,
-                step: 2,
-                value: size.w,
-                onChange: (event) => onResize(Number(event.target.value), size.h)
-              }),
-              h("span", { className: "fh-field-sep" }, "\xD7"),
-              h("input", {
-                type: "number",
-                className: "fh-input",
-                min: 8,
-                step: 2,
-                value: size.h,
-                onChange: (event) => onResize(size.w, Number(event.target.value))
-              })
-            ) : null,
-            canTransform && skew !== null ? h(
-              "label",
-              { className: "fh-editor-pick", title: t("edit.skewHint") },
-              t("edit.skew"),
-              // 贴墙预设：斜率 = ±房间 projection（左墙负、右墙正）
-              h("button", {
-                type: "button",
-                className: "fh-mini",
-                title: t("edit.skewLeftHint"),
-                onClick: () => onSkew(-Math.max(0.05, Math.min(0.8, proj || 0.375)))
-              }, t("edit.skewLeft")),
-              h("button", {
-                type: "button",
-                className: "fh-mini",
-                title: t("edit.skewRightHint"),
-                onClick: () => onSkew(Math.max(0.05, Math.min(0.8, proj || 0.375)))
-              }, t("edit.skewRight")),
-              h("input", {
-                type: "number",
-                className: "fh-input",
-                min: -0.8,
-                max: 0.8,
-                step: 0.01,
-                value: skew,
-                onChange: (event) => onSkew(Number(event.target.value))
-              })
-            ) : null,
-            h("button", {
-              type: "button",
-              className: "fh-toggle",
-              disabled: !canUndo,
-              onClick: onUndo,
-              title: t("edit.undoHint")
-            }, t("edit.undo")),
-            h("button", { type: "button", className: "fh-toggle", onClick: onAdd }, t("edit.addFurniture")),
-            h("button", {
-              type: "button",
-              className: "fh-toggle",
-              disabled: !edit.selected,
-              onClick: onRemove
-            }, t("edit.removeFurniture")),
-            h("button", {
-              type: "button",
-              className: "fh-toggle",
-              disabled: !edit.selected,
-              onClick: onDuplicate
-            }, t("edit.duplicate")),
-            h("button", {
-              type: "button",
-              className: "fh-toggle",
-              disabled: !edit.selected,
-              title: t("edit.openSourceHint"),
-              onClick: () => {
-                if (!edit.selected) return;
-                onOpenSource({ kind: "file", path: `data/maps/${mapId2}/furniture/${edit.selected.defId}.json` });
-              }
-            }, t("edit.openSource")),
-            h("button", {
-              type: "button",
-              className: `fh-toggle${eventsOpen ? " is-on" : ""}`,
-              "aria-expanded": !!eventsOpen,
-              onClick: onToggleEvents
-            }, t("edit.events")),
-            h("button", { type: "button", className: "fh-toggle", onClick: onSave }, t("edit.save")),
-            h("button", { type: "button", className: "fh-toggle", onClick: onDiscard }, t("edit.discard")),
-            h("button", { type: "button", className: "fh-toggle", onClick: onExit }, t("edit.exit"))
-          ),
-          h("p", { className: "fh-editor-hint" }, t("edit.hint")),
-          edit.status ? h("p", { className: "fh-editor-status" }, edit.status) : null
-        );
-      }
-      function cloneEvent(event) {
-        return event ? JSON.parse(JSON.stringify(event)) : null;
-      }
-      function EventForm(props) {
-        const { t, draft, events, spots, anims, vocabs, onPick, onChange, onApply, onOpenSource, mapId: mapId2 } = props;
-        if (!draft) return null;
-        const label = draft.label && typeof draft.label === "object" ? draft.label : {};
-        const duration = Array.isArray(draft.duration) ? draft.duration : [60, 140];
-        const tick = draft.onTick && typeof draft.onTick === "object" ? draft.onTick : {};
-        const weight = draft.weight && typeof draft.weight === "object" ? draft.weight : null;
-        const mods = weight && Array.isArray(weight.mods) ? weight.mods : [];
-        const toNumber = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
-        const numberInput = (value, handler, step) => h("input", {
-          type: "number",
-          className: "fh-input",
-          step: step || 1,
-          value: toNumber(value),
-          onChange: (event) => handler(toNumber(event.target.value))
-        });
-        const textInput = (value, handler) => h("input", {
-          type: "text",
-          className: "fh-input fh-input-text",
-          value: typeof value === "string" ? value : "",
-          onChange: (event) => handler(event.target.value)
-        });
-        const selectInput = (options, value, handler) => h("select", {
-          className: "fh-editor-select",
-          value: value || "",
-          onChange: (event) => handler(event.target.value)
-        }, options.map((option) => h("option", { key: option, value: option }, option)));
-        const field = (title, children) => h(
-          "div",
-          { className: "fh-field" },
-          h("span", { className: "fh-field-label" }, title),
-          h("div", { className: "fh-field-body" }, children)
-        );
-        const setWeightMods = (next) => onChange({ weight: { ...weight, mods: next } });
-        return h(
-          "div",
-          { className: "fh-editor" },
-          h(
-            "div",
-            { className: "fh-editor-main" },
-            h("span", { className: "fh-editor-title" }, t("edit.events")),
-            h("select", {
-              className: "fh-editor-select",
-              value: draft.id,
-              onChange: (event) => onPick(event.target.value)
-            }, events.map((event) => h("option", { key: event.id, value: event.id }, event.id))),
-            h("button", { type: "button", className: "fh-toggle", onClick: onApply }, t("edit.apply")),
-            onOpenSource ? h("button", {
-              type: "button",
-              className: "fh-toggle",
-              title: t("edit.openSourceHint"),
-              onClick: () => onOpenSource({ kind: "file", path: `data/maps/${mapId2}/events/${draft.id}.json` })
-            }, t("edit.openSource")) : null
-          ),
-          h(
-            "div",
-            { className: "fh-form" },
-            field(t("edit.field.label"), textInput(label.zh, (value) => onChange({ label: { ...label, zh: value } }))),
-            field(t("edit.field.spot"), selectInput(spots, draft.spot, (value) => onChange({ spot: value }))),
-            field(t("edit.field.anim"), selectInput(anims, draft.anim, (value) => onChange({ anim: value }))),
-            field(t("edit.field.duration"), [
-              numberInput(duration[0], (value) => onChange({ duration: [value, toNumber(duration[1])] })),
-              h("span", { className: "fh-field-sep" }, "~"),
-              numberInput(duration[1], (value) => onChange({ duration: [toNumber(duration[0]), value] })),
-              h("span", { className: "fh-field-unit" }, t("edit.unit.second"))
-            ]),
-            field(t("edit.field.cooldown"), [
-              numberInput(draft.cooldown, (value) => onChange({ cooldown: value })),
-              h("span", { className: "fh-field-unit" }, t("edit.unit.second"))
-            ]),
-            field(t("edit.field.log"), textInput(draft.log, (value) => onChange({ log: value }))),
-            field(t("edit.field.ontick"), [
-              h("span", { className: "fh-field-unit" }, t("needs.energy")),
-              numberInput(tick.energy, (value) => onChange({ onTick: { ...tick, energy: value } }), 1e-3),
-              h("span", { className: "fh-field-unit" }, t("needs.satiety")),
-              numberInput(tick.satiety, (value) => onChange({ onTick: { ...tick, satiety: value } }), 1e-3),
-              h("span", { className: "fh-field-unit" }, t("needs.mood")),
-              numberInput(tick.mood, (value) => onChange({ onTick: { ...tick, mood: value } }), 1e-3)
-            ]),
-            field(t("edit.field.weight"), [
-              h(
-                "label",
-                { className: "fh-check" },
-                h("input", {
-                  type: "checkbox",
-                  checked: !!weight,
-                  onChange: (event) => onChange({
-                    weight: event.target.checked ? { base: 1, mods: [] } : null
-                  })
-                }),
-                t("edit.weightEnable")
-              ),
-              weight ? numberInput(weight.base, (value) => onChange({ weight: { ...weight, base: value } }), 0.05) : null
-            ])
-          ),
-          weight ? h(
-            "div",
-            { className: "fh-mods" },
-            mods.map((mod, index) => h(
-              "div",
-              { className: "fh-mod-row", key: `mod-${index}` },
-              selectInput(vocabs, mod.when, (value) => {
-                const next = mods.slice();
-                next[index] = { ...mod, when: value };
-                setWeightMods(next);
-              }),
-              h("span", { className: "fh-field-sep" }, "\xD7"),
-              numberInput(mod.mul, (value) => {
-                const next = mods.slice();
-                next[index] = { ...mod, mul: value };
-                setWeightMods(next);
-              }, 0.05),
-              h("button", {
-                type: "button",
-                className: "fh-toggle",
-                onClick: () => setWeightMods(mods.filter((_, at) => at !== index))
-              }, t("edit.remove"))
-            )),
-            h("button", {
-              type: "button",
-              className: "fh-toggle",
-              onClick: () => setWeightMods(mods.concat([{ when: vocabs[0], mul: 1 }]))
-            }, t("edit.addMod"))
-          ) : null,
-          h("p", { className: "fh-editor-hint" }, t("edit.eventsHint"))
-        );
-      }
-      function LoadingView(props) {
-        const { t } = props;
-        return h(
-          "div",
-          { className: "fh-centered" },
-          h(
-            "div",
-            { className: "fh-loading-card" },
-            h("div", { className: "fh-loading-dot" }),
-            h("p", { className: "fh-loading-title" }, t("loading.title")),
-            h("p", { className: "fh-loading-hint" }, t("loading.hint"))
-          )
-        );
-      }
-      function ErrorView(props) {
-        const { t, error, onRetry } = props;
-        return h(
-          "div",
-          { className: "fh-centered" },
-          h(
-            "div",
-            { className: "fh-error-card" },
-            h("p", { className: "fh-loading-title" }, t("error.title")),
-            h("p", { className: "fh-loading-hint" }, error),
-            h("button", { type: "button", className: "fh-primary-button", onClick: onRetry }, t("error.retry"))
-          )
-        );
-      }
-      function FishHomePanel(props) {
-        return h(PanelBoundary, null, h(FishHomePanelView, props));
-      }
-      function SidebarIcon(props) {
-        const size = props.size || 20;
-        return h(
-          "svg",
-          {
-            width: size,
-            height: size,
-            viewBox: "0 0 32 32",
-            fill: "none",
-            stroke: "currentColor",
-            strokeWidth: 1.7,
-            strokeLinecap: "round",
-            strokeLinejoin: "round",
-            "aria-hidden": "true"
-          },
-          h("path", { d: "M4.6 14.2 16 5.4l11.4 8.8" }),
-          h("path", { d: "M7 12.7v13.5a1.2 1.2 0 0 0 1.2 1.2h15.6a1.2 1.2 0 0 0 1.2-1.2V12.7" }),
-          h("ellipse", { cx: 14.6, cy: 21.4, rx: 4.4, ry: 2.9 }),
-          h("path", { d: "M18.9 21.4 22 19.2v4.4z" })
-        );
-      }
-      const BoundaryBase = React && typeof React.Component === "function" ? React.Component : null;
-      const PanelBoundary = BoundaryBase ? class PanelBoundary extends BoundaryBase {
-        constructor(props) {
-          super(props);
-          this.state = { error: null };
-          this.retry = this.retry.bind(this);
-        }
-        static getDerivedStateFromError(error) {
-          return { error };
-        }
-        componentDidCatch(error, info) {
-          if (typeof console !== "undefined" && console.error) {
-            console.error("[fishhome] panel render error", error, info);
-          }
-        }
-        retry() {
-          this.setState({ error: null });
-        }
-        render() {
-          const { error } = this.state;
-          if (!error) return this.props.children;
-          return h(
-            "div",
-            { className: "fh-panel" },
-            h(
-              "div",
-              { className: "fh-error-box" },
-              h("strong", null, "\u5BB6\u56ED\u9762\u677F\u51FA\u4E86\u70B9\u95EE\u9898"),
-              h("p", null, String(error && error.message || error)),
-              h("button", { type: "button", className: "fh-toggle", onClick: this.retry }, "\u91CD\u8BD5")
-            )
-          );
-        }
-      } : function PanelBoundary2(props) {
-        return props.children;
-      };
-      function FishHomePanelView(props) {
-        const { store: store2, translate, localeSubscribe } = props;
-        const [snapshot, setSnapshot] = useState(store2.getSnapshot());
-        const [, setLocaleTick] = useState(0);
-        const [edit, setEdit] = useState({ on: false, selected: null, status: "" });
-        const [packImages, setPackImages] = useState([]);
-        const [settingsOpen, setSettingsOpen] = useState(false);
-        const [openTip, setOpenTip] = useState("");
-        const [eventsOpen, setEventsOpen] = useState(false);
-        const [zoom, setZoom] = useState(() => {
-          try {
-            const saved = window.localStorage.getItem(`${LS_KEY5}:zoom`);
-            if (saved === "fit") return "fit";
-            const n = Number(saved);
-            if (Number.isFinite(n) && n >= 0.3 && n <= 1) return n;
-          } catch {
-          }
-          return 1;
-        });
-        const [dragging, setDragging] = useState(false);
-        const [resizing, setResizing] = useState(false);
-        const resizeRef = useRef(null);
-        const dragRef = useRef(null);
-        const [maps, setMaps] = useState([]);
-        const [profile, setProfile] = useState({ characterName: "", selfName: "", roomName: "", userName: "" });
-        const [draft, setDraft] = useState(null);
-        useEffect(() => store2.subscribe(setSnapshot), [store2]);
-        useEffect(() => {
-          if (typeof window === "undefined") return void 0;
-          window.__fhSwing = () => {
-            const home = store2 && store2.home;
-            const character = home && home.character;
-            return {
-              behavior: character ? character.behaviorId : "?",
-              herIndex: typeof swingState4.frameIndex === "number" ? swingState4.frameIndex : -1,
-              chairPhase: home ? swingPhaseOf4(home, Date.now()) : "?",
-              table: Array.isArray(swingState4.phaseTable) ? swingState4.phaseTable.slice() : null,
-              offset: typeof SWING_PHASE_OFFSET3 === "number" ? SWING_PHASE_OFFSET3 : null,
-              leadMs: typeof SWING_CHAIR_LEAD_MS === "number" ? SWING_CHAIR_LEAD_MS : null,
-              since: character ? character.since : 0,
-              now: Date.now()
-            };
-          };
-          return () => {
-            delete window.__fhSwing;
-          };
-        }, [store2]);
-        useEffect(() => {
-          if (typeof store2.refreshWeather !== "function") return void 0;
-          let alive = true;
-          let timer = null;
-          const delays = [0, 5e3, 3e4, 12e4];
-          const tick = async (index) => {
-            if (!alive) return;
-            const done = await store2.refreshWeather();
-            if (!alive || done === true) {
-              if (alive) {
-                timer = setInterval(() => {
-                  void store2.refreshWeather();
-                }, 10 * 60 * 1e3);
-              }
-              return;
-            }
-            if (index + 1 < delays.length) {
-              timer = setTimeout(() => {
-                void tick(index + 1);
-              }, delays[index + 1]);
-            } else {
-              if (typeof console !== "undefined") console.warn("[fishhome] \u771F\u5B9E\u5929\u6C14\u591A\u6B21\u62C9\u53D6\u5931\u8D25\uFF0C\u6CBF\u7528\u4E0A\u6B21\u6570\u636E");
-            }
-          };
-          void tick(0);
-          return () => {
-            alive = false;
-            if (timer) {
-              clearTimeout(timer);
-              clearInterval(timer);
-            }
-          };
-        }, [store2]);
-        useEffect(() => {
-          if (typeof store2.loadMaps !== "function") return void 0;
-          let alive = true;
-          void store2.loadMaps().then((list) => {
-            if (alive) setMaps(list);
-          });
-          return () => {
-            alive = false;
-          };
-        }, [store2]);
-        useEffect(() => localeSubscribe(() => setLocaleTick((n) => n + 1)), [localeSubscribe]);
-        useEffect(() => {
-          if (!edit.on) return void 0;
-          let alive = true;
-          void store2.loadPackFiles().then((files) => {
-            if (alive) setPackImages(files);
-          });
-          return () => {
-            alive = false;
-          };
-        }, [edit.on, store2]);
-        const [shotBusy, setShotBusy] = useState(false);
-        const [shotTip, setShotTip] = useState("");
-        const captureShot = async () => {
-          try {
-            const svg = typeof document !== "undefined" ? document.querySelector("svg.fh-scene") : null;
-            if (!svg) {
-              setShotTip(t("shot.noScene"));
-              return;
-            }
-            const meta = snapshot.meta || {};
-            const home = snapshot.home || {};
-            const world = home.world || {};
-            const character = home.character || {};
-            const clockNow = timeSnapshot5(new Date(snapshot.now || Date.now()), localeRef6.value);
-            const map = meta.map || "room";
-            const behaviorLabel = t(`behavior.${behaviorKind5(character.behaviorId) || "idle"}`);
-            const lines = [
-              `${map} \xB7 ${clockNow.dateText} ${clockNow.clock} \xB7 ${t(`season.${world.season || "autumn"}`)} ${t(`period.${clockNow.period || "day"}`)} \xB7 ${world.temperature ?? "?"}\xB0C`,
-              `\u884C\u4E3A ${behaviorLabel} \xB7 \u7CBE\u529B ${Math.round(character.energy || 0)} \xB7 \u9971\u8179 ${Math.round(character.satiety || 0)} \xB7 \u5FC3\u60C5 ${Math.round(character.mood || 0)}`,
-              `\u5BB6\u5177 ${(furnitureRef7.value || []).length} \xB7 \u7F29\u653E ${String(zoom)} \xB7 pack ${meta.pack && meta.pack.version || "?"}`,
-              `client ${BUILD_REV} \xB7 host ${meta.hostRev || "?"}`
-            ];
-            if (typeof window !== "undefined") {
-              window.__fhShot = captureShot;
-              window.__fhWeather = (value) => {
-                const target = !value || value === "auto" ? "" : String(value);
-                if (target && !["overcast", "drizzle", "rain", "snow"].includes(target)) {
-                  return { ok: false, error: `\u672A\u77E5\u5929\u6C14: ${target}` };
-                }
-                if (store2 && typeof store2.setWeatherOverride === "function") store2.setWeatherOverride(target);
-                return { ok: true, weatherOverride: target };
-              };
-            }
-            let dataUrl = "";
-            let lastError = null;
-            for (const attempt of [{ injectCss: true, scale: 2 }, { injectCss: false, scale: 2 }, { injectCss: false, scale: 1 }]) {
-              try {
-                dataUrl = await rasterizeSceneSvg(svg, lines, attempt);
-                lastError = null;
-                break;
-              } catch (error) {
-                lastError = error;
-                if (typeof console !== "undefined") console.warn("[fishhome] \u622A\u56FE\u5C1D\u8BD5\u5931\u8D25", attempt, error);
-              }
-            }
-            if (!dataUrl) throw lastError || new Error("\u622A\u56FE\u6E32\u67D3\u5931\u8D25");
-            if (dataUrl.length > 3 * 1024 * 1024) {
-              try {
-                dataUrl = await rasterizeSceneSvg(svg, lines, { injectCss: false, scale: 1 });
-              } catch (error) {
-                if (typeof console !== "undefined") console.warn("[fishhome] \u964D\u5206\u8FA8\u7387\u91CD\u622A\u5931\u8D25", error);
-              }
-            }
-            if (typeof store2.saveShot !== "function") {
-              setShotTip(t("shot.noHost"));
-              return;
-            }
-            const result = await store2.saveShot({ map, dataUrl });
-            const shotPath = result && result.dir ? `${String(result.dir).replace(/[\\/]+$/, "")}\\${result.file}` : result && result.file || "";
-            setShotTip(result.ok ? t("shot.saved", { file: shotPath }) : t("shot.failed", { error: result.error || "?" }));
-            if (typeof console !== "undefined") {
-              console.log("[fishhome] \u622A\u56FE\u7ED3\u679C", { ok: result.ok, file: result.file, bytes: result.bytes, payloadKb: Math.round(dataUrl.length / 1024) });
-            }
-          } catch (error) {
-            setShotTip(t("shot.failed", { error: error instanceof Error ? error.message : String(error) }));
-          } finally {
-            setShotBusy(false);
-          }
-        };
-        const now = useNow(1e3);
-        const t = translate;
-        const clock = timeSnapshot5(new Date(snapshot.now || now), localeRef6.value);
-        const actions = useMemo(() => ({
-          interact: (target, furnitureId) => store2.interact(target, furnitureId),
-          gotoScene: (id) => {
-            if (typeof store2.gotoScene === "function") void store2.gotoScene(id);
-          },
-          toggle: (key) => store2.toggleProp(key),
-          refresh: () => void store2.reload(),
-          retry: () => void store2.boot(),
-          openCharacter: () => store2.interact("pat")
-        }), [store2]);
-        const selectPart = (defId, partId) => {
-          const def = furnitureRef7.value.find((item) => item.id === defId);
-          const part = def && (partId === "*" ? def.parts.find((item) => item && item.sprite && !item.preset) : def.parts.find((item) => (item.id || "part") === partId));
-          const isSprite = !!(part && part.sprite && !part.preset);
-          setEdit((prev) => ({ ...prev, selected: { defId, partId, isSprite }, status: "" }));
-        };
-        const undo = () => {
-          const done = store2.undo();
-          setEdit((prev) => ({ ...prev, status: done ? "\u5DF2\u64A4\u9500\u4E0A\u4E00\u6B65" : "\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u6539\u52A8" }));
-        };
-        const openSource = (spec) => {
-          if (!spec || typeof spec.path !== "string" || spec.path === "") return;
-          void store2.openPath(spec.kind || "file", spec.path).then((result) => {
-            const via = result.openedWith ? `\uFF08${result.openedWith}\uFF09` : "";
-            const text = result.ok ? `\u5DF2\u6253\u5F00 ${spec.path}${via}` : `\u6253\u4E0D\u5F00\uFF1A${result.error || "\u672A\u77E5\u9519\u8BEF"}`;
-            setOpenTip(text);
-            setEdit((prev) => ({ ...prev, status: text }));
-          });
-        };
-        useEffect(() => {
-          if (!edit.on) return void 0;
-          const onKey = (event) => {
-            const target = event.target;
-            if (target && typeof target.tagName === "string" && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-            if ((event.ctrlKey || event.metaKey) && (event.key === "z" || event.key === "Z")) {
-              event.preventDefault();
-              const done = store2.undo();
-              setEdit((prev) => ({ ...prev, status: done ? "\u5DF2\u64A4\u9500\u4E0A\u4E00\u6B65" : "\u6CA1\u6709\u53EF\u64A4\u9500\u7684\u6539\u52A8" }));
-              return;
-            }
-            if (!edit.selected) return;
-            const { defId, partId, isSprite } = edit.selected;
-            const px = event.shiftKey ? 10 : 1;
-            const grid = event.shiftKey ? 0.5 : 0.1;
-            let handled = true;
-            if (event.key === "ArrowLeft") {
-              if (isSprite) store2.movePart(defId, partId, -px, 0);
-              else store2.movePartByGrid(defId, partId, -grid, 0);
-            } else if (event.key === "ArrowRight") {
-              if (isSprite) store2.movePart(defId, partId, px, 0);
-              else store2.movePartByGrid(defId, partId, grid, 0);
-            } else if (event.key === "ArrowUp") {
-              if (isSprite) store2.movePart(defId, partId, 0, -px);
-              else store2.movePartByGrid(defId, partId, 0, -grid);
-            } else if (event.key === "ArrowDown") {
-              if (isSprite) store2.movePart(defId, partId, 0, px);
-              else store2.movePartByGrid(defId, partId, 0, grid);
-            } else if (event.key === "PageUp") {
-              store2.bumpPartZ(defId, partId, 1);
-            } else if (event.key === "PageDown") {
-              store2.bumpPartZ(defId, partId, -1);
-            } else if (event.key === "[" && isSprite) {
-              store2.rotatePart(defId, partId, event.shiftKey ? -15 : -5);
-            } else if (event.key === "]" && isSprite) {
-              store2.rotatePart(defId, partId, event.shiftKey ? 15 : 5);
-            } else if ((event.key === "f" || event.key === "F") && isSprite) {
-              store2.flipPart(defId, partId);
-            } else if (event.key === "Escape") {
-              setEdit((prev) => ({ ...prev, selected: null }));
-            } else {
-              handled = false;
-            }
-            if (handled) event.preventDefault();
-          };
-          window.addEventListener("keydown", onKey);
-          return () => window.removeEventListener("keydown", onKey);
-        }, [edit, store2]);
-        const resizeStart = (defId, partId, event) => {
-          if (!edit.on || !event) return;
-          const target = event.currentTarget;
-          const svg = target && target.ownerSVGElement;
-          if (!svg || typeof svg.getScreenCTM !== "function" || typeof DOMPoint !== "function") return;
-          const def = furnitureRef7.value.find((item) => item.id === defId);
-          const part = def && def.parts.find((item) => (item.id || "part") === partId);
-          const rect = part && part.sprite && Array.isArray(part.sprite.rect) ? part.sprite.rect.map(Number) : null;
-          if (!rect) return;
-          const ctm = svg.getScreenCTM();
-          if (!ctm) return;
-          const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-          resizeRef.current = { defId, partId, svg, rect, start: { x: point.x, y: point.y } };
-          setResizing(true);
-          if (typeof event.preventDefault === "function") event.preventDefault();
-          if (typeof event.stopPropagation === "function") event.stopPropagation();
-        };
-        useEffect(() => {
-          if (!resizing) return void 0;
-          const onMove = (event) => {
-            const drag = resizeRef.current;
-            if (!drag) return;
-            const ctm = drag.svg.getScreenCTM();
-            if (!ctm) return;
-            const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-            const width = Math.max(16, Math.round(point.x - drag.rect[0]));
-            const height = Math.max(16, Math.round(drag.rect[1] + drag.rect[3] - point.y));
-            if (width === drag.lastW && height === drag.lastH) return;
-            drag.lastW = width;
-            drag.lastH = height;
-            store2.resizePart(drag.defId, drag.partId, width, height);
-          };
-          const onUp = () => {
-            resizeRef.current = null;
-            setResizing(false);
-          };
-          window.addEventListener("pointermove", onMove);
-          window.addEventListener("pointerup", onUp);
-          window.addEventListener("pointercancel", onUp);
-          return () => {
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-            window.removeEventListener("pointercancel", onUp);
-          };
-        }, [resizing, store2]);
-        const dragStart = (defId, partId, event) => {
-          if (!edit.on || !event) return;
-          const target = event.currentTarget;
-          const svg = target && target.ownerSVGElement;
-          if (!svg || typeof svg.getScreenCTM !== "function" || typeof DOMPoint !== "function") return;
-          const ctm = svg.getScreenCTM();
-          if (!ctm) return;
-          const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-          dragRef.current = { defId, partId, svg, start: { x: point.x, y: point.y }, applied: { x: 0, y: 0 } };
-          if (typeof store2.pushHistory === "function") store2.pushHistory(`${defId}:drag`);
-          selectPart(defId, partId);
-          setDragging(true);
-          if (typeof event.preventDefault === "function") event.preventDefault();
-        };
-        useEffect(() => {
-          if (!dragging) return void 0;
-          const onMove = (event) => {
-            const drag = dragRef.current;
-            if (!drag) return;
-            const ctm = drag.svg.getScreenCTM();
-            if (!ctm) return;
-            const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-            const stepX = point.x - drag.start.x - drag.applied.x;
-            const stepY = point.y - drag.start.y - drag.applied.y;
-            if (Math.abs(stepX) < 0.01 && Math.abs(stepY) < 0.01) return;
-            drag.applied.x += stepX;
-            drag.applied.y += stepY;
-            drag.pending = drag.pending || { x: 0, y: 0 };
-            drag.pending.x += stepX;
-            drag.pending.y += stepY;
-            if (!drag.scheduled) {
-              drag.scheduled = true;
-              requestAnimationFrame(() => {
-                drag.scheduled = false;
-                const p = drag.pending;
-                drag.pending = { x: 0, y: 0 };
-                if (p && (Math.abs(p.x) > 0.01 || Math.abs(p.y) > 0.01)) {
-                  store2.movePartLive(drag.defId, drag.partId, p.x, p.y);
-                }
-              });
-            }
-          };
-          const onUp = () => {
-            dragRef.current = null;
-            setDragging(false);
-          };
-          window.addEventListener("pointermove", onMove);
-          window.addEventListener("pointerup", onUp);
-          window.addEventListener("pointercancel", onUp);
-          return () => {
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", onUp);
-            window.removeEventListener("pointercancel", onUp);
-          };
-        }, [dragging, store2]);
-        const objects = (furnitureRef7.value || []).map((def) => ({
-          id: def.id,
-          label: def.name && (def.name.zh || def.name.en) || def.id,
-          parts: def.parts ? def.parts.length : 0
-        }));
-        const selectedInfo = (() => {
-          if (!edit.selected) return "";
-          const def = furnitureRef7.value.find((item) => item.id === edit.selected.defId);
-          if (def && edit.selected.partId === "*") {
-            return `${def.id} \xB7 \u6574\u4EF6\uFF08${def.parts.length} \u4E2A\u90E8\u4EF6\uFF09`;
-          }
-          const part = def && def.parts.find((item) => (item.id || "part") === edit.selected.partId);
-          if (!part) return "";
-          const where = part.sprite && Array.isArray(part.sprite.rect) ? `rect ${part.sprite.rect.map((n) => Math.round(Number(n))).join(", ")}` : `offset ${part.offset && part.offset.fx || 0}, ${part.offset && part.offset.fy || 0}`;
-          const sprite = part.sprite ? ` \xB7 \u65CB\u8F6C ${Math.round((Number(part.sprite.rotate) || 0) * 10) / 10}\xB0${part.sprite.flipX ? " \xB7 \u955C\u50CF" : ""}` : "";
-          return `${edit.selected.defId}:${edit.selected.partId} \xB7 z ${part.z || 0} \xB7 ${where}${sprite}`;
-        })();
-        const selectedSprite = (() => {
-          if (!edit.selected) return null;
-          const def = furnitureRef7.value.find((item) => item.id === edit.selected.defId);
-          if (!def) return null;
-          if (edit.selected.partId === "*") {
-            const first = def.parts.find((item) => item && item.sprite && !item.preset);
-            return first && first.sprite ? first.sprite : null;
-          }
-          const part = def.parts.find((item) => (item.id || "part") === edit.selected.partId);
-          return part && part.sprite ? part.sprite : null;
-        })();
-        const body = snapshot.phase === "loading" ? h(LoadingView, { t }) : snapshot.phase === "error" ? h(ErrorView, { t, error: snapshot.error, onRetry: actions.retry }) : h(
-          "div",
-          { className: "fh-inner" },
-          h(
-            "header",
-            { className: "fh-head" },
-            h(
-              "div",
-              null,
-              h("h1", { className: "fh-title" }, t("panel.title")),
-              h("p", { className: "fh-sub" }, t("panel.subtitle"))
-            ),
-            h(HeaderActions, {
-              t,
-              clock,
-              onRefresh: () => {
-                actions.refresh();
-                if (store2 && typeof store2.reloadScene === "function") void store2.reloadScene();
-              },
-              onShot: () => {
-                if (shotBusy) return;
-                setShotBusy(true);
-                void captureShot();
-              },
-              shotTip,
-              maps,
-              zoom,
-              onZoom: (value) => {
-                try {
-                  window.localStorage.setItem(`${LS_KEY5}:zoom`, String(value));
-                } catch {
-                }
-                setZoom(value === "fit" ? "fit" : Number(value));
-              },
-              currentMap: snapshot.meta && snapshot.meta.map || "",
-              elsewhere: (() => {
-                const homeMap = snapshot.home && snapshot.home.world ? snapshot.home.world.map : "";
-                const viewMap = snapshot.meta && snapshot.meta.map || "";
-                if (!homeMap || !viewMap || homeMap === viewMap) return "";
-                const name = snapshot.home.world.mapName || homeMap;
-                return name;
-              })(),
-              elsewhereName: snapshot.home.characterName || "",
-              onCallPet: () => {
-                if (typeof store2.bringPetHere === "function") {
-                  store2.bringPetHere();
-                  store2.publish();
-                }
-              },
-              onSwitchMap: (id) => {
-                if (typeof store2.setMap === "function") void store2.setMap(id);
-              },
-              saveState: snapshot.saveState,
-              editOn: edit.on,
-              onToggleEdit: () => {
-                const next = !edit.on;
-                if (next) setDraft(cloneEvent(BEHAVIORS5[0]));
-                setEdit((prev) => ({ ...prev, on: next, selected: null, status: "" }));
-              },
-              settingsOn: settingsOpen,
-              weather: snapshot.home ? currentWeather5(snapshot.home) : "clear",
-              onToggleSettings: () => {
-                const next = !settingsOpen;
-                if (next && snapshot.home) {
-                  setProfile({
-                    characterName: snapshot.home.characterName || "",
-                    selfName: snapshot.home.selfName || "\u6211",
-                    userName: snapshot.home.userName || "\u7528\u6237",
-                    roomName: snapshot.home.roomName || "",
-                    weatherEnabled: (snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherEnabled) === true,
-                    weatherPlace: snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherPlace || "\u6210\u90FD",
-                    weatherLat: String((snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherLat) ?? 30.5728),
-                    weatherLon: String((snapshot.home.world && snapshot.home.world.props && snapshot.home.world.props.weatherLon) ?? 104.0668)
-                  });
-                }
-                setSettingsOpen(next);
-              }
-            })
-          ),
-          settingsOpen ? h(SettingsBar, {
-            t,
-            profile,
-            paths: [
-              { label: "\u573A\u666F\u6570\u636E", value: (snapshot.meta && snapshot.meta.dataDir ? snapshot.meta.dataDir : "") + "\\maps" },
-              { label: "\u5B58\u6863\u6587\u4EF6", value: snapshot.meta && snapshot.meta.saveFile || "" },
-              { label: "\u89D2\u8272\u5305", value: snapshot.meta && snapshot.meta.packDir || "" }
-            ].filter((item) => item.value !== ""),
-            // 当前房间的配置文件：一键用系统程序打开 / 在资源管理器里定位
-            configs: (() => {
-              const map = snapshot.meta && snapshot.meta.map || "bedroom";
-              return [
-                { label: t("settings.file.scene"), path: `data/maps/${map}/scene.json` },
-                { label: t("settings.file.background"), path: `data/maps/${map}/background.json` },
-                { label: t("settings.file.events"), path: `data/maps/${map}/events`, kind: "folder" },
-                { label: t("settings.file.furniture"), path: `data/maps/${map}/furniture`, kind: "folder" },
-                { label: t("settings.file.pet"), path: "pack/pet.json" },
-                { label: t("settings.file.actions"), path: "pack/actions", kind: "folder" },
-                { label: t("settings.file.save"), path: "save/state.json" }
-              ];
-            })(),
-            openTip,
-            hostRev: snapshot.meta && snapshot.meta.hostRev || "",
-            sessionTargets: snapshot.activity && snapshot.activity.notes && snapshot.activity.notes.sessions || [],
-            noteTarget: snapshot.activity && snapshot.activity.notes && snapshot.activity.notes.pinned || "",
-            onNoteTarget: (id) => {
-              void store2.setNoteTarget(id).then(() => {
-                setOpenTip(id === "" ? t("settings.noteTargetAuto") : id.slice(0, 8));
-              });
-            },
-            onOpen: (kind, target) => {
-              void store2.openPath(kind, target).then(async (result) => {
-                if (result.ok) {
-                  setOpenTip(t("settings.opened", { path: target, via: result.openedWith ? `\uFF08${result.openedWith}\uFF09` : "" }));
-                  return;
-                }
-                const absolute = result.absolute || (typeof store2.absolutePathFor === "function" ? store2.absolutePathFor(target) : "");
-                let copied = false;
-                try {
-                  if (absolute && typeof navigator !== "undefined" && navigator.clipboard) {
-                    await navigator.clipboard.writeText(absolute.replace(/\//g, "\\"));
-                    copied = true;
-                  }
-                } catch {
-                }
-                setOpenTip(t("settings.openFailed", { error: result.error || "\u672A\u77E5\u9519\u8BEF" }) + (copied ? t("settings.openFailedCopied", { path: absolute }) : ""));
-              });
-            },
-            onCopy: (target) => {
-              const absolute = typeof store2.absolutePathFor === "function" ? store2.absolutePathFor(target) : "";
-              const text = absolute || target;
-              void (async () => {
-                try {
-                  if (typeof navigator !== "undefined" && navigator.clipboard) await navigator.clipboard.writeText(text);
-                  setOpenTip(t("settings.copied", { path: text }));
-                } catch {
-                  setOpenTip(t("settings.copyFailed", { path: text }));
-                }
-              })();
-            },
-            onChange: (key, value) => setProfile((prev) => ({ ...prev, [key]: value })),
-            onSave: () => {
-              store2.updateProfile(profile);
-              if (typeof store2.refreshWeather === "function") void store2.refreshWeather();
-              setSettingsOpen(false);
-            },
-            onClose: () => setSettingsOpen(false)
-          }) : null,
-          edit.on ? h(EditorBar, {
-            t,
-            edit,
-            info: selectedInfo,
-            objects,
-            mapId: snapshot.meta && snapshot.meta.map || "bedroom",
-            onOpenSource: openSource,
-            selectedId: edit.selected ? edit.selected.defId : "",
-            onPickObject: (id) => {
-              const def = furnitureRef7.value.find((item) => item.id === id);
-              if (!def) return;
-              const partId = def.editAsOne === true ? "*" : def.parts[0] && (def.parts[0].id || "part") || "part";
-              selectPart(id, partId);
-            },
-            canTransform: !!(edit.selected && edit.selected.isSprite),
-            images: packImages,
-            currentSrc: selectedSprite ? selectedSprite.src : "",
-            size: selectedSprite && Array.isArray(selectedSprite.rect) ? { w: Math.round(Number(selectedSprite.rect[2])), h: Math.round(Number(selectedSprite.rect[3])) } : null,
-            canUndo: typeof store2.canUndo === "function" ? store2.canUndo() : false,
-            onUndo: undo,
-            skew: selectedSprite ? Number(selectedSprite.skew) || 0 : null,
-            proj: geom8.ky && geom8.kx ? geom8.ky / geom8.kx : 0.375,
-            onSkew: (value) => {
-              if (edit.selected) store2.setPartSkew(edit.selected.defId, edit.selected.partId, value);
-            },
-            onBumpZ: (delta) => {
-              if (!edit.selected) return;
-              const done = store2.bumpPartZ(edit.selected.defId, edit.selected.partId, delta);
-              setEdit((prev) => ({ ...prev, status: done ? `z ${delta > 0 ? "+" : ""}${delta}\uFF08${prev.selected && prev.selected.partId === "*" ? "\u6574\u4EF6" : "\u8BE5\u90E8\u4EF6"}\uFF09` : "\u8C03\u6574 z \u5931\u8D25" }));
-            },
-            onRotate: (deg) => {
-              if (edit.selected) store2.rotatePart(edit.selected.defId, edit.selected.partId, deg);
-            },
-            onFlip: () => {
-              if (edit.selected) store2.flipPart(edit.selected.defId, edit.selected.partId);
-            },
-            onAdd: () => {
-              const id = store2.addFurniture();
-              setEdit((prev) => ({ ...prev, selected: { defId: id, partId: "body", isSprite: true }, status: "\u5DF2\u65B0\u5EFA\u5BB6\u5177\uFF0C\u8BB0\u5F97\u6362\u4E2A\u56FE" }));
-            },
-            onRemove: () => {
-              if (!edit.selected) return;
-              const gone = edit.selected.defId;
-              const whole = edit.selected.partId === "*";
-              const ok = store2.removeFurniture(gone);
-              setEdit((prev) => ({ ...prev, selected: null, status: ok ? `\u5DF2\u5220\u9664 ${gone}${whole ? "\uFF08\u6574\u4EF6\uFF09" : ""}\uFF08\u4FDD\u5B58\u540E\u624D\u4F1A\u5220\u6587\u4EF6\uFF09` : "\u5220\u9664\u5931\u8D25" }));
-            },
-            onDuplicate: () => {
-              if (!edit.selected) return;
-              if (edit.selected.partId && edit.selected.partId !== "*" && typeof store2.duplicatePart === "function") {
-                const made = store2.duplicatePart(edit.selected.defId, edit.selected.partId);
-                if (made) {
-                  setEdit((prev) => ({
-                    ...prev,
-                    selected: {
-                      defId: made.defId,
-                      partId: made.partId,
-                      isSprite: true
-                    },
-                    status: `\u5DF2\u590D\u5236\u90E8\u4EF6 ${made.partId}\uFF08\u4FDD\u5B58\u540E\u624D\u4F1A\u5199\u6587\u4EF6\uFF09`
-                  }));
-                  return;
-                }
-              }
-              const id = store2.duplicateFurniture(edit.selected.defId);
-              if (!id) return;
-              const def = furnitureRef7.value.find((item) => item.id === id);
-              const first = def && def.parts[0];
-              setEdit((prev) => ({
-                ...prev,
-                selected: first ? { defId: id, partId: def.editAsOne === true ? "*" : first.id || "part", isSprite: !!(first.sprite && !first.preset) } : null,
-                status: `\u5DF2\u590D\u5236\u6210 ${id}\uFF08\u4FDD\u5B58\u540E\u624D\u4F1A\u5199\u6587\u4EF6\uFF09`
-              }));
-            },
-            eventsOpen,
-            onToggleEvents: () => setEventsOpen((open) => !open),
-            onResize: (w, h2) => {
-              if (edit.selected) store2.resizePart(edit.selected.defId, edit.selected.partId, w, h2);
-            },
-            onImage: (name) => {
-              if (edit.selected) store2.setPartImage(edit.selected.defId, edit.selected.partId, name);
-            },
-            onSave: () => {
-              void (async () => {
-                try {
-                  const furnitureCount = await store2.saveFurniture();
-                  const eventCount = await store2.saveEvents();
-                  setEdit((prev) => ({ ...prev, status: `\u5DF2\u4FDD\u5B58 ${furnitureCount} \u4EF6\u5BB6\u5177\u3001${eventCount} \u4E2A\u4E8B\u4EF6` }));
-                } catch (error) {
-                  setEdit((prev) => ({ ...prev, status: `\u4FDD\u5B58\u5931\u8D25\uFF1A${error.message}` }));
-                }
-              })();
-            },
-            onDiscard: () => {
-              store2.discardFurniture();
-              setEdit((prev) => ({ ...prev, status: "\u5DF2\u653E\u5F03\u672A\u4FDD\u5B58\u7684\u6539\u52A8" }));
-            },
-            onExit: () => setEdit({ on: false, selected: null, status: "" })
-          }) : null,
-          edit.on && eventsOpen ? h(EventForm, {
-            t,
-            events: BEHAVIORS5,
-            mapId: snapshot.meta && snapshot.meta.map || "bedroom",
-            onOpenSource: openSource,
-            draft,
-            spots: Object.keys(SPOTS6),
-            anims: Object.keys(ANIM_TAGS3),
-            vocabs: Object.keys(WEIGHT_VOCAB3),
-            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID4[id] || behaviorByKey6(id, mapId))),
-            onChange: (patch) => setDraft((prev) => prev ? { ...prev, ...patch } : prev),
-            onApply: () => {
-              if (!draft) return;
-              const ok = store2.updateEvent(draft.id, draft);
-              setDraft(cloneEvent(BEHAVIOR_BY_ID4[draft.id] || behaviorByKey6(draft.id, mapId)));
-              setEdit((prev) => ({
-                ...prev,
-                status: ok ? `${draft.id} \u5DF2\u5E94\u7528\uFF08\u8FD8\u6CA1\u5199\u76D8\uFF09` : "\u5E94\u7528\u5931\u8D25\uFF1A\u4E8B\u4EF6 id \u4E0D\u5339\u914D"
-              }));
-            }
-          }) : null,
-          h(
-            "div",
-            { className: "fh-grid" },
-            h(
-              "div",
-              { className: "fh-room-wrap" },
-              h(RoomStage, {
-                // 切房间就换 key：强制整棵场景树重挂载，避免残留上一个房间的家具节点
-                sceneKey: "scene:" + (snapshot.meta && snapshot.meta.map || "") + ":" + (store2.sceneToken || 0),
-                home: snapshot.home,
-                views: snapshot.views || {},
-                now,
-                t,
-                actions,
-                edit,
-                onSelect: selectPart,
-                onDragStart: dragStart,
-                onResizeStart: resizeStart,
-                zoom
-              }),
-              h("div", { className: "fh-controls" }, (() => {
-                const lang = localeRef6.value;
-                const props2 = snapshot.home.world.props || {};
-                const declared = normalizeControls2(sceneRef6.value && sceneRef6.value.controls);
-                if (declared.length === 0) {
-                  return [
-                    h(
-                      "button",
-                      { key: "legacy-desk", type: "button", className: `fh-toggle${props2.deskLamp ? " is-on" : ""}`, onClick: () => actions.toggle("deskLamp") },
-                      `${t("prop.deskLamp")} ${props2.deskLamp ? t("state.on") : t("state.off")}`
-                    ),
-                    h(
-                      "button",
-                      { key: "legacy-bed", type: "button", className: `fh-toggle${props2.bedLamp ? " is-on" : ""}`, onClick: () => actions.toggle("bedLamp") },
-                      `${t("prop.bedLamp")} ${props2.bedLamp ? t("state.on") : t("state.off")}`
-                    ),
-                    h(
-                      "button",
-                      { key: "legacy-curtain", type: "button", className: "fh-toggle", onClick: () => actions.toggle("curtainOpen") },
-                      props2.curtainOpen ? t("prop.curtainClose") : t("prop.curtainOpen")
-                    ),
-                    h("button", { key: "legacy-whale", type: "button", className: "fh-toggle", onClick: () => actions.interact("whale") }, t("prop.whale")),
-                    h("button", { key: "legacy-read", type: "button", className: "fh-toggle", onClick: () => actions.interact("read") }, t("prop.book")),
-                    h("button", { key: "legacy-sleep", type: "button", className: "fh-toggle", onClick: () => actions.interact("bed") }, t("prop.bed")),
-                    h("button", { key: "legacy-reset", type: "button", className: "fh-toggle", onClick: () => actions.interact("reset") }, t("prop.reset"))
-                  ];
-                }
-                return declared.map((item) => {
-                  if (item.kind === "toggle") {
-                    const on = !!props2[item.prop];
-                    let text = localizeText2(item.label, lang);
-                    if (item.variants) {
-                      const variant = on ? item.variants.on : item.variants.off;
-                      if (variant) text = localizeText2(variant, lang);
-                    } else if (item.suffix) {
-                      text = `${text} ${on ? t("state.on") : t("state.off")}`;
-                    }
-                    return h("button", { key: item.key, type: "button", className: `fh-toggle${on ? " is-on" : ""}`, "aria-pressed": on, onClick: () => actions.toggle(item.prop) }, text);
-                  }
-                  if (item.kind === "event") {
-                    return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact(item.id) }, localizeText2(item.label, lang));
-                  }
-                  return h("button", { key: item.key, type: "button", className: "fh-toggle", onClick: () => actions.interact("reset") }, localizeText2(item.label, lang));
-                });
-              })()),
-              h("p", { className: "fh-hint" }, shotTip || t("room.hint"))
-            ),
-            h(
-              "div",
-              { className: "fh-side" },
-              h(StatusCard, { home: snapshot.home, now, t }),
-              h(NeedsCard, { home: snapshot.home, t }),
-              h(ActivityCard, {
-                t,
-                activity: snapshot.activity,
-                home: snapshot.home,
-                now,
-                onNote: (text) => store2.sendNote(text),
-                canDeliver: !!(store2.clientSessions || snapshot.activity && snapshot.activity.notes && snapshot.activity.notes.mode === "inject")
-              }),
-              h(LogCard, { home: snapshot.home, t }),
-              h("p", { className: "fh-foot" }, t("saved.at", { time: snapshot.lastSavedAt ? formatLogTime(snapshot.lastSavedAt) : t("saved.never") }))
-            )
-          )
-        );
-        return h(
-          "div",
-          { className: "fh-panel" },
-          h("style", null, CSS3),
-          h("div", { className: "fh-scroll" }, body)
-        );
-      }
-      runtime2.CharacterNode = CharacterNode;
-      const store = new HomeStore6();
-      function readLocale(ctx) {
-        try {
-          const snapshot = ctx.locale.getLocale();
-          return readLocaleId3(snapshot);
-        } catch {
-          return "zh";
-        }
-      }
-      return {
-        inject: ["slots"],
-        apply(ctx) {
-          localeRef6.value = readLocale(ctx);
-          const translate = makeTranslate5(localeRef6.value);
-          const localeSubscribe = (listener) => {
-            try {
-              return ctx.locale.subscribe(() => {
-                localeRef6.value = readLocale(ctx);
-                listener();
-              });
-            } catch {
-              return () => {
-              };
-            }
-          };
-          const t = (key, params) => makeTranslate5(localeRef6.value)(key, params);
-          runtime2.t = t;
-          const remoteProbe = { direct: "not-tried", sessionService: "not-fired", inject: "not-fired" };
-          try {
-            window.__fhRemoteProbe = remoteProbe;
-          } catch {
-          }
-          const injectService = (name, use) => {
-            try {
-              if (typeof ctx.inject === "function") ctx.inject([name], (inner) => use(inner));
-              else use(ctx);
-            } catch {
-            }
-          };
-          injectService("sessions", (inner) => {
-            try {
-              store.clientSessions = inner.sessions || (typeof inner.get === "function" ? inner.get("sessions") : null) || store.clientSessions;
-            } catch {
-            }
-          });
-          const wireRemote = (remote) => {
-            const api = remote && remote.session;
-            if (!api || typeof api.openWorkspacePath !== "function") return;
-            store.openRemote = async (absolutePath, reveal) => {
-              try {
-                const result = await api.openWorkspacePath(reveal ? { path: absolutePath, action: "reveal" } : { path: absolutePath });
-                if (result && result.ok) return "ok";
-                return result && (result.error || result.message) || "failed";
-              } catch (error) {
-                return error instanceof Error ? error.message : String(error);
-              }
-            };
-          };
-          try {
-            const direct = ctx.remote;
-            remoteProbe.direct = direct ? "ok" : "undefined";
-            wireRemote(direct);
-          } catch (error) {
-            remoteProbe.direct = error instanceof Error ? error.message : String(error);
-          }
-          injectService("session", (inner) => {
-            remoteProbe.sessionService = "fired";
-            try {
-              const api = inner.session;
-              remoteProbe.sessionService = api && typeof api.openWorkspacePath === "function" ? "fired-with-openWorkspacePath" : "fired-without-openWorkspacePath";
-              if (api && typeof api.openWorkspacePath === "function") wireRemote({ session: api });
-            } catch (error) {
-              remoteProbe.sessionService = error instanceof Error ? error.message : String(error);
-            }
-          });
-          injectService("remote", (inner) => {
-            remoteProbe.inject = "fired";
-            try {
-              const value = inner.remote || inner;
-              remoteProbe.inject = value && value.session ? "fired-with-session" : "fired-without-session";
-              wireRemote(value);
-            } catch (error) {
-              remoteProbe.inject = error instanceof Error ? error.message : String(error);
-            }
-          });
-          try {
-            ctx.effect(() => ctx.locale.register(NS3, "zh", ZH3), "dsh-fishhome: zh dictionary");
-            ctx.effect(() => ctx.locale.register(NS3, "en", EN3), "dsh-fishhome: en dictionary");
-          } catch {
-          }
-          ctx.effect(() => {
-            store.start();
-            return () => store.stop();
-          }, "dsh-fishhome: life loop");
-          if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-            const onHide = () => {
-              if (document.visibilityState === "hidden") void store.flushSave();
-            };
-            window.addEventListener("pagehide", onHide);
-            ctx.effect(() => () => window.removeEventListener("pagehide", onHide), "dsh-fishhome: pagehide");
-          }
-          if (typeof window !== "undefined") {
-            try {
-              window.__fhDebug = () => ({
-                scene: sceneRef6.value && sceneRef6.value.id ? sceneRef6.value.id : null,
-                furniture: (furnitureRef7.value || []).map((def) => def && def.id || "?"),
-                herMap: store.home && store.home.world ? store.home.world.map : null,
-                viewedMap: store.meta ? store.meta.map : null,
-                mapPath: store.mapPath || null,
-                token: store.sceneToken || 0,
-                build: typeof BUILD_REV === "string" ? BUILD_REV : null,
-                // 原生打开通道有没有接上（false = 只能复制路径）
-                remoteWired: typeof store.openRemote === "function",
-                // 排查「玩偶看不见 / 贴图不对」时看这几项
-                behavior: store.home && store.home.character ? store.home.character.behaviorId : null,
-                energy: store.home && store.home.character ? Math.round(store.home.character.energy) : null,
-                herScene: store.home && store.home.world ? store.home.world.map : null,
-                // 玩偶诊断：家具表里有没有、visibleWhen 算出来是显示还是隐藏
-                whaleToy: (() => {
-                  try {
-                    const def = (furnitureRef7.value || []).find((item) => item && item.id === "whale_toy");
-                    if (!def || !Array.isArray(def.parts) || !def.parts[0]) return "not-in-scene";
-                    const part = def.parts[0];
-                    return {
-                      visible: partVisible2(part, store.home),
-                      rect: part.sprite && part.sprite.rect,
-                      z: part.z,
-                      src: part.sprite && part.sprite.src,
-                      behavior: store.home && store.home.character ? store.home.character.behaviorId : null
-                    };
-                  } catch (error) {
-                    return String(error && error.message ? error.message : error);
-                  }
-                })(),
-                remoteProbe: (() => {
-                  try {
-                    return window.__fhRemoteProbe || null;
-                  } catch {
-                    return null;
-                  }
-                })(),
-                // 画面上真实出现的精灵：href + 它挂在哪个 fh-prop-* 下面
-                drawn: (() => {
-                  try {
-                    if (typeof document === "undefined") return null;
-                    return [...document.querySelectorAll("svg.fh-scene image")].map((img) => {
-                      const host = img.closest('[class*="fh-prop"]');
-                      return {
-                        href: String(img.getAttribute("href") || "").split("/").pop(),
-                        prop: host ? host.getAttribute("class") : null
-                      };
-                    });
-                  } catch {
-                    return null;
-                  }
-                })()
-              });
-            } catch {
-            }
-          }
-          ctx.slots.inject("main", () => ctx.slots.inject("sidebar.panellist", () => {
-            const stopMain = ctx.slots.register({
-              name: "main",
-              key: PANEL_ID3,
-              inject: () => ({ store, translate: t, localeSubscribe })
-            }, FishHomePanel);
-            let stopIcon;
-            try {
-              stopIcon = ctx.slots.register({
-                name: "sidebar.panellist",
-                id: PANEL_ID3,
-                order: 40,
-                label: () => makeTranslate5(localeRef6.value)("panel.title"),
-                locale: NS3
-              }, SidebarIcon);
-            } catch (error) {
-              stopMain();
-              throw error;
-            }
-            return () => {
-              stopIcon();
-              stopMain();
-            };
-          }));
-        },
-        __internals: {
-          createHome: createHome3,
-          normalizeHome: normalizeHome5,
-          logText,
-          normalizeActivity: normalizeActivity4,
-          normalizeReplies: normalizeReplies4,
-          matchReply: matchReply4,
-          loadReplies: loadReplies3,
-          setActivity: setActivity4,
-          activityWeightMul: activityWeightMul3,
-          furnitureItems: furnitureItems3,
-          normalizeControls: normalizeControls2,
-          localizeText: localizeText2,
-          fillText: fillText4,
-          stepHome: stepHome4,
-          settleOffline: settleOffline4,
-          BEHAVIORS: BEHAVIORS5,
-          BEHAVIOR_BY_ID: BEHAVIOR_BY_ID4,
-          applyEvents: applyEvents5,
-          normalizeEvent: normalizeEvent3,
-          behaviorWeight: behaviorWeight3,
-          pushLog: pushLog5,
-          pickBehavior: pickBehavior3,
-          enterBehavior: enterBehavior4,
-          timeSnapshot: timeSnapshot5,
-          buildAnimationView: buildAnimationView4,
-          formatSpan: (minutes) => formatSpan(makeTranslate5("zh"), minutes),
-          makeTranslate: makeTranslate5,
-          HomeStore: HomeStore6,
-          loadCharacterActions: loadCharacterActions3,
-          FishHomePanelView,
-          EventForm,
-          SettingsBar,
-          ActivityCard,
-          wrapBubbleText,
-          EditorBar,
-          WEIGHT_VOCAB: WEIGHT_VOCAB3,
-          requestAccepted: requestAccepted4,
-          pickSay: pickSay4,
-          refusalText: refusalText4,
-          applyScene: applyScene3,
-          applyBackground: applyBackground3,
-          applyFurniture: applyFurniture5,
-          furnitureRef: furnitureRef7,
-          DEFAULT_FURNITURE: DEFAULT_FURNITURE3,
-          partVisible: partVisible2,
-          partOffsetTransform: partOffsetTransform2,
-          spriteTransform: spriteTransform2,
-          SelectedBox: SelectedBox2,
-          SceneSvg: SceneSvg2,
-          resolveAnchor: resolveAnchor3,
-          normalizeAnchor: normalizeAnchor2,
-          roomLightOn: roomLightOn2,
-          resolveDataPath: resolveDataPath3,
-          project: project6,
-          geom: geom8,
-          gardenBody: gardenBody2,
-          moonPhase: moonPhase4,
-          weatherOf: weatherOf3,
-          outdoorTempOf: outdoorTempOf3,
-          outdoorComfortOf: outdoorComfortOf3,
-          weatherCodeToId: weatherCodeToId3,
-          currentWeather: currentWeather5,
-          swingPhaseOf: swingPhaseOf4,
-          blendIndoorTemp: blendIndoorTemp3,
-          moonPhaseKey: moonPhaseKey3,
-          constellationsForSeason: constellationsForSeason2,
-          moonLitPath: moonLitPath4,
-          bgRef: bgRef3,
-          sceneRef: sceneRef6
-        }
-      };
+      runtime2.useRef = useRef;
+      runtime2.useMemo = useMemo;
+      const BUILD_REV2 = "490eb28d";
+      runtime2.BUILD_REV = BUILD_REV2;
+      return plugin2;
     }
   });
 })();

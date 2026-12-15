@@ -1,10 +1,33 @@
+import * as __env from './env.js'
+const { LS_KEY, TIRED_ENERGY } = __env
+import * as __locale from './locale.js'
+const { localeRef } = __locale
+import * as __styles from './styles.js'
+const { CSS } = __styles
+import * as __model from './model.js'
+const { ANIM_TAGS, BEHAVIORS, BEHAVIOR_BY_ID, SPOTS, SWING_PHASE_OFFSET, SWING_SEAT_DELAY_MS, WEIGHT_VOCAB, behaviorByKey, behaviorKind, clamp01, currentWeather, daylight, defaultBehavior, eventIdMatches, fillText, moonPhase, moonPhaseKey, pad2, swingPhaseOf, swingState, timeSnapshot } = __model
+import * as __scene_geom from './scene-geom.js'
+const { points, project } = __scene_geom
+import * as __scene_data from './scene-data.js'
+const { furnitureRef, geom, sceneRef } = __scene_data
+import * as __scene_light from './scene-light.js'
+const { localizeText } = __scene_light
+import * as __scene_parts from './scene-parts.js'
+const { Placeholder, curtainLightFactor, normalizeControls, roomLightState } = __scene_parts
+import * as __scene_render from './scene-render.js'
+const { SceneSvg } = __scene_render
+
+const h = (...args) => runtime.h(...args)
+const t = (key, params) => runtime.t(key, params)
+
+import { runtime } from './runtime.js'
     /* ======================================================================
      * 7. 视图组件
      * ==================================================================== */
 
-    function useNow(intervalMs) {
-      const [now, setNow] = useState(Date.now())
-      useEffect(() => {
+    export function useNow(intervalMs) {
+      const [now, setNow] = runtime.useState(Date.now())
+      runtime.useEffect(() => {
         const timer = setInterval(() => setNow(Date.now()), intervalMs)
         return () => clearInterval(timer)
       }, [intervalMs])
@@ -16,8 +39,8 @@
      * 嵌套 svg 的坐标系就是整张精灵图，viewBox 把视口缩到那一格。
      */
     /** 系统「减少动态效果」时不做呼吸（只算一次） */
-    let reduceMotionCache = null
-    function prefersReducedMotion() {
+    export let reduceMotionCache = null
+    export function prefersReducedMotion() {
       if (reduceMotionCache !== null) return reduceMotionCache
       try {
         reduceMotionCache = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -29,21 +52,21 @@
       return reduceMotionCache
     }
 
-    function CharacterSprite(props) {
+    export function CharacterSprite(props) {
       const { view } = props
       const frames = view.frames
       const groupSize = Number(view.groupSize) > 1 ? Math.round(Number(view.groupSize)) : 1
       const groups = Math.max(1, Math.floor(frames.length / groupSize))
-      const [index, setIndex] = useState(() => {
+      const [index, setIndex] = runtime.useState(() => {
         if (!view.randomStart) return 0
         // 随机挑一组（每种食物），再只在这组里循环
         const g = Math.floor(Math.random() * groups)
         return g * groupSize
       })
-      useEffect(() => {
+      runtime.useEffect(() => {
         setIndex(0)
       }, [view.key])
-      useEffect(() => {
+      runtime.useEffect(() => {
       // 把她的当前帧号共享出去（秋千椅子按同一个帧号切图）
       swingState.frameIndex = index % Math.max(1, frames.length)
       const frame = frames[index % frames.length]
@@ -135,7 +158,7 @@
     }
 
     /** 角色：固定 z，和家具一起参与排序（见 SCENE_Z） */
-    function CharacterNode(props) {
+    export function CharacterNode(props) {
       const { home, views, now, t, anchor } = props
       const character = home.character
       const behavior = behaviorByKey(character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map)
@@ -147,10 +170,10 @@
       // 顺带解决了「穿墙」问题——反正是一次呼吸之间到位的。
       const targetX = anchor ? anchor.x : project(spot.fx, spot.fy)[0]
       const targetY = anchor ? anchor.y : project(spot.fx, spot.fy)[1]
-      const [place, setPlace] = useState({ x: targetX, y: targetY })
-      const [visible, setVisible] = useState(true)
-      const placeRef = useRef({ x: targetX, y: targetY })
-      useEffect(() => {
+      const [place, setPlace] = runtime.useState({ x: targetX, y: targetY })
+      const [visible, setVisible] = runtime.useState(true)
+      const placeRef = runtime.useRef({ x: targetX, y: targetY })
+      runtime.useEffect(() => {
         const last = placeRef.current
         if (Math.abs(last.x - targetX) < 0.5 && Math.abs(last.y - targetY) < 0.5) return undefined
         setVisible(false)
@@ -294,7 +317,7 @@
      * 气泡文本排版：按字符估宽 + 贪心换行。
      * SVG 的 <text> 不会自动换行，只能自己算——中日韩字符按 1 个字宽，ASCII 窄一些。
      */
-    function wrapBubbleText(text, options) {
+    export function wrapBubbleText(text, options) {
       const config = options || {}
       const fontSize = Number(config.fontSize) > 0 ? Number(config.fontSize) : 18
       const maxWidth = Number(config.maxWidth) > 0 ? Number(config.maxWidth) : 250
@@ -348,7 +371,7 @@
       return { lines: kept, width: boxWidth, truncated }
     }
 
-    function RoomStage(props) {
+    export function RoomStage(props) {
       const { home, views, now, t, actions, edit, onSelect, onDragStart, onResizeStart, zoom, sceneKey } = props
       const clock = timeSnapshot(new Date(now), localeRef.value)
       // 房间灯：天黑了又没在睡觉就开着，房间亮一大截
@@ -415,12 +438,12 @@
       )
     }
 
-    function Chip(props) {
+    export function Chip(props) {
       const { children, tone } = props
       return h('span', { className: `fh-chip${tone ? ` fh-chip-${tone}` : ''}` }, children)
     }
 
-    function Meter(props) {
+    export function Meter(props) {
       const { label, value, hint, icon, tone, kind } = props
       const rounded = Math.round(value)
       return h(
@@ -442,7 +465,7 @@
       )
     }
 
-    function StatusCard(props) {
+    export function StatusCard(props) {
       const { home, now, t } = props
       const character = home.character
       const behavior = behaviorByKey(character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map)
@@ -468,7 +491,7 @@
       )
     }
 
-    function NeedsCard(props) {
+    export function NeedsCard(props) {
       const { home, t } = props
       const character = home.character
       return h(
@@ -485,10 +508,10 @@
     }
 
     /** DSH 会话卡：把「真实会话」的活动显示出来，也解释她为什么在书桌前忙 */
-    function ActivityCard(props) {
+    export function ActivityCard(props) {
       const { t, activity, home, now } = props
-      const [note, setNote] = useState('')
-      const [tip, setTip] = useState('')
+      const [note, setNote] = runtime.useState('')
+      const [tip, setTip] = runtime.useState('')
       if (!activity) return null
       const running = Number(activity.running) || 0
       const counters = activity.counters || {}
@@ -584,11 +607,11 @@
       )
     }
 
-    function energyTier(v) { return v < 30 ? 'low' : v < 65 ? 'mid' : 'high' }
-    function satietyTier(v) { return v < 30 ? 'low' : v < 65 ? 'mid' : 'high' }
-    function moodTier(v) { return v < 35 ? 'low' : v < 70 ? 'mid' : 'high' }
+    export function energyTier(v) { return v < 30 ? 'low' : v < 65 ? 'mid' : 'high' }
+    export function satietyTier(v) { return v < 30 ? 'low' : v < 65 ? 'mid' : 'high' }
+    export function moodTier(v) { return v < 35 ? 'low' : v < 70 ? 'mid' : 'high' }
 
-    function LogCard(props) {
+    export function LogCard(props) {
       const { home, t } = props
       const entries = home.log.slice(0, 40)
       return h(
@@ -609,12 +632,12 @@
       )
     }
 
-    function formatLogTime(at) {
+    export function formatLogTime(at) {
       const date = new Date(at)
       return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
     }
 
-    function logText(t, entry) {
+    export function logText(t, entry) {
       switch (entry.code) {
         case 'offline': {
           const minutes = entry.arg && Number.isFinite(entry.arg.minutes) ? entry.arg.minutes : 0
@@ -743,7 +766,7 @@
       }
     }
 
-    function formatSpan(t, minutes) {
+    export function formatSpan(t, minutes) {
       if (minutes < 60) return t('span.minutes', { minutes })
       const hours = Math.floor(minutes / 60)
       const rest = minutes % 60
@@ -758,7 +781,7 @@
      *   4. 左上角叠一段「关键测试数据」，方便前后对比
      *   5. 画到 2 倍 canvas 上导出
      */
-    async function rasterizeSceneSvg(svg, lines, options = {}) {
+    export async function rasterizeSceneSvg(svg, lines, options = {}) {
       const injectCss = options.injectCss !== false
       const scale = Number(options.scale) > 0 ? Number(options.scale) : 2
       const clone = svg.cloneNode(true)
@@ -918,14 +941,14 @@
     }
 
     /** 开了真实天气就带上室外温度：室内 18° · 室外 13° */
-    function outdoorSuffix(home) {
+    export function outdoorSuffix(home) {
       const props = (home && home.world && home.world.props) || {}
       const temp = Number(props.liveWeatherTemp)
       if (props.weatherEnabled !== true || !Number.isFinite(temp) || !(Number(props.liveWeatherAt) > 0)) return ''
       return ` · 室外 ${Math.round(temp)}°`
     }
 
-    function HeaderActions(props) {
+    export function HeaderActions(props) {
       const { t, clock, onRefresh, saveState, editOn, onToggleEdit, settingsOn, onToggleSettings, maps, currentMap, onSwitchMap, elsewhere, elsewhereName, onCallPet, zoom, onZoom, onShot, shotTip, weather } = props
       const saveLabel = saveState === 'saved'
         ? t('head.saved')
@@ -1008,7 +1031,7 @@
     }
 
     /** 设置：称呼 / 自称 / 房间名，改完立刻存档 */
-    function SettingsBar(props) {
+    export function SettingsBar(props) {
       const { t, profile, onChange, onSave, onClose, paths, configs, onOpen, onCopy, openTip, sessionTargets, noteTarget, onNoteTarget, hostRev } = props
       const field = (label, key, placeholder) => h('label', { className: 'fh-field' },
         h('span', { className: 'fh-field-label' }, label),
@@ -1104,7 +1127,7 @@
                 `${item.label}${item.running ? ' · 运行中' : ''}`)))),
             h('span', { className: 'fh-muted' }, t('settings.noteTargetHint')))
           : null,
-        h('p', { className: 'fh-build-info', title: 'client / host 构建号' }, t('settings.buildInfo', { host: props.hostRev || '?', client: BUILD_REV })),
+        h('p', { className: 'fh-build-info', title: 'client / host 构建号' }, t('settings.buildInfo', { host: props.hostRev || '?', client: runtime.BUILD_REV })),
         h('div', { className: 'fh-editor-actions' },
           h('button', { type: 'button', className: 'fh-toggle', onClick: onSave }, t('settings.save')),
           h('button', { type: 'button', className: 'fh-toggle', onClick: onClose }, t('settings.close')),
@@ -1113,7 +1136,7 @@
     }
 
     /** 编辑器浮条：显示当前选中，提供移动 / 层级 / 旋转 / 镜像 / 换图 / 保存 */
-    function EditorBar(props) {
+    export function EditorBar(props) {
       const {
         t, edit, info, canTransform, images, currentSrc, size, objects, selectedId, onPickObject,
         onBumpZ, onRotate, onFlip, onImage, onResize, onAdd, onRemove, onDuplicate, eventsOpen, onToggleEvents,
@@ -1252,7 +1275,7 @@
     }
 
     /** 事件对象是纯 JSON，深拷贝一份再改，避免直接改到运行时事件表 */
-    function cloneEvent(event) {
+    export function cloneEvent(event) {
       return event ? JSON.parse(JSON.stringify(event)) : null
     }
 
@@ -1260,7 +1283,7 @@
      * 事件编辑（可视化）：选事件 → 表单改字段 → 应用（立刻生效）→ 保存（写盘）。
      * 字段和 data/maps/<map>/events/*.json 一一对应，不认识的字段也会原样保留。
      */
-    function EventForm(props) {
+    export function EventForm(props) {
       const { t, draft, events, spots, anims, vocabs, onPick, onChange, onApply, onOpenSource, mapId } = props
       if (!draft) return null
       const label = draft.label && typeof draft.label === 'object' ? draft.label : {}
@@ -1382,7 +1405,7 @@
       )
     }
 
-    function LoadingView(props) {
+    export function LoadingView(props) {
       const { t } = props
       return h(
         'div',
@@ -1395,7 +1418,7 @@
       )
     }
 
-    function ErrorView(props) {
+    export function ErrorView(props) {
       const { t, error, onRetry } = props
       return h(
         'div',
@@ -1409,11 +1432,11 @@
     }
 
     /** 注册给 slots 的就是这个壳：出错时显示错误卡片，而不是整页刷白 */
-    function FishHomePanel(props) {
+    export function FishHomePanel(props) {
       return h(PanelBoundary, null, h(FishHomePanelView, props))
     }
 
-    function SidebarIcon(props) {
+    export function SidebarIcon(props) {
       const size = props.size || 20
       return h(
         'svg',
@@ -1434,8 +1457,8 @@
      * 渲染兜底：面板里任何一处抛错都不会把整个视图刷白，
      * 而是显示错误卡片 + 重试按钮（真正的异常也会打到 console 里）。
      */
-    const BoundaryBase = React && typeof React.Component === 'function' ? React.Component : null
-    const PanelBoundary = BoundaryBase
+    export const BoundaryBase = runtime.React && typeof runtime.React.Component === 'function' ? runtime.React.Component : null
+    export const PanelBoundary = BoundaryBase
       ? class PanelBoundary extends BoundaryBase {
         constructor(props) {
           super(props)
@@ -1474,16 +1497,16 @@
         return props.children
       }
 
-    function FishHomePanelView(props) {
+    export function FishHomePanelView(props) {
       const { store, translate, localeSubscribe } = props
-      const [snapshot, setSnapshot] = useState(store.getSnapshot())
-      const [, setLocaleTick] = useState(0)
-      const [edit, setEdit] = useState({ on: false, selected: null, status: '' })
-      const [packImages, setPackImages] = useState([])
-      const [settingsOpen, setSettingsOpen] = useState(false)
-      const [openTip, setOpenTip] = useState('')
-      const [eventsOpen, setEventsOpen] = useState(false)
-      const [zoom, setZoom] = useState(() => {
+      const [snapshot, setSnapshot] = runtime.useState(store.getSnapshot())
+      const [, setLocaleTick] = runtime.useState(0)
+      const [edit, setEdit] = runtime.useState({ on: false, selected: null, status: '' })
+      const [packImages, setPackImages] = runtime.useState([])
+      const [settingsOpen, setSettingsOpen] = runtime.useState(false)
+      const [openTip, setOpenTip] = runtime.useState('')
+      const [eventsOpen, setEventsOpen] = runtime.useState(false)
+      const [zoom, setZoom] = runtime.useState(() => {
         try {
           const saved = window.localStorage.getItem(`${LS_KEY}:zoom`)
           if (saved === 'fit') return 'fit'
@@ -1494,16 +1517,16 @@
         }
         return 1
       })
-      const [dragging, setDragging] = useState(false)
-      const [resizing, setResizing] = useState(false)
-      const resizeRef = useRef(null)
-      const dragRef = useRef(null)
-      const [maps, setMaps] = useState([])
-      const [profile, setProfile] = useState({ characterName: '', selfName: '', roomName: '', userName: '' })
-      const [draft, setDraft] = useState(null)
-      useEffect(() => store.subscribe(setSnapshot), [store])
+      const [dragging, setDragging] = runtime.useState(false)
+      const [resizing, setResizing] = runtime.useState(false)
+      const resizeRef = runtime.useRef(null)
+      const dragRef = runtime.useRef(null)
+      const [maps, setMaps] = runtime.useState([])
+      const [profile, setProfile] = runtime.useState({ characterName: '', selfName: '', roomName: '', userName: '' })
+      const [draft, setDraft] = runtime.useState(null)
+      runtime.useEffect(() => store.subscribe(setSnapshot), [store])
       // 秋千调试钩子：挂载时注册，随时可查她的帧号 / 椅子相位 / 相位表
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (typeof window === 'undefined') return undefined
         window.__fhSwing = () => {
           const home = store && store.home
@@ -1523,7 +1546,7 @@
       }, [store])
       // 真实天气：打开面板先拉一次；没成功就 5s / 30s / 2min 重试（存档可能还没读完、
       // 或 Host 冷启动那次网络慢），成功后改成每 30 分钟一次（Host 侧还有 6 小时缓存）
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (typeof store.refreshWeather !== 'function') return undefined
         let alive = true
         let timer = null
@@ -1552,7 +1575,7 @@
           }
         }
       }, [store])
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (typeof store.loadMaps !== 'function') return undefined
         let alive = true
         void store.loadMaps().then((list) => {
@@ -1562,8 +1585,8 @@
           alive = false
         }
       }, [store])
-      useEffect(() => localeSubscribe(() => setLocaleTick((n) => n + 1)), [localeSubscribe])
-      useEffect(() => {
+      runtime.useEffect(() => localeSubscribe(() => setLocaleTick((n) => n + 1)), [localeSubscribe])
+      runtime.useEffect(() => {
         if (!edit.on) return undefined
         let alive = true
         void store.loadPackFiles().then((files) => {
@@ -1574,8 +1597,8 @@
         }
       }, [edit.on, store])
       // ---- 截图：只截房间，左上角叠关键测试数据，存到本地 test/shots（不进仓库）----
-      const [shotBusy, setShotBusy] = useState(false)
-      const [shotTip, setShotTip] = useState('')
+      const [shotBusy, setShotBusy] = runtime.useState(false)
+      const [shotTip, setShotTip] = runtime.useState('')
       const captureShot = async () => {
         try {
           const svg = typeof document !== 'undefined' ? document.querySelector('svg.fh-scene') : null
@@ -1594,7 +1617,7 @@
             `${map} · ${clockNow.dateText} ${clockNow.clock} · ${t(`season.${world.season || 'autumn'}`)} ${t(`period.${clockNow.period || 'day'}`)} · ${world.temperature ?? '?'}°C`,
             `行为 ${behaviorLabel} · 精力 ${Math.round(character.energy || 0)} · 饱腹 ${Math.round(character.satiety || 0)} · 心情 ${Math.round(character.mood || 0)}`,
             `家具 ${(furnitureRef.value || []).length} · 缩放 ${String(zoom)} · pack ${(meta.pack && meta.pack.version) || '?'}`,
-            `client ${BUILD_REV} · host ${meta.hostRev || '?'}`,
+            `client ${runtime.BUILD_REV} · host ${meta.hostRev || '?'}`,
           ]
           if (typeof window !== 'undefined') {
             window.__fhShot = captureShot
@@ -1658,7 +1681,7 @@
       const t = translate
       const clock = timeSnapshot(new Date(snapshot.now || now), localeRef.value)
 
-      const actions = useMemo(() => ({
+      const actions = runtime.useMemo(() => ({
         interact: (target, furnitureId) => store.interact(target, furnitureId),
         gotoScene: (id) => {
           if (typeof store.gotoScene === 'function') void store.gotoScene(id)
@@ -1696,7 +1719,7 @@
         })
       }
 
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (!edit.on) return undefined
         const onKey = (event) => {
           const target = event.target
@@ -1764,7 +1787,7 @@
         if (typeof event.stopPropagation === 'function') event.stopPropagation()
       }
 
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (!resizing) return undefined
         const onMove = (event) => {
           const drag = resizeRef.current
@@ -1810,7 +1833,7 @@
         if (typeof event.preventDefault === 'function') event.preventDefault()
       }
 
-      useEffect(() => {
+      runtime.useEffect(() => {
         if (!dragging) return undefined
         const onMove = (event) => {
           const drag = dragRef.current

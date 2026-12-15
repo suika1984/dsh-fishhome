@@ -74,7 +74,7 @@ function sourceRev() {
 
 {
   const onDiskRawRaw = existsSync(path.join(ROOT, 'client.js')) ? readFileSync(path.join(ROOT, 'client.js'), 'utf8') : ''
-  const diskRev = (onDiskRawRaw.match(/const BUILD_REV = ['"]([0-9a-f]{8})['"]/) || [])[1]
+  const diskRev = (onDiskRawRaw.match(/build-rev: ([0-9a-f]{8})/) || [])[1]
   let want = ''
   try { want = sourceRev() } catch (error) { fail('构建', `计算源码版本失败：${error.message}`) }
   if (!diskRev || !want || diskRev !== want) fail('构建', 'client.js 与 src/ 不一致，跑一下 node build.mjs')

@@ -1839,6 +1839,1481 @@
 }
 `;
 
+  // src/model.js
+  var model_exports = {};
+  __export(model_exports, {
+    ALARM_HOUR: () => ALARM_HOUR,
+    ANIM_TAGS: () => ANIM_TAGS,
+    BEHAVIORS: () => BEHAVIORS,
+    BEHAVIOR_BY_ID: () => BEHAVIOR_BY_ID,
+    DEFAULT_EVENTS: () => DEFAULT_EVENTS,
+    DEFAULT_PROPS: () => DEFAULT_PROPS,
+    EVENT_CARRY: () => EVENT_CARRY,
+    FACTOR_VOCAB: () => FACTOR_VOCAB,
+    HOME_MIGRATIONS: () => HOME_MIGRATIONS,
+    LOG_DEDUPE_DEFAULT: () => LOG_DEDUPE_DEFAULT,
+    LOG_DEDUPE_MS: () => LOG_DEDUPE_MS,
+    LOG_WINDOWS: () => LOG_WINDOWS,
+    NEW_MOON_AT: () => NEW_MOON_AT,
+    OFFLINE_FAST_MS: () => OFFLINE_FAST_MS,
+    OFFLINE_LOG_ALWAYS: () => OFFLINE_LOG_ALWAYS,
+    OFFLINE_LOG_MIN_GAP_MS: () => OFFLINE_LOG_MIN_GAP_MS,
+    SEASONS: () => SEASONS,
+    SPOTS: () => SPOTS,
+    SWING_PHASE_OFFSET: () => SWING_PHASE_OFFSET,
+    SWING_SEAT_DELAY_MS: () => SWING_SEAT_DELAY_MS,
+    SYNODIC_DAYS: () => SYNODIC_DAYS,
+    WEATHER_IDS: () => WEATHER_IDS,
+    WEATHER_TABLE: () => WEATHER_TABLE,
+    WEEKDAYS_EN: () => WEEKDAYS_EN,
+    WEEKDAYS_ZH: () => WEEKDAYS_ZH,
+    WEIGHT_VOCAB: () => WEIGHT_VOCAB,
+    activityRef: () => activityRef,
+    activityWeightMul: () => activityWeightMul,
+    alarmTargetHour: () => alarmTargetHour,
+    applyEvents: () => applyEvents,
+    behaviorByKey: () => behaviorByKey,
+    behaviorKey: () => behaviorKey,
+    behaviorKind: () => behaviorKind,
+    behaviorWeight: () => behaviorWeight,
+    blendIndoorTemp: () => blendIndoorTemp,
+    buildAnimationView: () => buildAnimationView,
+    clamp01: () => clamp01,
+    clampCharacter: () => clampCharacter,
+    clampNumber: () => clampNumber,
+    compositePhaseTables: () => compositePhaseTables,
+    createHome: () => createHome,
+    currentWeather: () => currentWeather,
+    daylight: () => daylight,
+    defaultBehavior: () => defaultBehavior,
+    enterBehavior: () => enterBehavior,
+    eventIdMatches: () => eventIdMatches,
+    fillText: () => fillText,
+    findAnimation: () => findAnimation,
+    finiteOr: () => finiteOr,
+    frameIndexAt: () => frameIndexAt,
+    hungerUrgeOf: () => hungerUrgeOf,
+    indoorTemperature: () => indoorTemperature,
+    isSleepingBehavior: () => isSleepingBehavior,
+    legacyWeight: () => legacyWeight,
+    matchReply: () => matchReply,
+    mealSlotOf: () => mealSlotOf,
+    migrateHome: () => migrateHome,
+    moonLitPath: () => moonLitPath,
+    moonPhase: () => moonPhase,
+    moonPhaseKey: () => moonPhaseKey,
+    normalizeActivity: () => normalizeActivity,
+    normalizeEvent: () => normalizeEvent,
+    normalizeHome: () => normalizeHome,
+    normalizeReplies: () => normalizeReplies,
+    normalizeRequest: () => normalizeRequest,
+    normalizeSay: () => normalizeSay,
+    outdoorComfortOf: () => outdoorComfortOf,
+    outdoorTempOf: () => outdoorTempOf,
+    pad2: () => pad2,
+    periodOf: () => periodOf,
+    pickBehavior: () => pickBehavior,
+    pickDuration: () => pickDuration,
+    pickSay: () => pickSay,
+    pushLog: () => pushLog,
+    refusalText: () => refusalText,
+    replaceEvents: () => replaceEvents,
+    requestAccepted: () => requestAccepted,
+    runtimeState: () => runtimeState,
+    seasonOf: () => seasonOf,
+    setActivity: () => setActivity,
+    sleepGate: () => sleepGate,
+    sleepiness: () => sleepiness,
+    stepHome: () => stepHome,
+    swingPhaseOf: () => swingPhaseOf,
+    swingState: () => swingState,
+    timeSnapshot: () => timeSnapshot,
+    weatherCodeToId: () => weatherCodeToId,
+    weatherOf: () => weatherOf,
+    weightFromData: () => weightFromData
+  });
+  var { PANEL_ID: PANEL_ID2, NS: NS2, ROUTE: ROUTE2, MODEL_VERSION: MODEL_VERSION2, LS_KEY: LS_KEY2, TICK_MS: TICK_MS2, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS2, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS2, OFFLINE_CAP_MS: OFFLINE_CAP_MS2, OFFLINE_STEP_MS: OFFLINE_STEP_MS2, MAX_LOG: MAX_LOG2, TIRED_ENERGY: TIRED_ENERGY2, SLEEP_ROOM: SLEEP_ROOM2, SESSION_FLAP_MS: SESSION_FLAP_MS2, WORK_NUDGE_MS: WORK_NUDGE_MS2, USER_PRIORITY_MS: USER_PRIORITY_MS2, NOTE_MARK: NOTE_MARK2 } = env_exports;
+  var { ZH: ZH2, EN: EN2, localeRef: localeRef2, isZhLocale: isZhLocale2, readLocaleId: readLocaleId2, makeTranslate: makeTranslate2 } = locale_exports;
+  function clampNumber(value, min, max, fallback) {
+    const n = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+  function clamp01(value) {
+    return Math.min(1, Math.max(0, value));
+  }
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+  var SEASONS = ["spring", "summer", "autumn", "winter"];
+  function seasonOf(date) {
+    const month = date.getMonth();
+    if (month >= 2 && month <= 4) return "spring";
+    if (month >= 5 && month <= 7) return "summer";
+    if (month >= 8 && month <= 10) return "autumn";
+    return "winter";
+  }
+  function periodOf(hour) {
+    if (hour < 5) return "deepNight";
+    if (hour < 7) return "dawn";
+    if (hour < 11) return "morning";
+    if (hour < 13) return "noon";
+    if (hour < 17) return "afternoon";
+    if (hour < 20) return "evening";
+    return "night";
+  }
+  var WEATHER_TABLE = {
+    spring: [["clear", 5], ["overcast", 3], ["drizzle", 2], ["rain", 1]],
+    summer: [["clear", 6], ["overcast", 2], ["drizzle", 1], ["rain", 1]],
+    autumn: [["clear", 5], ["overcast", 3], ["drizzle", 1], ["rain", 1]],
+    winter: [["clear", 4], ["overcast", 3], ["snow", 2], ["rain", 1]]
+  };
+  var WEATHER_IDS = ["clear", "overcast", "drizzle", "rain", "snow"];
+  function weatherOf(nowMs, season) {
+    const date = new Date(Number.isFinite(nowMs) ? nowMs : Date.now());
+    const table = WEATHER_TABLE[season] || WEATHER_TABLE.spring;
+    const start = new Date(date.getFullYear(), 0, 0);
+    const dayIndex = Math.floor((date.getTime() - start.getTime()) / 864e5);
+    const total = table.reduce((sum, entry) => sum + entry[1], 0);
+    let pick = Math.abs(dayIndex * 31 + date.getFullYear() * 7) % total;
+    for (const [id, weight] of table) {
+      if (pick < weight) return id;
+      pick -= weight;
+    }
+    return "clear";
+  }
+  function currentWeather(home) {
+    const props = home && home.world && home.world.props || {};
+    const code = Number(props.liveWeatherCode);
+    const at = Number(props.liveWeatherAt);
+    if (props.weatherEnabled === true && Number.isFinite(code) && Number.isFinite(at) && at > 0) {
+      const snow = Number(props.liveSnow);
+      if (Number.isFinite(snow) && snow > 0) return "snow";
+      return weatherCodeToId(code);
+    }
+    return home && home.world && home.world.weather || "clear";
+  }
+  function weatherCodeToId(code) {
+    const value = Number(code);
+    if (!Number.isFinite(value)) return "clear";
+    if (value === 0 || value === 1) return "clear";
+    if (value === 2 || value === 3 || value === 45 || value === 48) return "overcast";
+    if (value >= 51 && value <= 57) return "drizzle";
+    if (value >= 61 && value <= 67 || value >= 80 && value <= 82) return "rain";
+    if (value >= 71 && value <= 77 || value === 85 || value === 86) return "snow";
+    if (value >= 95) return "rain";
+    return "overcast";
+  }
+  function blendIndoorTemp(outdoor, season) {
+    const base = indoorTemperature(season);
+    if (outdoor === null || outdoor === void 0 || outdoor === "") return base;
+    const value = Number(outdoor);
+    if (!Number.isFinite(value)) return base;
+    const mixed = base * 0.7 + value * 0.3;
+    return Math.round(Math.min(30, Math.max(16, mixed)));
+  }
+  var SWING_PHASE_OFFSET = 0;
+  var SWING_SEAT_DELAY_MS = 1100;
+  var swingState = { frameIndex: -1 };
+  var runtimeState = { offlineSettling: false };
+  var OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1e3;
+  var OFFLINE_LOG_ALWAYS = /* @__PURE__ */ new Set([
+    "sleep",
+    "wake",
+    "nap",
+    "eat",
+    "meal",
+    "snack",
+    "boot",
+    "offline",
+    "noteQueued",
+    "noteReply",
+    "noteDelivered",
+    "agentReply",
+    "sessionStart",
+    "sessionEnd",
+    "sessionError",
+    "hungryWake"
+  ]);
+  var OFFLINE_FAST_MS = 60 * 60 * 1e3;
+  var compositePhaseTables = /* @__PURE__ */ Object.create(null);
+  swingState.phaseTable = ["front", "center", "back", "center"];
+  swingState.frameDurations = [1e3, 1e3, 1e3, 1e3];
+  function frameIndexAt(elapsedMs, durations) {
+    const list = Array.isArray(durations) && durations.length > 0 ? durations : [1e3, 1e3, 1e3, 1e3];
+    const total = list.reduce((sum, ms) => sum + (Number(ms) > 0 ? Number(ms) : 1e3), 0);
+    let t = total > 0 ? (elapsedMs % total + total) % total : 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const ms = Number(list[i]) > 0 ? Number(list[i]) : 1e3;
+      if (t < ms) return i;
+      t -= ms;
+    }
+    return list.length - 1;
+  }
+  function swingPhaseOf(home, nowMs) {
+    const character = home && home.character;
+    const cur = character ? behaviorByKey(character.behaviorId, home && home.world && home.world.map) : null;
+    if (!character || !cur || cur.composite !== true) return "center";
+    const since = Number(character.since);
+    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    if (!Number.isFinite(since) || now < since) return "empty";
+    const seatDelay = Number(cur.compositeDelayMs) > 0 ? Number(cur.compositeDelayMs) : SWING_SEAT_DELAY_MS;
+    if (now - since < seatDelay) return "empty";
+    const reg = compositePhaseTables[behaviorKey(cur)] || compositePhaseTables[cur.anim || cur.id] || null;
+    const table = reg && reg.table && reg.table.length > 0 ? reg.table : swingState.phaseTable.length > 0 ? swingState.phaseTable : ["center", "front", "center", "back", "center"];
+    const durations = reg && reg.durations && reg.durations.length > 0 ? reg.durations : swingState.frameDurations;
+    const index = frameIndexAt(now - since, durations) + SWING_PHASE_OFFSET;
+    const at = (index % table.length + table.length) % table.length;
+    return table[at] || "center";
+  }
+  var SYNODIC_DAYS = 29.530588853;
+  var NEW_MOON_AT = Date.UTC(2e3, 0, 6, 18, 14);
+  function moonPhase(nowMs) {
+    const ms = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const days = (ms - NEW_MOON_AT) / 864e5;
+    let phase = days % SYNODIC_DAYS / SYNODIC_DAYS;
+    if (phase < 0) phase += 1;
+    const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+    return { phase, illumination, waxing: phase < 0.5 };
+  }
+  function moonPhaseKey(info) {
+    const p = info && typeof info.phase === "number" ? info.phase : 0;
+    const names = ["new", "waxingCrescent", "firstQuarter", "waxingGibbous", "full", "waningGibbous", "lastQuarter", "waningCrescent"];
+    return names[Math.round(p * 8) % 8];
+  }
+  function moonLitPath(cx, cy, r, info) {
+    const N = 48;
+    const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase));
+    const side = info.waxing ? 1 : -1;
+    const bulge = info.illumination < 0.5 ? 1 : -1;
+    const points = [];
+    for (let i = 0; i <= N; i += 1) {
+      const t = -Math.PI / 2 + Math.PI * i / N;
+      points.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
+    }
+    for (let i = N; i >= 0; i -= 1) {
+      const t = -Math.PI / 2 + Math.PI * i / N;
+      const dy = Math.sin(t);
+      points.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
+    }
+    return `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
+  }
+  function daylight(hour) {
+    const x = (hour - 6) / 12;
+    if (x <= 0 || x >= 1) return 0;
+    return Math.sin(Math.PI * x);
+  }
+  function sleepiness(hour) {
+    const h = (hour % 24 + 24) % 24;
+    if (h < 5) return 1;
+    if (h < 7) return 0.55 - (h - 5) * 0.15;
+    if (h < 21) return 0.08;
+    if (h < 23) return 0.35 + (h - 21) * 0.2;
+    return 0.95;
+  }
+  var WEEKDAYS_ZH = ["\u65E5", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
+  var WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function timeSnapshot(date, locale) {
+    const zh = isZhLocale2(locale);
+    const hour = date.getHours();
+    const minute = date.getMinutes();
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    return {
+      season: seasonOf(date),
+      period: periodOf(hour),
+      mealSlot: mealSlotOf(hour),
+      hour,
+      minute,
+      clock: `${pad2(hour)}:${pad2(minute)}`,
+      dateText: zh ? `${month} \u6708 ${day} \u65E5 \xB7 \u5468${WEEKDAYS_ZH[date.getDay()]}` : `${month}/${day} \xB7 ${WEEKDAYS_EN[date.getDay()]}`,
+      daylight: daylight(hour + minute / 60),
+      // 月相：满月 > 0.9，用来压住「睡不着」这类权重
+      // 用传入的时间算月相（以前用 Date.now()，导致同一时刻的测试/回放结果随真实日期变化）
+      moon: moonPhase(date.getTime()).illumination,
+      weather: weatherOf(date.getTime(), seasonOf(date)),
+      sleepiness: sleepiness(hour + minute / 60)
+    };
+  }
+  function indoorTemperature(season) {
+    if (season === "summer") return 27;
+    if (season === "winter") return 18;
+    if (season === "spring") return 22;
+    return 21;
+  }
+  var DEFAULT_EVENTS = [
+    {
+      id: "idle",
+      spot: "center",
+      anim: "idle",
+      duration: [60, 140],
+      log: null,
+      onTick: { mood: 3e-3 }
+    },
+    {
+      id: "read",
+      spot: "bookshelf",
+      anim: "read",
+      duration: [180, 360],
+      log: "read",
+      cooldown: 240,
+      onTick: { mood: 0.01, energy: -3e-3 }
+    },
+    {
+      id: "work",
+      spot: "desk",
+      anim: "work",
+      duration: [240, 480],
+      log: "work",
+      cooldown: 180,
+      onTick: { mood: 2e-3, energy: -5e-3 }
+    },
+    {
+      id: "window",
+      spot: "window",
+      anim: "idle",
+      duration: [90, 180],
+      log: "window",
+      cooldown: 200,
+      onTick: { mood: 0.012 }
+    },
+    {
+      id: "play",
+      spot: "rug",
+      anim: "play",
+      duration: [60, 120],
+      log: "play",
+      cooldown: 300,
+      onTick: { mood: 0.035, energy: -0.02, satiety: -8e-3 }
+    },
+    {
+      id: "stretch",
+      spot: "center",
+      anim: "stretch",
+      duration: [14, 22],
+      log: null,
+      cooldown: 420,
+      onTick: { mood: 0.02, energy: 0.3 }
+    },
+    {
+      id: "snack",
+      spot: "desk",
+      anim: "idle",
+      duration: [30, 50],
+      log: "snack",
+      cooldown: 600,
+      onTick: { mood: 0.02, satiety: 0.9 }
+    },
+    {
+      id: "nap",
+      spot: "bed",
+      anim: "sleep",
+      duration: [900, 1500],
+      log: "nap",
+      cooldown: 900,
+      onTick: { energy: 0.02, satiety: -1e-3 }
+    },
+    {
+      id: "sleep",
+      spot: "bed",
+      anim: "sleep",
+      duration: [3600, 5400],
+      log: "sleep",
+      cooldown: 0,
+      onTick: { energy: 6e-3, satiety: -15e-4 }
+    }
+  ];
+  var BEHAVIORS = [];
+  var BEHAVIOR_BY_ID = /* @__PURE__ */ Object.create(null);
+  function mealSlotOf(hour) {
+    const h = Number(hour);
+    if (!Number.isFinite(h)) return null;
+    if (h >= 7 && h < 9) return "breakfast";
+    if (h >= 11 && h < 13.5) return "lunch";
+    if (h >= 17 && h < 19.5) return "dinner";
+    return null;
+  }
+  var WEIGHT_VOCAB = {
+    morning: (c, clock) => clock.hour > 6 && clock.hour < 10,
+    workHours: (c, clock) => clock.hour > 8 && clock.hour < 22,
+    evening: (c, clock) => clock.hour > 14 && clock.hour < 23,
+    night: (c, clock) => clock.period === "night" || clock.period === "deepNight",
+    fullMoon: (c, clock) => (clock.moon || 0) > 0.9 && (clock.period === "night" || clock.period === "deepNight"),
+    daylight: (c, clock) => clock.daylight > 0.22,
+    lampOn: (c, clock, props) => props.deskLamp === true,
+    curtainClosed: (c, clock, props) => props.curtainOpen !== true,
+    noLight: (c, clock, props) => !(props.deskLamp === true || clock.daylight > 0.3),
+    hungry: (c) => c.satiety < 45,
+    starving: (c) => c.satiety < 22,
+    starvingHard: (c) => c.satiety < 15,
+    breakfast: (c, clock) => mealSlotOf(clock.hour) === "breakfast",
+    lunch: (c, clock) => mealSlotOf(clock.hour) === "lunch",
+    dinner: (c, clock) => mealSlotOf(clock.hour) === "dinner",
+    // 饭点：早 7~9、午 11~13:30、晚 17~19:30
+    mealWindow: (c, clock) => {
+      const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
+      return h >= 7 && h < 9 || h >= 11 && h < 13.5 || h >= 17 && h < 19.5;
+    },
+    // 非饭点 + 有点饿（饱腹 40~62）→ 适合吃零食，别硬等到饭点
+    offMealPeckish: (c, clock) => {
+      const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
+      const inWindow = h >= 7 && h < 9 || h >= 11 && h < 13.5 || h >= 17 && h < 19.5;
+      return !inWindow && c.satiety >= 35 && c.satiety < 62;
+    },
+    // 饭点 + 七八分饱 → 也优先去吃（不用饿到很低）
+    mealWindowPeckish: (c, clock) => {
+      const h = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
+      const inWindow = h >= 7 && h < 9 || h >= 11 && h < 13.5 || h >= 17 && h < 19.5;
+      return inWindow && c.satiety < 85;
+    },
+    moodLow: (c) => c.mood < 60,
+    moodVeryLow: (c) => c.mood < 55,
+    energyLow: (c) => c.energy < 55,
+    energyUnder35: (c) => c.energy < 35,
+    energyVeryLow: (c) => c.energy < 22,
+    energyHigh: (c) => c.energy > 72,
+    // ---- 室外活动：天气 + 温度 ----
+    rainy: (c, clock) => clock.weather === "drizzle" || clock.weather === "rain",
+    snowy: (c, clock) => clock.weather === "snow",
+    cloudy: (c, clock) => clock.weather === "overcast",
+    // 温度适宜且不下雨。晴天时「怕冷」放宽、「怕热」收紧：
+    //   晴天：16~24° 算舒服，<6 或 >26 就不适合出门
+    //   非晴天：18~26° 算舒服，<10 或 >30 才不适合
+    outdoorNice: (c, clock, props) => {
+      const temp = outdoorTempOf(props, clock);
+      const wet = clock.weather === "drizzle" || clock.weather === "rain" || clock.weather === "snow";
+      const sunny = clock.weather === "clear";
+      const low = sunny ? 16 : 18;
+      const high = sunny ? 24 : 26;
+      return !wet && temp >= low && temp <= high;
+    },
+    // 太冷 / 太热 / 下雨（雪单独算：白天可玩雪，晚上太冷）
+    outdoorPoor: (c, clock, props) => {
+      const temp = outdoorTempOf(props, clock);
+      const wet = clock.weather === "drizzle" || clock.weather === "rain";
+      const sunny = clock.weather === "clear";
+      const coldLimit = sunny ? 6 : 10;
+      const hotLimit = sunny ? 26 : 30;
+      return wet || temp < coldLimit || temp > hotLimit;
+    },
+    // 下雪的白天：可以出去玩雪
+    snowDay: (c, clock) => clock.weather === "snow" && (clock.daylight || 0) > 0.25,
+    // 下雪的夜晚：不适合出门
+    snowNight: (c, clock) => clock.weather === "snow" && (clock.daylight || 0) <= 0.25
+  };
+  function outdoorTempOf(props, clock) {
+    const live = props && props.weatherEnabled === true ? Number(props.liveWeatherTemp) : NaN;
+    if (Number.isFinite(live)) return live;
+    return Number.isFinite(clock && clock.temperature) ? Number(clock.temperature) : 20;
+  }
+  function outdoorComfortOf(character, clock, props) {
+    const temp = outdoorTempOf(props, clock);
+    const sunny = clock.weather === "clear";
+    const center = sunny ? 20 : 22;
+    let value = Math.pow(0.94, Math.abs(temp - center));
+    const day = (clock.daylight || 0) > 0.25;
+    const weatherMul = clock.weather === "clear" ? 1.15 : clock.weather === "overcast" ? 0.95 : clock.weather === "drizzle" ? 0.5 : clock.weather === "rain" ? 0.3 : clock.weather === "snow" ? day ? 0.85 : 0.45 : 1;
+    value *= weatherMul;
+    return Math.min(1.6, Math.max(0.12, value));
+  }
+  function hungerUrgeOf(character) {
+    const satiety = Number(character && character.satiety);
+    if (!Number.isFinite(satiety)) return 1;
+    const lack = Math.max(0, (70 - satiety) / 70);
+    return 1 + Math.pow(lack, 1.5) * 3;
+  }
+  var FACTOR_VOCAB = {
+    outdoorComfort: outdoorComfortOf,
+    hungerUrge: hungerUrgeOf
+  };
+  var SPOTS = {
+    center: { fx: 5.2, fy: 9.4, scale: 1 },
+    desk: { fx: 1.6, fy: 8, scale: 0.96 },
+    window: { fx: 3.4, fy: 5, scale: 0.94 },
+    bookshelf: { fx: 2.6, fy: 10.8, scale: 0.94 },
+    bed: { fx: 4.4, fy: 8, scale: 0.98 },
+    rug: { fx: 4.6, fy: 10.6, scale: 1 }
+  };
+  var DEFAULT_PROPS = {
+    deskLamp: false,
+    // 花园：冬天是否积雪（切换 garden-winter / garden-winter-nosnow 两张图）
+    gardenSnow: true,
+    // 花园茶座的小夜灯
+    teaLamp: false,
+    // 实时天气的附加量：云量 %、降雪 mm
+    liveCloud: 0,
+    liveSnow: 0,
+    // 花园茶座的遮阳伞（true=打开）
+    teaUmbrella: true,
+    // 真实天气（Open-Meteo）：开关 + 位置 + 最近一次结果
+    weatherEnabled: false,
+    weatherPlace: "",
+    weatherLat: 0,
+    weatherLon: 0,
+    liveWeatherTemp: null,
+    liveWeatherCode: null,
+    liveWeatherAt: 0,
+    bedLamp: false,
+    livingLamp: false,
+    curtainOpen: true,
+    // 双层窗帘：蓝帘在外、白纱在内，各自可以单独拉上
+    curtainBlueClosed: false,
+    curtainWhiteClosed: false,
+    // 电视开着（点电视切换；看 TV 事件期间也算开着）
+    tvOn: false,
+    whaleOnBed: true
+  };
+  var ALARM_HOUR = { weekday: 7 };
+  function alarmTargetHour(now) {
+    const d = new Date(now);
+    const day = d.getDay();
+    return day === 0 || day === 6 ? null : ALARM_HOUR.weekday;
+  }
+  function behaviorKind(idOrDef) {
+    const def = typeof idOrDef === "string" ? BEHAVIOR_BY_ID[idOrDef] : idOrDef;
+    if (def && typeof def.base === "string" && def.base !== "") return def.base;
+    const id = typeof idOrDef === "string" ? idOrDef : idOrDef && idOrDef.id || "";
+    return String(id).replace(/_(bedroom|living|garden)$/, "");
+  }
+  function behaviorKey(def) {
+    if (!def) return "";
+    const room = def.room || def.map || "";
+    return room ? `${room}:${def.id}` : String(def.id || "");
+  }
+  function behaviorByKey(key, room) {
+    const k = String(key || "");
+    if (BEHAVIOR_BY_ID[k]) return BEHAVIOR_BY_ID[k];
+    if (room && BEHAVIOR_BY_ID[`${room}:${k}`]) return BEHAVIOR_BY_ID[`${room}:${k}`];
+    return BEHAVIORS.find((b) => b.id === k) || null;
+  }
+  function defaultBehavior(room) {
+    if (room) {
+      const idle = BEHAVIORS.find((b) => b.base === "idle" && (b.room || b.map) === room);
+      if (idle) return idle;
+    }
+    return BEHAVIOR_BY_ID.idle || BEHAVIORS.find((b) => b.base === "idle") || BEHAVIORS[0] || null;
+  }
+  function eventIdMatches(base, id) {
+    return behaviorKind(id) === String(base || "");
+  }
+  function isSleepingBehavior(behavior) {
+    const id = String(behavior && behavior.id || "");
+    return eventIdMatches("sleep", id) || eventIdMatches("nap", id);
+  }
+  function normalizeEvent(raw) {
+    if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || raw.id === "") return null;
+    const duration = Array.isArray(raw.duration) ? raw.duration.map(Number) : [];
+    const min = Number.isFinite(duration[0]) && duration[0] > 0 ? duration[0] : 60;
+    const max = Number.isFinite(duration[1]) && duration[1] > min ? duration[1] : min;
+    const tick = raw.onTick && typeof raw.onTick === "object" ? raw.onTick : raw.perSecond;
+    const onTick = {};
+    if (tick && typeof tick === "object") {
+      for (const key of ["energy", "satiety", "mood"]) {
+        const value = Number(tick[key]);
+        if (Number.isFinite(value) && value !== 0) onTick[key] = value;
+      }
+    }
+    return {
+      ...raw,
+      id: raw.id,
+      kind: typeof raw.kind === "string" && raw.kind !== "" ? raw.kind : "autonomous",
+      label: raw.label && typeof raw.label === "object" ? raw.label : null,
+      spot: typeof raw.spot === "string" && SPOTS[raw.spot] ? raw.spot : "center",
+      anim: typeof raw.anim === "string" && raw.anim !== "" ? raw.anim : "idle",
+      duration: [min, max],
+      log: typeof raw.log === "string" && raw.log !== "" ? raw.log : null,
+      cooldown: Number.isFinite(Number(raw.cooldown)) ? Number(raw.cooldown) : 0,
+      onTick,
+      weight: raw.weight && typeof raw.weight === "object" ? raw.weight : null,
+      request: normalizeRequest(raw.request),
+      say: normalizeSay(raw.say)
+    };
+  }
+  function normalizeSay(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const lines = Array.isArray(raw.lines) ? raw.lines.filter((line) => line && (typeof line === "string" || typeof line === "object")) : [];
+    if (lines.length === 0) return null;
+    const chance = Number(raw.chance);
+    return { chance: Number.isFinite(chance) ? Math.max(0, Math.min(1, chance)) : 0.4, lines };
+  }
+  function pickSay(event, locale) {
+    const say = event && event.say;
+    if (!say || !Array.isArray(say.lines) || say.lines.length === 0) return "";
+    const line = say.lines[Math.floor(Math.random() * say.lines.length)];
+    if (typeof line === "string") return line;
+    const zh = isZhLocale2(locale);
+    if (zh) return typeof line.zh === "string" ? line.zh : "";
+    return typeof line.en === "string" ? line.en : typeof line.zh === "string" ? line.zh : "";
+  }
+  function normalizeRequest(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const accept = Array.isArray(raw.accept) ? raw.accept.map((key) => String(key)).filter((key) => Object.prototype.hasOwnProperty.call(WEIGHT_VOCAB, key)) : [];
+    const refuseRaw = raw.refuse && typeof raw.refuse === "object" ? raw.refuse : {};
+    const lines = Array.isArray(refuseRaw.lines) ? refuseRaw.lines.filter((line) => line && (typeof line === "string" || typeof line === "object")) : [];
+    return {
+      accept,
+      refuse: {
+        lines,
+        anim: typeof refuseRaw.anim === "string" && refuseRaw.anim !== "" ? refuseRaw.anim : null,
+        mood: Number.isFinite(Number(refuseRaw.mood)) ? Number(refuseRaw.mood) : 0
+      }
+    };
+  }
+  function requestAccepted(event, character, clock, props) {
+    const request = event && event.request;
+    if (!request) return true;
+    if (!Array.isArray(request.accept) || request.accept.length === 0) return true;
+    return request.accept.some((key) => {
+      const check = WEIGHT_VOCAB[key];
+      return typeof check === "function" ? !!check(character, clock, props || {}) : false;
+    });
+  }
+  function refusalText(event, locale) {
+    const request = event && event.request;
+    const lines = request && request.refuse && Array.isArray(request.refuse.lines) ? request.refuse.lines : [];
+    if (lines.length === 0) return "";
+    const zh = isZhLocale2(locale);
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    if (typeof line === "string") return line;
+    if (zh) return typeof line.zh === "string" ? line.zh : "";
+    return typeof line.en === "string" ? line.en : typeof line.zh === "string" ? line.zh : "";
+  }
+  function replaceEvents(list, lookup) {
+    BEHAVIORS.length = 0;
+    for (const key of Object.keys(BEHAVIOR_BY_ID)) delete BEHAVIOR_BY_ID[key];
+    for (const event of list) BEHAVIORS.push(event);
+    for (const event of Array.isArray(lookup) && lookup.length > 0 ? lookup : list) {
+      BEHAVIOR_BY_ID[behaviorKey(event)] = event;
+      if (!event.room && !event.map) BEHAVIOR_BY_ID[event.id] = event;
+    }
+  }
+  var EVENT_CARRY = /* @__PURE__ */ Object.create(null);
+  function applyEvents(list) {
+    const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean);
+    for (const item of clean) EVENT_CARRY[behaviorKey(item)] = item;
+    const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean);
+    const merged = { ...EVENT_CARRY };
+    for (const item of fallback) if (!merged[behaviorKey(item)]) merged[behaviorKey(item)] = item;
+    replaceEvents(clean.length > 0 ? clean : fallback, Object.values(merged));
+    return BEHAVIORS;
+  }
+  applyEvents(null);
+  function legacyWeight(id, character, clock, props) {
+    const hour = clock.hour + clock.minute / 60;
+    const day = clock.daylight;
+    const sleepy = clock.sleepiness;
+    switch (id) {
+      case "idle":
+        return 0.75;
+      case "read":
+        return (hour > 14 && hour < 23 ? 1.45 : 0.75) * (character.mood < 60 ? 1.35 : 1) * (character.energy > 12 ? 1 : 0.2);
+      case "work":
+        return (hour > 8 && hour < 22 ? 1.1 : 0.35) * (props.deskLamp || day > 0.3 ? 1 : 0.6) * (character.energy > 20 ? 1 : 0.2);
+      case "window":
+        return (day > 0.22 ? 1.15 : 0.15) * (props.curtainOpen ? 1.25 : 0.25);
+      case "play":
+        return (character.mood < 55 ? 1.9 : 0.85) * (character.energy > 22 ? 1 : 0.12);
+      case "stretch":
+        return (hour > 6 && hour < 10 ? 1.4 : 0.45) * (character.energy < 72 ? 1 : 0.55);
+      case "snack":
+        return character.satiety < 45 ? 3.6 : 0.12;
+      case "nap":
+        return (character.energy < 55 ? 2.1 : 0.12) * (character.energy < 35 ? 2 : 1);
+      case "sleep": {
+        if (sleepy < 0.25 && character.energy > 30) return 0;
+        if (sleepy >= 0.85) {
+          const tired2 = character.energy < 55 ? 2.2 : 1;
+          return 12 * tired2 * (character.energy >= 96 ? 0.55 : 1);
+        }
+        const tired = character.energy < 55 ? 1 + (55 - character.energy) / 55 * 3 : 1.1;
+        return (0.15 + sleepy * 2.4) * tired;
+      }
+      default:
+        return 0.2;
+    }
+  }
+  function weightFromData(weight, character, clock, props) {
+    let value = Number(weight.base);
+    if (!Number.isFinite(value)) return null;
+    const mods = Array.isArray(weight.mods) ? weight.mods : [];
+    for (const mod of mods) {
+      if (!mod || typeof mod.when !== "string") continue;
+      if (typeof mod.factor === "string") {
+        const factorFn = FACTOR_VOCAB[mod.factor];
+        let factorValue = typeof factorFn === "function" ? Number(factorFn(character, clock, props)) : NaN;
+        const gain = Number(mod.gain);
+        if (Number.isFinite(factorValue) && Number.isFinite(gain) && gain > 0) factorValue = Math.pow(factorValue, gain);
+        if (Number.isFinite(factorValue)) value *= factorValue;
+        continue;
+      }
+      const check = WEIGHT_VOCAB[mod.when];
+      if (!check || !check(character, clock, props)) continue;
+      const mul = Number(mod.mul);
+      if (Number.isFinite(mul)) value *= mul;
+    }
+    return value;
+  }
+  function normalizeReplies(raw) {
+    if (!raw || typeof raw !== "object") return { rules: [], fallback: [] };
+    const pickLines = (value) => Array.isArray(value) ? value.filter((line) => line && (typeof line === "string" || typeof line === "object")).map((line) => typeof line === "string" ? { zh: line, en: line } : line) : [];
+    const rules = (Array.isArray(raw.rules) ? raw.rules : []).filter((rule) => rule && typeof rule === "object").map((rule) => ({
+      contains: (Array.isArray(rule.contains) ? rule.contains : []).filter((word) => typeof word === "string" && word !== ""),
+      behavior: typeof rule.behavior === "string" && rule.behavior !== "" ? rule.behavior : null,
+      say: pickLines(rule.say)
+    }));
+    return { rules, fallback: pickLines(raw.fallback) };
+  }
+  function matchReply(doc, text, locale) {
+    const source = doc && typeof doc === "object" ? doc : { rules: [], fallback: [] };
+    const lower = typeof text === "string" ? text.toLowerCase() : "";
+    const zh = isZhLocale2(locale);
+    const lineOf = (line) => {
+      if (!line) return "";
+      if (typeof line === "string") return line;
+      const picked = zh ? line.zh : line.en;
+      return typeof picked === "string" && picked !== "" ? picked : typeof line.zh === "string" ? line.zh : "";
+    };
+    const choose = (lines) => {
+      if (!Array.isArray(lines) || lines.length === 0) return "";
+      return lineOf(lines[Math.floor(Math.random() * lines.length)]);
+    };
+    if (lower !== "") {
+      for (const rule of Array.isArray(source.rules) ? source.rules : []) {
+        if (!rule || !Array.isArray(rule.contains) || rule.contains.length === 0) continue;
+        if (!rule.contains.some((word) => lower.includes(String(word).toLowerCase()))) continue;
+        const text2 = choose(rule.say) || choose(source.fallback);
+        return { text: text2, behavior: rule.behavior || null };
+      }
+    }
+    return { text: choose(source.fallback), behavior: null };
+  }
+  var activityRef = { current: null };
+  function normalizeActivity(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const counters = raw.counters && typeof raw.counters === "object" ? raw.counters : {};
+    const pick = (key) => Number.isFinite(Number(counters[key])) ? Number(counters[key]) : 0;
+    const recent = Array.isArray(raw.recent) ? raw.recent.filter((item) => item && typeof item === "object" && typeof item.kind === "string").slice(-8).map((item) => ({ at: Number(item.at) || 0, kind: item.kind, detail: typeof item.detail === "string" ? item.detail : "" })) : [];
+    return {
+      running: Number.isFinite(Number(raw.running)) ? Number(raw.running) : 0,
+      sessions: Number.isFinite(Number(raw.sessions)) ? Number(raw.sessions) : 0,
+      counters: { messages: pick("messages"), tools: pick("tools"), errors: pick("errors"), workflows: pick("workflows"), subagents: pick("subagents") },
+      recent,
+      at: Date.now(),
+      idleMs: Number.isFinite(Number(raw.idleMs)) ? Number(raw.idleMs) : -1,
+      // 小屋便条的状态（预览/注入模式、待递张数）
+      notes: raw.notes && typeof raw.notes === "object" ? {
+        mode: raw.notes.mode === "inject" ? "inject" : "preview",
+        pending: Number(raw.notes.pending) || 0,
+        injected: Number(raw.notes.injected) || 0,
+        preview: Number(raw.notes.preview) || 0,
+        canInject: raw.notes.canInject === true,
+        target: typeof raw.notes.target === "string" ? raw.notes.target : "",
+        targetId: typeof raw.notes.targetFull === "string" ? raw.notes.targetFull : "",
+        targetFresh: raw.notes.targetFresh === true,
+        pinned: typeof raw.notes.pinned === "string" ? raw.notes.pinned : "",
+        lastReply: raw.notes.lastReply && typeof raw.notes.lastReply === "object" && typeof raw.notes.lastReply.text === "string" ? { at: Number(raw.notes.lastReply.at) || 0, text: raw.notes.lastReply.text.slice(0, 240) } : null,
+        sessions: Array.isArray(raw.notes.sessions) ? raw.notes.sessions.filter((item) => item && typeof item.id === "string").slice(0, 12).map((item) => ({
+          id: item.id,
+          label: typeof item.label === "string" && item.label !== "" ? item.label : item.id.slice(0, 8),
+          running: item.running === true
+        })) : []
+      } : null
+    };
+  }
+  function setActivity(raw) {
+    activityRef.current = raw === null ? null : normalizeActivity(raw);
+    return activityRef.current;
+  }
+  function sleepGate(behavior, clock, character) {
+    if (!behavior) return 1;
+    if (!isSleepingBehavior(behavior)) return 1;
+    const sleepy = Number(clock && clock.sleepiness) || 0;
+    const energy = Number(character && character.energy) || 0;
+    const hour = Number(clock && clock.hour) || 0;
+    const isNight = hour >= 21 || hour < 6;
+    if (eventIdMatches("sleep", behavior.id || "")) {
+      if (isNight) return 1;
+      if (energy <= 18) return 0.8;
+      return 0.02;
+    }
+    if (isNight) return sleepy >= 0.6 ? 0.5 : 0.2;
+    if (sleepy >= 0.35) return 1;
+    if (energy <= 45) return 0.8;
+    return 0.3;
+  }
+  function activityWeightMul(behaviorId) {
+    const activity = activityRef.current;
+    const running = activity && Number.isFinite(activity.running) ? activity.running : 0;
+    if (running <= 0) return 1;
+    if (eventIdMatches("work", behaviorId || "")) return 1.8 + Math.min(3, running) * 0.9;
+    if (eventIdMatches("read", behaviorId || "")) return 1.35;
+    if (eventIdMatches("idle", behaviorId || "")) return 0.4;
+    if (eventIdMatches("sleep", behaviorId || "") || eventIdMatches("nap", behaviorId || "")) return 0.18;
+    return 1;
+  }
+  function behaviorWeight(behavior, character, clock, props) {
+    if (behavior && behavior.weight) {
+      const fromData = weightFromData(behavior.weight, character, clock, props);
+      if (fromData !== null) return fromData;
+    }
+    return legacyWeight(behavior ? behavior.id : "", character, clock, props);
+  }
+  function pickBehavior(home, clock, props, now) {
+    const character = home.character;
+    const at = Number.isFinite(now) ? now : Date.now();
+    const candidates = [];
+    const here = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
+    for (const behavior of BEHAVIORS) {
+      if (here && typeof behavior.room === "string" && behavior.room !== "" && behavior.room !== here) continue;
+      if (here && BEHAVIORS.some((b) => b !== behavior && b.kind === behaviorKind(behavior) && (b.room || b.map) === here)) continue;
+      const cooldownUntil = character.cooldowns[behavior.id] || 0;
+      const deepNightSleep = eventIdMatches("sleep", behavior.id || "") && clock.sleepiness >= 0.85;
+      if (cooldownUntil > at && !deepNightSleep) continue;
+      let weight = behaviorWeight(behavior, character, clock, props);
+      weight *= activityWeightMul(behavior.id);
+      weight *= sleepGate(behavior, clock, character);
+      if (character.behaviorId === behavior.id) weight *= 0.35;
+      weight *= 0.72 + Math.random() * 0.56;
+      if (weight > 0) candidates.push({ behavior, weight });
+    }
+    if (candidates.length === 0) return defaultBehavior(home.world && home.world.map);
+    let total = 0;
+    for (const candidate of candidates) total += candidate.weight;
+    let roll = Math.random() * total;
+    for (const candidate of candidates) {
+      roll -= candidate.weight;
+      if (roll <= 0) return candidate.behavior;
+    }
+    return candidates[candidates.length - 1].behavior;
+  }
+  function pickDuration(behavior) {
+    const [min, max] = behavior.duration;
+    const base = min + Math.random() * (max - min);
+    const eating = /^(meal|snack|eat)/.test(String(behavior.id || ""));
+    const id = String(behavior.id || "");
+    const isIdle = eventIdMatches("idle", id);
+    const shortcut = eventIdMatches("nap", id);
+    const floorSec = isIdle ? 4 * 60 : 8 * 60;
+    const paced = shortcut ? Math.min(Math.max(base, 10 * 60), 45 * 60) : eating ? Math.max(base * 10, 8 * 60) : isIdle ? Math.min(Math.max(base * 3, floorSec), 8 * 60) : Math.max(base * 6, floorSec);
+    return paced * 1e3;
+  }
+  var LOG_DEDUPE_MS = 20 * 60 * 1e3;
+  var LOG_WINDOWS = {
+    work: 60 * 60 * 1e3,
+    idle: 20 * 60 * 1e3,
+    cook: 40 * 60 * 1e3,
+    watch_tv: 40 * 60 * 1e3,
+    read: 20 * 60 * 1e3,
+    window: 25 * 60 * 1e3,
+    play: 20 * 60 * 1e3,
+    snack: 30 * 60 * 1e3,
+    meal: 45 * 60 * 1e3,
+    dream: 20 * 60 * 60 * 1e3,
+    stretch: 25 * 60 * 1e3,
+    sit: 25 * 60 * 1e3,
+    sofa_play: 30 * 60 * 1e3,
+    // 这几类必须每次都记：睡眠、醒来、便条、会话起停、出错
+    sleep: 0,
+    wake: 0,
+    eat: 0,
+    boot: 0,
+    offline: 0,
+    // 会话起停会随「一轮结束 / 下一轮开始」抖动，5 分钟内只记一条；出错仍每次都记
+    sessionStart: 5 * 60 * 1e3,
+    sessionEnd: 5 * 60 * 1e3,
+    sessionError: 0,
+    noteQueued: 0,
+    noteReply: 0,
+    noteDelivered: 0,
+    agentReply: 0
+  };
+  var LOG_DEDUPE_DEFAULT = 10 * 60 * 1e3;
+  function pushLog(home, at, code, arg) {
+    if (code === "wake") {
+      const sleptEntry = home.log.find((entry) => (entry.code === "sleep" || entry.code === "nap") && at - entry.at >= 0 && at - entry.at <= 12 * 3600 * 1e3);
+      if (!sleptEntry) return;
+      if (at - sleptEntry.at < 30 * 60 * 1e3) return;
+      const lastWake = home.log.find((entry) => entry.code === "wake" && at - entry.at >= 0);
+      if (lastWake && at - lastWake.at < 45 * 60 * 1e3) return;
+    }
+    const forceWrite = runtimeState.offlineSettling && (code === "meal" || code === "alarm");
+    if (!forceWrite && runtimeState.offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
+      if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return;
+    }
+    const window2 = forceWrite ? 0 : LOG_WINDOWS[code] !== void 0 ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT;
+    if (window2 > 0) {
+      for (const entry of home.log) {
+        if (entry.code !== code) {
+          if (at - entry.at >= window2) break;
+          continue;
+        }
+        if (at - entry.at < window2) return;
+        break;
+      }
+    }
+    home.log.unshift({ at, code, arg: arg === void 0 ? null : arg });
+    if (home.log.length > MAX_LOG2) home.log.length = MAX_LOG2;
+  }
+  function enterBehavior(home, behavior, now) {
+    const character = home.character;
+    const prev = home.log && home.log[0];
+    if (prev && prev.end === void 0 && Number.isFinite(prev.at) && now > prev.at) {
+      prev.end = now;
+    }
+    const hourNow = new Date(now).getHours();
+    if (behavior && eventIdMatches("nap", behavior.id || "") && (hourNow >= 22 || hourNow < 6)) {
+      const sleepDef = behaviorByKey("sleep", home.world && home.world.map) || BEHAVIORS.find((b) => b.base === "sleep");
+      if (sleepDef) behavior = sleepDef;
+    } else if (behavior && eventIdMatches("nap", behavior.id || "")) {
+      if (Math.random() < 0.4) {
+        behavior = defaultBehavior(home.world && home.world.map) || behavior;
+      }
+    }
+    const repeat = character.lastEventId === behavior.id && Number.isFinite(character.lastEventAt) && now - character.lastEventAt < LOG_DEDUPE_MS;
+    if (typeof behavior.room === "string" && behavior.room !== "" && home.world && home.world.map !== behavior.room) {
+      home.world.map = behavior.room;
+    }
+    character.behaviorId = behaviorKey(behavior);
+    character.since = now;
+    character.until = now + pickDuration(behavior);
+    if (behavior.log && !repeat) pushLog(home, now, behavior.log, null);
+    character.lastEventId = behavior.id;
+    character.lastEventAt = now;
+    if (behavior.cooldown) character.cooldowns[behavior.id] = now + behavior.cooldown * 1e3;
+  }
+  function createHome(now, characterName) {
+    const behavior = defaultBehavior() || BEHAVIORS[0] || null;
+    const name = characterName || "\u5927\u80A5\u9C7C";
+    return {
+      kind: "fishhome-state",
+      version: MODEL_VERSION2,
+      createdAt: now,
+      updatedAt: now,
+      // 三个可编辑的名字：称呼（别人怎么叫它）、自称（它怎么称自己）、房间名
+      characterName: name,
+      selfName: "\u6211",
+      // 她怎么称呼用户（默认「用户」），可改
+      userName: "\u7528\u6237",
+      roomName: `${name}\u7684\u5C0F\u5C4B`,
+      // 人工指定的便条目标会话（跟着存档走，重启后还能记住）
+      noteTarget: "",
+      world: {
+        season: seasonOf(new Date(now)),
+        period: periodOf(new Date(now).getHours()),
+        temperature: indoorTemperature(seasonOf(new Date(now))),
+        map: "",
+        mapName: "",
+        props: { ...DEFAULT_PROPS }
+      },
+      character: {
+        energy: 72,
+        satiety: 66,
+        mood: 78,
+        behaviorId: behavior.id,
+        since: now,
+        until: now + pickDuration(behavior),
+        cooldowns: {},
+        emote: null,
+        say: null,
+        patCount: 0
+      },
+      log: [
+        { at: now, code: "boot", arg: null }
+      ],
+      stats: { daysLived: 1 }
+    };
+  }
+  function finiteOr(value, fallback) {
+    return Number.isFinite(value) ? value : fallback;
+  }
+  function clampCharacter(character, home) {
+    character.energy = clamp01(finiteOr(character.energy, 72) / 100) * 100;
+    character.satiety = clamp01(finiteOr(character.satiety, 66) / 100) * 100;
+    character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100;
+    character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0;
+    {
+      const map = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
+      const cur = behaviorByKey(character.behaviorId, map);
+      if (cur) {
+        character.behaviorId = behaviorKey(cur);
+      } else {
+        const base = String(character.behaviorId || "").replace(/^.*:/, "").replace(/_(bedroom|living|garden)$/, "");
+        const want = BEHAVIORS.find((b) => (b.base || b.id) === base && (!map || (b.room || b.map) === map));
+        if (want) {
+          character.behaviorId = behaviorKey(want);
+        } else {
+          const keep = eventIdMatches("sleep", character.behaviorId || "") || eventIdMatches("nap", character.behaviorId || "");
+          if (!keep) character.behaviorId = behaviorKey(defaultBehavior(map));
+        }
+      }
+    }
+    if (!Number.isFinite(character.since)) character.since = Date.now();
+    if (!Number.isFinite(character.until)) character.until = character.since + 6e4;
+    if (!character.cooldowns || typeof character.cooldowns !== "object") character.cooldowns = {};
+    if (character.emote && !Number.isFinite(character.emote.until)) character.emote = null;
+    return character;
+  }
+  function fillText(text, home) {
+    if (typeof text !== "string" || text === "") return "";
+    const user = home && home.userName || "\u7528\u6237";
+    const name = home && home.characterName || "";
+    const self = home && home.selfName || "\u6211";
+    return text.replace(/\{user\}/g, user).replace(/\{name\}/g, name).replace(/\{self\}/g, self);
+  }
+  var HOME_MIGRATIONS = {
+    1: (raw) => ({ ...raw, version: 2 })
+  };
+  function migrateHome(raw) {
+    if (!raw || typeof raw !== "object") return raw;
+    let home = raw;
+    let v = Number.isFinite(Number(home.version)) ? Number(home.version) : 1;
+    let guard = 0;
+    while (v < MODEL_VERSION2 && guard < 32) {
+      guard += 1;
+      const step = HOME_MIGRATIONS[v];
+      if (typeof step === "function") home = step(home);
+      v += 1;
+      home = { ...home, version: v };
+    }
+    return home;
+  }
+  function normalizeHome(raw, now, fallbackName) {
+    raw = migrateHome(raw);
+    const home = createHome(now, fallbackName);
+    if (!raw || typeof raw !== "object") return home;
+    home.createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now;
+    home.updatedAt = Number.isFinite(raw.updatedAt) ? raw.updatedAt : now;
+    home.characterName = typeof raw.characterName === "string" && raw.characterName.trim() !== "" ? raw.characterName.trim() : fallbackName || home.characterName;
+    home.selfName = typeof raw.selfName === "string" && raw.selfName.trim() !== "" ? raw.selfName.trim() : home.selfName;
+    home.userName = typeof raw.userName === "string" && raw.userName.trim() !== "" ? raw.userName.trim() : home.userName;
+    home.noteTarget = typeof raw.noteTarget === "string" ? raw.noteTarget : "";
+    home.roomName = typeof raw.roomName === "string" && raw.roomName.trim() !== "" ? raw.roomName.trim() : `${home.characterName}\u7684\u5C0F\u5C4B`;
+    const world = raw.world && typeof raw.world === "object" ? raw.world : {};
+    home.world = {
+      season: SEASONS.includes(world.season) ? world.season : seasonOf(new Date(now)),
+      period: typeof world.period === "string" ? world.period : periodOf(new Date(now).getHours()),
+      temperature: Number.isFinite(world.temperature) ? world.temperature : indoorTemperature(seasonOf(new Date(now))),
+      // 她人现在在哪个场景（和「用户正在看哪个场景」是两回事）
+      map: typeof world.map === "string" && world.map !== "" ? world.map : home.world.map,
+      mapName: typeof world.mapName === "string" && world.mapName !== "" ? world.mapName : home.world.mapName,
+      props: { ...DEFAULT_PROPS, ...world.props && typeof world.props === "object" ? world.props : {} }
+    };
+    if (raw.character && typeof raw.character === "object") {
+      home.character = clampCharacter({ ...home.character, ...raw.character }, home);
+      if (!home.character.emote) home.character.emote = null;
+    }
+    if (Array.isArray(raw.log)) {
+      home.log = raw.log.filter((entry) => entry && typeof entry.code === "string" && Number.isFinite(entry.at)).slice(0, MAX_LOG2);
+    }
+    if (raw.stats && typeof raw.stats === "object") {
+      home.stats = {
+        daysLived: Math.max(1, Math.floor((now - home.createdAt) / 864e5) + 1)
+      };
+    }
+    return home;
+  }
+  function stepHome(home, now, dtOverride) {
+    const previous = home.updatedAt;
+    const gapMs = now - previous;
+    const dt = clampNumber(
+      dtOverride === void 0 ? gapMs / 1e3 : dtOverride,
+      0,
+      Math.max(1, gapMs / 1e3)
+    );
+    if (!Number.isFinite(dt) || dt <= 0) {
+      home.updatedAt = Math.max(previous, now);
+      return home;
+    }
+    const date = new Date(now);
+    const clock = timeSnapshot(date, "zh");
+    home.world.season = clock.season;
+    home.world.period = clock.period;
+    home.world.weather = home.world.weatherOverride || clock.weather;
+    const liveTemp = home.world.props && home.world.props.weatherEnabled === true ? home.world.props.liveWeatherTemp : null;
+    home.world.temperature = blendIndoorTemp(liveTemp, clock.season);
+    const behavior = behaviorByKey(home.character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map);
+    const character = home.character;
+    character.satiety -= 16e-4 * dt;
+    if (!isSleepingBehavior(behavior)) character.energy -= 16e-4 * dt;
+    for (const key of ["energy", "satiety", "mood"]) {
+      const delta = behavior.onTick && behavior.onTick[key];
+      if (typeof delta === "number") character[key] += delta * dt;
+    }
+    character.mood += (60 - character.mood) * 35e-5 * dt;
+    if (character.emote && character.emote.until <= now) character.emote = null;
+    if (!character.emote && !isSleepingBehavior(behavior) && dt > 0 && dt < 120) {
+      const rhythm = eventIdMatches("idle", behavior.id || "") ? 42 : 110;
+      if (Math.random() < dt / rhythm) {
+        character.emote = {
+          tag: Math.random() < 0.65 ? "stretch" : "play",
+          until: now + 1100 + Math.random() * 900
+        };
+      }
+    }
+    if (eventIdMatches("sleep", behavior.id || "") && dt > 0 && dt < 300) {
+      const dreamChance = dt / (36 * 3600);
+      if (Math.random() < dreamChance) {
+        const weatherNow = home.world && home.world.weather;
+        const variant = Number(character.satiety) < 35 ? "hungry" : weatherNow === "rain" || weatherNow === "snow" || weatherNow === "drizzle" ? "weather" : Number(character.mood) < 50 ? "sad" : "sweet";
+        pushLog(home, now, "dream", { variant });
+        character.mood = Math.min(100, (Number(character.mood) || 60) + 2);
+      }
+    }
+    if (eventIdMatches("sleep", behavior.id || "") && now >= character.until) {
+      const d = new Date(now);
+      const weekend = d.getDay() === 0 || d.getDay() === 6;
+      const earliest = weekend ? 8 : 7;
+      if (d.getHours() < earliest) {
+        character.until = now + 30 * 60 * 1e3;
+        clampCharacter(character, home);
+        home.updatedAt = now;
+        return home;
+      }
+    }
+    if (eventIdMatches("sleep", behavior.id || "")) {
+      const hourNow = new Date(now).getHours();
+      const minuteNow = new Date(now).getMinutes();
+      const target = alarmTargetHour(now);
+      if (target !== null) {
+        const dayKey = `${new Date(now).toDateString()}-${target}`;
+        if (character.lastAlarmKey !== dayKey && (hourNow > target || hourNow === target && minuteNow >= 0)) {
+          character.lastAlarmKey = dayKey;
+          character.energy = Math.max(Number(character.energy) || 0, 70);
+          if (Math.random() < 0.7) {
+            pushLog(home, now, "alarm", { snoozed: false });
+            character.cooldowns.sleep = now + 3 * 3600 * 1e3;
+            enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
+          } else {
+            pushLog(home, now, "alarm", { snoozed: true });
+            character.until = Math.min(Number(character.until) || now, now + 30 * 60 * 1e3);
+          }
+        }
+      }
+    }
+    if (eventIdMatches("sleep", behavior.id || "") && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 && new Date(now).getHours() >= 7) {
+      pushLog(home, now, "wake", null);
+      enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
+    }
+    const wakeDate = new Date(now);
+    const wakeHour = wakeDate.getHours();
+    const weekday = wakeDate.getDay();
+    const isWeekend = weekday === 0 || weekday === 6;
+    const hardWakeHour = isWeekend ? 12 : 10;
+    const wakeChance = dt > 0 ? dt / 1800 : 1;
+    const canWake = character.energy >= 98 && clock.sleepiness < 0.5 && wakeHour >= 7;
+    const willWake = canWake && (wakeHour >= hardWakeHour || Math.random() < wakeChance);
+    if (eventIdMatches("sleep", behavior.id || "") && willWake) {
+      character.energy = 100;
+      character.cooldowns.sleep = now + 3 * 3600 * 1e3;
+      pushLog(home, now, "wake", null);
+      enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
+    } else if (eventIdMatches("sleep", behavior.id || "") && character.energy >= 98) {
+      character.energy = 100;
+      character.until = now + 1800 * 1e3;
+    } else if (eventIdMatches("nap", behavior.id || "") && character.energy >= 92) {
+      character.cooldowns.nap = now + 45 * 60 * 1e3;
+      pushLog(home, now, "wake", null);
+      enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
+    } else if (eventIdMatches("sleep", behavior.id || "") && now >= character.until && character.energy < 96 && (clock.sleepiness > 0.35 || character.energy < 58)) {
+      character.until = now + 1800 * 1e3;
+    } else if (now >= character.until) {
+      if ((eventIdMatches("sleep", behavior.id || "") || eventIdMatches("nap", behavior.id || "")) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
+        character.until = now + 30 * 60 * 1e3;
+        clampCharacter(character, home);
+        home.updatedAt = now;
+        return home;
+      }
+      const restoreTo = Number(behavior.restoreSatietyTo);
+      if (Number.isFinite(restoreTo) && restoreTo > 0) {
+        character.satiety = Math.max(character.satiety, Math.min(restoreTo, 100));
+      }
+      enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
+    }
+    clampCharacter(character);
+    home.updatedAt = now;
+    home.stats.daysLived = Math.max(1, Math.floor((now - home.createdAt) / 864e5) + 1);
+    return home;
+  }
+  var ANIM_TAGS = {
+    idle: ["idle"],
+    walk: ["walk", "moving"],
+    read: ["read"],
+    work: ["working", "writing", "typing"],
+    play: ["success", "happy"],
+    stretch: ["greeting", "stretch"],
+    sleep: ["sleep"]
+  };
+  function findAnimation(animations, tag) {
+    const tags = ANIM_TAGS[tag] || [tag];
+    for (const wanted of tags) {
+      const direct = animations.find((anim) => (anim.tags || []).includes(wanted));
+      if (direct) return direct;
+    }
+    for (const wanted of tags) {
+      const byId = animations.find((anim) => typeof anim.id === "string" && anim.id.endsWith(`:${wanted}`));
+      if (byId) return byId;
+    }
+    return null;
+  }
+  function buildAnimationView(animations, assets, tag, cell) {
+    const anim = findAnimation(animations, tag) || findAnimation(animations, "idle") || animations[0];
+    if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) return null;
+    const frames = [];
+    for (const frame of anim.frames) {
+      const asset = assets[frame.asset];
+      if (!asset || typeof asset.path !== "string") continue;
+      const rect = Array.isArray(frame.rect) ? frame.rect : null;
+      const x = rect ? rect[0] : 0;
+      const y = rect ? rect[1] : 0;
+      const w = rect ? rect[2] : asset.width;
+      const hh = rect ? rect[3] : asset.height;
+      if (!(w > 0 && hh > 0)) continue;
+      frames.push({
+        url: `${ROUTE2}/pack/${encodeURIComponent(asset.path)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ""}`,
+        // 帧在精灵图上的裁剪框 + 整张图尺寸，SVG 端用嵌套 viewBox 裁切
+        rect: { x, y, w, h: hh },
+        sheet: { w: asset.width, h: asset.height },
+        ms: clampNumber(frame.durationMs, 60, 6e3, 400),
+        // squash：这一帧把显示高度压掉几个像素（做吃饭/呼吸的小起伏）
+        squash: Number(frame.squash) > 0 ? Number(frame.squash) : 0
+      });
+    }
+    if (frames.length === 0) return null;
+    const first = frames[0];
+    const ownCell = Array.isArray(anim.cell) && anim.cell.length >= 2 ? { width: Number(anim.cell[0]), height: Number(anim.cell[1]) } : null;
+    const useCell = ownCell && ownCell.width > 0 && ownCell.height > 0 ? ownCell : cell;
+    const cellW = useCell && Number(useCell.width) > 0 ? Number(useCell.width) : first.rect.w;
+    const cellH = useCell && Number(useCell.height) > 0 ? Number(useCell.height) : first.rect.h;
+    const bubbleSrc = anim.bubble && typeof anim.bubble.src === "string" ? anim.bubble.src : "";
+    const bubble = bubbleSrc ? {
+      url: `${ROUTE2}/pack/${encodeURIComponent(bubbleSrc)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ""}`,
+      size: Number(anim.bubble.size) > 0 ? Number(anim.bubble.size) : 120,
+      dx: Number.isFinite(Number(anim.bubble.dx)) ? Number(anim.bubble.dx) : 0,
+      dy: Number.isFinite(Number(anim.bubble.dy)) ? Number(anim.bubble.dy) : 0,
+      aspect: Number(anim.bubble.aspect) > 0 ? Number(anim.bubble.aspect) : 0.8
+    } : null;
+    const scale = Number(anim.scale) > 0 ? Number(anim.scale) : 1;
+    return {
+      key: anim.id || tag,
+      frames,
+      cell: { w: cellW, h: cellH },
+      scale,
+      // randomStart：每次出现随机挑一帧（点心就是随机出一种）
+      bubble,
+      randomStart: anim.randomStart === true,
+      // hold：停在当前帧不往下走
+      hold: anim.hold === true,
+      // groupSize：帧按组循环（比如每种食物 2 帧：正常 + 压 5px），
+      // 配合 randomStart 就是「随机出一种食物，然后只在这两帧之间起伏」
+      groupSize: Number(anim.groupSize) > 1 ? Math.round(Number(anim.groupSize)) : 1
+    };
+  }
+
+  // src/model-offline.js
+  var model_offline_exports = {};
+  __export(model_offline_exports, {
+    settleOffline: () => settleOffline,
+    settleOfflineFast: () => settleOfflineFast
+  });
+  var { OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS3, OFFLINE_CAP_MS: OFFLINE_CAP_MS3, OFFLINE_STEP_MS: OFFLINE_STEP_MS3, MAX_LOG: MAX_LOG3 } = env_exports;
+  var { clampNumber: clampNumber2, clamp01: clamp012, pad2: pad22, SEASONS: SEASONS2, seasonOf: seasonOf2, periodOf: periodOf2, WEATHER_TABLE: WEATHER_TABLE2, WEATHER_IDS: WEATHER_IDS2, weatherOf: weatherOf2, currentWeather: currentWeather2, weatherCodeToId: weatherCodeToId2, blendIndoorTemp: blendIndoorTemp2, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET2, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS2, swingState: swingState2, runtimeState: runtimeState2, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS2, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS2, OFFLINE_FAST_MS: OFFLINE_FAST_MS2, compositePhaseTables: compositePhaseTables2, frameIndexAt: frameIndexAt2, swingPhaseOf: swingPhaseOf2, SYNODIC_DAYS: SYNODIC_DAYS2, NEW_MOON_AT: NEW_MOON_AT2, moonPhase: moonPhase2, moonPhaseKey: moonPhaseKey2, moonLitPath: moonLitPath2, daylight: daylight2, sleepiness: sleepiness2, WEEKDAYS_ZH: WEEKDAYS_ZH2, WEEKDAYS_EN: WEEKDAYS_EN2, timeSnapshot: timeSnapshot2, indoorTemperature: indoorTemperature2, DEFAULT_EVENTS: DEFAULT_EVENTS2, BEHAVIORS: BEHAVIORS2, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID2, mealSlotOf: mealSlotOf2, WEIGHT_VOCAB: WEIGHT_VOCAB2, outdoorTempOf: outdoorTempOf2, outdoorComfortOf: outdoorComfortOf2, hungerUrgeOf: hungerUrgeOf2, FACTOR_VOCAB: FACTOR_VOCAB2, SPOTS: SPOTS2, DEFAULT_PROPS: DEFAULT_PROPS2, ALARM_HOUR: ALARM_HOUR2, alarmTargetHour: alarmTargetHour2, behaviorKind: behaviorKind2, behaviorKey: behaviorKey2, behaviorByKey: behaviorByKey2, defaultBehavior: defaultBehavior2, eventIdMatches: eventIdMatches2, isSleepingBehavior: isSleepingBehavior2, normalizeEvent: normalizeEvent2, normalizeSay: normalizeSay2, pickSay: pickSay2, normalizeRequest: normalizeRequest2, requestAccepted: requestAccepted2, refusalText: refusalText2, replaceEvents: replaceEvents2, EVENT_CARRY: EVENT_CARRY2, applyEvents: applyEvents2, legacyWeight: legacyWeight2, weightFromData: weightFromData2, normalizeReplies: normalizeReplies2, matchReply: matchReply2, activityRef: activityRef2, normalizeActivity: normalizeActivity2, setActivity: setActivity2, sleepGate: sleepGate2, activityWeightMul: activityWeightMul2, behaviorWeight: behaviorWeight2, pickBehavior: pickBehavior2, pickDuration: pickDuration2, LOG_DEDUPE_MS: LOG_DEDUPE_MS2, LOG_WINDOWS: LOG_WINDOWS2, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT2, pushLog: pushLog2, enterBehavior: enterBehavior2, createHome: createHome2, finiteOr: finiteOr2, clampCharacter: clampCharacter2, fillText: fillText2, HOME_MIGRATIONS: HOME_MIGRATIONS2, migrateHome: migrateHome2, normalizeHome: normalizeHome2, stepHome: stepHome2, ANIM_TAGS: ANIM_TAGS2, findAnimation: findAnimation2, buildAnimationView: buildAnimationView2 } = model_exports;
+  function settleOfflineFast(home, now, capped) {
+    const c = home.character;
+    const startAt = now - capped;
+    const seconds = capped / 1e3;
+    c.satiety = clampNumber2(Number(c.satiety), 0, 100, 60);
+    let nightMs = 0;
+    let dayMs = 0;
+    const step = 15 * 60 * 1e3;
+    for (let t = startAt; t < now; t += step) {
+      const h = new Date(t).getHours();
+      const span = Math.min(step, now - t);
+      if (h >= 22 || h < 6) nightMs += span;
+      else dayMs += span;
+    }
+    const nightHours = nightMs / 36e5;
+    const dayHours = dayMs / 36e5;
+    c.energy = clampNumber2(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70);
+    c.mood = clampNumber2(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60);
+    let nightHoursCount = 0;
+    for (let t = startAt; t < now; t += 30 * 60 * 1e3) {
+      const hh = new Date(t).getHours();
+      if (hh >= 22 || hh < 6) nightHoursCount += 0.5;
+    }
+    const sleptHours = nightHoursCount;
+    let wakeAt = startAt;
+    if (nightMs > 60 * 60 * 1e3) {
+      let t = startAt;
+      wakeAt = now;
+      while (t < now) {
+        if (new Date(t).getHours() >= 6) {
+          wakeAt = t;
+          break;
+        }
+        t += 15 * 60 * 1e3;
+      }
+    }
+    wakeAt = Math.min(wakeAt, now);
+    const slots = [7, 11, 17];
+    const day = new Date(startAt);
+    day.setHours(0, 0, 0, 0);
+    const mealTimes = [];
+    for (let d = 0; d < 3; d += 1) {
+      for (const hour of slots) {
+        const mealJitter = Math.floor(Math.random() * 55) * 6e4;
+        const at = day.getTime() + d * 864e5 + hour * 36e5 + mealJitter;
+        if (at > startAt && at <= now) mealTimes.push(at);
+      }
+    }
+    mealTimes.sort((a, b2) => a - b2);
+    const logs = [];
+    let cursor = startAt;
+    let meals = 0;
+    for (const at of mealTimes) {
+      c.satiety = clampNumber2(Number(c.satiety) - 16e-4 * ((at - cursor) / 1e3), 0, 100, 60);
+      cursor = at;
+      if (meals >= 3) continue;
+      if (at < wakeAt) {
+        if (Number(c.satiety) >= 8) continue;
+        wakeAt = at;
+      }
+      if (Number(c.satiety) >= 70) continue;
+      c.satiety = Math.min(100, Math.max(Number(c.satiety), 70) + 6);
+      c.mood = Math.min(100, Number(c.mood) + 2);
+      logs.push({ at, end: at + 15 * 60 * 1e3, code: "meal" });
+      meals += 1;
+    }
+    c.satiety = clampNumber2(Number(c.satiety) - 16e-4 * ((now - cursor) / 1e3), 0, 100, 60);
+    let sleepAt = 0;
+    if (sleptHours > 1) {
+      for (let t = startAt; t < now; t += 15 * 60 * 1e3) {
+        const hh = new Date(t).getHours();
+        if (hh >= 22 || hh < 6) {
+          sleepAt = t;
+          break;
+        }
+      }
+      if (sleepAt > 0) {
+        let t2 = sleepAt;
+        while (t2 < now) {
+          const d2 = new Date(t2);
+          const h2 = d2.getHours();
+          if (h2 >= 6 && h2 < 12 && (h2 > 6 || d2.getMinutes() >= 30)) break;
+          t2 += 15 * 60 * 1e3;
+        }
+        wakeAt = Math.min(now, t2);
+      }
+    }
+    const busy = [];
+    if (sleepAt > 0 && wakeAt > sleepAt) busy.push([sleepAt, wakeAt]);
+    for (const entry of logs) {
+      if (entry.code === "meal") busy.push([entry.at, entry.at + 15 * 60 * 1e3]);
+    }
+    const freeSlots = (from, to, minLen) => {
+      const gaps = [];
+      const sorted = busy.filter(([s0, e0]) => e0 > from && s0 < to).sort((a0, b0) => a0[0] - b0[0]);
+      let cursor2 = from;
+      for (const [s0, e0] of sorted) {
+        if (s0 > cursor2) gaps.push([cursor2, Math.min(s0, to)]);
+        cursor2 = Math.max(cursor2, e0);
+        if (cursor2 >= to) break;
+      }
+      if (cursor2 < to) gaps.push([cursor2, to]);
+      return gaps.filter(([s0, e0]) => e0 - s0 >= minLen);
+    };
+    const daily = ["read", "play", "window", "stretch", "tea", "sit", "stargaze"];
+    const pool = BEHAVIORS2.filter((item) => daily.includes(item.id));
+    const awakeFrom = Math.max(wakeAt, startAt);
+    for (let i = 0; i < 3 && pool.length > 0; i += 1) {
+      const act = pool[Math.floor(Math.random() * pool.length)];
+      const gaps = freeSlots(awakeFrom, now, 20 * 60 * 1e3);
+      if (gaps.length === 0) break;
+      const [gs, ge] = gaps[Math.floor(Math.random() * gaps.length)];
+      const dur = (20 + Math.random() * 25) * 60 * 1e3;
+      const start = gs + Math.random() * Math.max(0, ge - gs - dur);
+      busy.push([start, start + dur]);
+      logs.push({ at: start, end: start + dur, code: act.log || act.id });
+    }
+    logs.sort((a, b2) => a.at - b2.at);
+    for (const entry of logs) {
+      pushLog2(home, entry.at, entry.code, null);
+      if (entry.end) {
+        const row = home.log.find((item) => item.code === entry.code && item.at === entry.at);
+        if (row) row.end = entry.end;
+      }
+    }
+    if (sleepAt > 0) {
+      if (!Number.isFinite(wakeAt) || wakeAt <= sleepAt) {
+        wakeAt = Math.min(now, sleepAt + 6 * 3600 * 1e3);
+      }
+      home.log.unshift({ at: Math.max(sleepAt, wakeAt), end: now, code: "wake", arg: null });
+      home.log.unshift({ at: sleepAt, end: Math.max(sleepAt, wakeAt), code: "sleep", arg: null });
+      home.log.sort((a, b2) => b2.at - a.at);
+      if (home.log.length > MAX_LOG3) home.log.length = MAX_LOG3;
+    }
+    const hourNow = new Date(now).getHours();
+    const sleepDef = behaviorByKey2("sleep", home.world && home.world.map) || BEHAVIORS2.find((b) => b.base === "sleep");
+    const idleDef = defaultBehavior2(home.world && home.world.map);
+    const target = (hourNow >= 22 || hourNow < 6) && sleepDef ? sleepDef : idleDef;
+    if (target) {
+      c.behaviorId = behaviorKey2(target);
+      c.since = now;
+      c.until = now + Number(behaviorKind2(target) === "sleep" ? 6 * 36e5 : 20 * 6e4);
+    }
+    clampCharacter2(c, home);
+    return meals;
+  }
+  function settleOffline(home, now) {
+    const gap = now - home.updatedAt;
+    if (!Number.isFinite(gap) || gap < OFFLINE_MIN_GAP_MS3) return false;
+    const capped = Math.min(gap, OFFLINE_CAP_MS3);
+    if (capped > OFFLINE_FAST_MS2) {
+      runtimeState2.offlineSettling = true;
+      settleOfflineFast(home, now, capped);
+      runtimeState2.offlineSettling = false;
+      home.updatedAt = now;
+      pushLog2(home, now, "offline", { minutes: Math.round(capped / 6e4), capped: gap > capped });
+      if (gap >= 2 * 3600 * 1e3) {
+        const hour = new Date(now).getHours();
+        const code = hour >= 5 && hour < 11 ? "backMorning" : hour >= 21 || hour < 5 ? "backNight" : "back";
+        home.character.say = { code, text: null, until: now + 4500 };
+        home.character.emote = { tag: "stretch", until: now + 2600 };
+      }
+      return true;
+    }
+    let cursor = now - capped;
+    let steps = 0;
+    runtimeState2.offlineSettling = true;
+    const eatenSlots = /* @__PURE__ */ new Set();
+    while (cursor < now && steps < 220) {
+      const next = Math.min(now, cursor + OFFLINE_STEP_MS3);
+      stepHome2(home, next, (next - cursor) / 1e3);
+      const when = new Date(next);
+      const slot = mealSlotOf2(when.getHours());
+      if (slot && home.character) {
+        const key = `${when.getFullYear()}-${when.getMonth()}-${when.getDate()}-${slot}`;
+        if (!eatenSlots.has(key) && home.character.satiety < 70) {
+          eatenSlots.add(key);
+          home.character.satiety = Math.min(100, home.character.satiety + 26);
+          home.character.mood = Math.min(100, (home.character.mood || 70) + 2);
+          pushLog2(home, next, "meal", null);
+        }
+      }
+      cursor = next;
+      steps += 1;
+    }
+    runtimeState2.offlineSettling = false;
+    home.updatedAt = now;
+    pushLog2(home, now, "offline", { minutes: Math.round(capped / 6e4), capped: gap > capped });
+    if (gap >= 2 * 3600 * 1e3) {
+      const hour = new Date(now).getHours();
+      const code = hour >= 5 && hour < 11 ? "backMorning" : hour >= 21 || hour < 5 ? "backNight" : "back";
+      home.character.say = { code, text: null, until: now + 4500 };
+      home.character.emote = { tag: "stretch", until: now + 2600 };
+    }
+    return true;
+  }
+
   // .build-entry.js
   window.__ModuleLoader__.load({
     id: "dsh-fishhome",
@@ -1846,1348 +3321,12 @@
       const React = require2("react");
       const h = React.createElement;
       const { useState, useEffect, useRef, useMemo } = React;
-      const { PANEL_ID: PANEL_ID2, NS: NS2, ROUTE: ROUTE2, MODEL_VERSION: MODEL_VERSION2, LS_KEY: LS_KEY2, TICK_MS: TICK_MS2, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS2, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS2, OFFLINE_CAP_MS: OFFLINE_CAP_MS2, OFFLINE_STEP_MS: OFFLINE_STEP_MS2, MAX_LOG: MAX_LOG2, TIRED_ENERGY: TIRED_ENERGY2, SLEEP_ROOM: SLEEP_ROOM2, SESSION_FLAP_MS: SESSION_FLAP_MS2, WORK_NUDGE_MS: WORK_NUDGE_MS2, USER_PRIORITY_MS: USER_PRIORITY_MS2, NOTE_MARK: NOTE_MARK2 } = env_exports;
-      const { ZH: ZH2, EN: EN2, localeRef: localeRef2, isZhLocale: isZhLocale2, readLocaleId: readLocaleId2, makeTranslate: makeTranslate2 } = locale_exports;
+      const { PANEL_ID: PANEL_ID3, NS: NS3, ROUTE: ROUTE3, MODEL_VERSION: MODEL_VERSION3, LS_KEY: LS_KEY3, TICK_MS: TICK_MS3, SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS3, OFFLINE_MIN_GAP_MS: OFFLINE_MIN_GAP_MS4, OFFLINE_CAP_MS: OFFLINE_CAP_MS4, OFFLINE_STEP_MS: OFFLINE_STEP_MS4, MAX_LOG: MAX_LOG4, TIRED_ENERGY: TIRED_ENERGY3, SLEEP_ROOM: SLEEP_ROOM3, SESSION_FLAP_MS: SESSION_FLAP_MS3, WORK_NUDGE_MS: WORK_NUDGE_MS3, USER_PRIORITY_MS: USER_PRIORITY_MS3, NOTE_MARK: NOTE_MARK3 } = env_exports;
+      const { ZH: ZH3, EN: EN3, localeRef: localeRef3, isZhLocale: isZhLocale3, readLocaleId: readLocaleId3, makeTranslate: makeTranslate3 } = locale_exports;
       const { CSS: CSS2 } = styles_exports;
-      const BUILD_REV = "7fd379b6";
-      function clampNumber(value, min, max, fallback) {
-        const n = typeof value === "number" ? value : Number(value);
-        if (!Number.isFinite(n)) return fallback;
-        return Math.min(max, Math.max(min, n));
-      }
-      function clamp01(value) {
-        return Math.min(1, Math.max(0, value));
-      }
-      function pad2(n) {
-        return String(n).padStart(2, "0");
-      }
-      const SEASONS = ["spring", "summer", "autumn", "winter"];
-      function seasonOf(date) {
-        const month = date.getMonth();
-        if (month >= 2 && month <= 4) return "spring";
-        if (month >= 5 && month <= 7) return "summer";
-        if (month >= 8 && month <= 10) return "autumn";
-        return "winter";
-      }
-      function periodOf(hour) {
-        if (hour < 5) return "deepNight";
-        if (hour < 7) return "dawn";
-        if (hour < 11) return "morning";
-        if (hour < 13) return "noon";
-        if (hour < 17) return "afternoon";
-        if (hour < 20) return "evening";
-        return "night";
-      }
-      const WEATHER_TABLE = {
-        spring: [["clear", 5], ["overcast", 3], ["drizzle", 2], ["rain", 1]],
-        summer: [["clear", 6], ["overcast", 2], ["drizzle", 1], ["rain", 1]],
-        autumn: [["clear", 5], ["overcast", 3], ["drizzle", 1], ["rain", 1]],
-        winter: [["clear", 4], ["overcast", 3], ["snow", 2], ["rain", 1]]
-      };
-      const WEATHER_IDS = ["clear", "overcast", "drizzle", "rain", "snow"];
-      function weatherOf(nowMs, season) {
-        const date = new Date(Number.isFinite(nowMs) ? nowMs : Date.now());
-        const table = WEATHER_TABLE[season] || WEATHER_TABLE.spring;
-        const start = new Date(date.getFullYear(), 0, 0);
-        const dayIndex = Math.floor((date.getTime() - start.getTime()) / 864e5);
-        const total = table.reduce((sum, entry) => sum + entry[1], 0);
-        let pick = Math.abs(dayIndex * 31 + date.getFullYear() * 7) % total;
-        for (const [id, weight] of table) {
-          if (pick < weight) return id;
-          pick -= weight;
-        }
-        return "clear";
-      }
-      function currentWeather(home) {
-        const props = home && home.world && home.world.props || {};
-        const code = Number(props.liveWeatherCode);
-        const at = Number(props.liveWeatherAt);
-        if (props.weatherEnabled === true && Number.isFinite(code) && Number.isFinite(at) && at > 0) {
-          const snow = Number(props.liveSnow);
-          if (Number.isFinite(snow) && snow > 0) return "snow";
-          return weatherCodeToId(code);
-        }
-        return home && home.world && home.world.weather || "clear";
-      }
-      function weatherCodeToId(code) {
-        const value = Number(code);
-        if (!Number.isFinite(value)) return "clear";
-        if (value === 0 || value === 1) return "clear";
-        if (value === 2 || value === 3 || value === 45 || value === 48) return "overcast";
-        if (value >= 51 && value <= 57) return "drizzle";
-        if (value >= 61 && value <= 67 || value >= 80 && value <= 82) return "rain";
-        if (value >= 71 && value <= 77 || value === 85 || value === 86) return "snow";
-        if (value >= 95) return "rain";
-        return "overcast";
-      }
-      function blendIndoorTemp(outdoor, season) {
-        const base = indoorTemperature(season);
-        if (outdoor === null || outdoor === void 0 || outdoor === "") return base;
-        const value = Number(outdoor);
-        if (!Number.isFinite(value)) return base;
-        const mixed = base * 0.7 + value * 0.3;
-        return Math.round(Math.min(30, Math.max(16, mixed)));
-      }
-      const SWING_PHASE_OFFSET = 0;
-      const SWING_SEAT_DELAY_MS = 1100;
-      let swingFrameIndex = -1;
-      let swingPhaseTable = ["front", "center", "back", "center"];
-      const compositePhaseTables = /* @__PURE__ */ Object.create(null);
-      let swingFrameDurations = [1e3, 1e3, 1e3, 1e3];
-      function frameIndexAt(elapsedMs, durations) {
-        const list = Array.isArray(durations) && durations.length > 0 ? durations : [1e3, 1e3, 1e3, 1e3];
-        const total = list.reduce((sum, ms) => sum + (Number(ms) > 0 ? Number(ms) : 1e3), 0);
-        let t = total > 0 ? (elapsedMs % total + total) % total : 0;
-        for (let i = 0; i < list.length; i += 1) {
-          const ms = Number(list[i]) > 0 ? Number(list[i]) : 1e3;
-          if (t < ms) return i;
-          t -= ms;
-        }
-        return list.length - 1;
-      }
-      function swingPhaseOf(home, nowMs) {
-        const character = home && home.character;
-        const cur = character ? behaviorByKey(character.behaviorId, home && home.world && home.world.map) : null;
-        if (!character || !cur || cur.composite !== true) return "center";
-        const since = Number(character.since);
-        const now = Number.isFinite(nowMs) ? nowMs : Date.now();
-        if (!Number.isFinite(since) || now < since) return "empty";
-        const seatDelay = Number(cur.compositeDelayMs) > 0 ? Number(cur.compositeDelayMs) : SWING_SEAT_DELAY_MS;
-        if (now - since < seatDelay) return "empty";
-        const reg = compositePhaseTables[behaviorKey(cur)] || compositePhaseTables[cur.anim || cur.id] || null;
-        const table = reg && reg.table && reg.table.length > 0 ? reg.table : swingPhaseTable.length > 0 ? swingPhaseTable : ["center", "front", "center", "back", "center"];
-        const durations = reg && reg.durations && reg.durations.length > 0 ? reg.durations : swingFrameDurations;
-        const index = frameIndexAt(now - since, durations) + SWING_PHASE_OFFSET;
-        const at = (index % table.length + table.length) % table.length;
-        return table[at] || "center";
-      }
-      function daylight(hour) {
-        const x = (hour - 6) / 12;
-        if (x <= 0 || x >= 1) return 0;
-        return Math.sin(Math.PI * x);
-      }
-      function sleepiness(hour) {
-        const h2 = (hour % 24 + 24) % 24;
-        if (h2 < 5) return 1;
-        if (h2 < 7) return 0.55 - (h2 - 5) * 0.15;
-        if (h2 < 21) return 0.08;
-        if (h2 < 23) return 0.35 + (h2 - 21) * 0.2;
-        return 0.95;
-      }
-      const WEEKDAYS_ZH = ["\u65E5", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D"];
-      const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      function timeSnapshot(date, locale) {
-        const zh = isZhLocale2(locale);
-        const hour = date.getHours();
-        const minute = date.getMinutes();
-        const month = date.getMonth() + 1;
-        const day = date.getDate();
-        return {
-          season: seasonOf(date),
-          period: periodOf(hour),
-          mealSlot: mealSlotOf(hour),
-          hour,
-          minute,
-          clock: `${pad2(hour)}:${pad2(minute)}`,
-          dateText: zh ? `${month} \u6708 ${day} \u65E5 \xB7 \u5468${WEEKDAYS_ZH[date.getDay()]}` : `${month}/${day} \xB7 ${WEEKDAYS_EN[date.getDay()]}`,
-          daylight: daylight(hour + minute / 60),
-          // 月相：满月 > 0.9，用来压住「睡不着」这类权重
-          // 用传入的时间算月相（以前用 Date.now()，导致同一时刻的测试/回放结果随真实日期变化）
-          moon: moonPhase(date.getTime()).illumination,
-          weather: weatherOf(date.getTime(), seasonOf(date)),
-          sleepiness: sleepiness(hour + minute / 60)
-        };
-      }
-      function indoorTemperature(season) {
-        if (season === "summer") return 27;
-        if (season === "winter") return 18;
-        if (season === "spring") return 22;
-        return 21;
-      }
-      const DEFAULT_EVENTS = [
-        {
-          id: "idle",
-          spot: "center",
-          anim: "idle",
-          duration: [60, 140],
-          log: null,
-          onTick: { mood: 3e-3 }
-        },
-        {
-          id: "read",
-          spot: "bookshelf",
-          anim: "read",
-          duration: [180, 360],
-          log: "read",
-          cooldown: 240,
-          onTick: { mood: 0.01, energy: -3e-3 }
-        },
-        {
-          id: "work",
-          spot: "desk",
-          anim: "work",
-          duration: [240, 480],
-          log: "work",
-          cooldown: 180,
-          onTick: { mood: 2e-3, energy: -5e-3 }
-        },
-        {
-          id: "window",
-          spot: "window",
-          anim: "idle",
-          duration: [90, 180],
-          log: "window",
-          cooldown: 200,
-          onTick: { mood: 0.012 }
-        },
-        {
-          id: "play",
-          spot: "rug",
-          anim: "play",
-          duration: [60, 120],
-          log: "play",
-          cooldown: 300,
-          onTick: { mood: 0.035, energy: -0.02, satiety: -8e-3 }
-        },
-        {
-          id: "stretch",
-          spot: "center",
-          anim: "stretch",
-          duration: [14, 22],
-          log: null,
-          cooldown: 420,
-          onTick: { mood: 0.02, energy: 0.3 }
-        },
-        {
-          id: "snack",
-          spot: "desk",
-          anim: "idle",
-          duration: [30, 50],
-          log: "snack",
-          cooldown: 600,
-          onTick: { mood: 0.02, satiety: 0.9 }
-        },
-        {
-          id: "nap",
-          spot: "bed",
-          anim: "sleep",
-          duration: [900, 1500],
-          log: "nap",
-          cooldown: 900,
-          onTick: { energy: 0.02, satiety: -1e-3 }
-        },
-        {
-          id: "sleep",
-          spot: "bed",
-          anim: "sleep",
-          duration: [3600, 5400],
-          log: "sleep",
-          cooldown: 0,
-          onTick: { energy: 6e-3, satiety: -15e-4 }
-        }
-      ];
-      const BEHAVIORS = [];
-      const BEHAVIOR_BY_ID = /* @__PURE__ */ Object.create(null);
-      function mealSlotOf(hour) {
-        const h2 = Number(hour);
-        if (!Number.isFinite(h2)) return null;
-        if (h2 >= 7 && h2 < 9) return "breakfast";
-        if (h2 >= 11 && h2 < 13.5) return "lunch";
-        if (h2 >= 17 && h2 < 19.5) return "dinner";
-        return null;
-      }
-      const WEIGHT_VOCAB = {
-        morning: (c, clock) => clock.hour > 6 && clock.hour < 10,
-        workHours: (c, clock) => clock.hour > 8 && clock.hour < 22,
-        evening: (c, clock) => clock.hour > 14 && clock.hour < 23,
-        night: (c, clock) => clock.period === "night" || clock.period === "deepNight",
-        fullMoon: (c, clock) => (clock.moon || 0) > 0.9 && (clock.period === "night" || clock.period === "deepNight"),
-        daylight: (c, clock) => clock.daylight > 0.22,
-        lampOn: (c, clock, props) => props.deskLamp === true,
-        curtainClosed: (c, clock, props) => props.curtainOpen !== true,
-        noLight: (c, clock, props) => !(props.deskLamp === true || clock.daylight > 0.3),
-        hungry: (c) => c.satiety < 45,
-        starving: (c) => c.satiety < 22,
-        starvingHard: (c) => c.satiety < 15,
-        breakfast: (c, clock) => mealSlotOf(clock.hour) === "breakfast",
-        lunch: (c, clock) => mealSlotOf(clock.hour) === "lunch",
-        dinner: (c, clock) => mealSlotOf(clock.hour) === "dinner",
-        // 饭点：早 7~9、午 11~13:30、晚 17~19:30
-        mealWindow: (c, clock) => {
-          const h2 = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
-          return h2 >= 7 && h2 < 9 || h2 >= 11 && h2 < 13.5 || h2 >= 17 && h2 < 19.5;
-        },
-        // 非饭点 + 有点饿（饱腹 40~62）→ 适合吃零食，别硬等到饭点
-        offMealPeckish: (c, clock) => {
-          const h2 = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
-          const inWindow = h2 >= 7 && h2 < 9 || h2 >= 11 && h2 < 13.5 || h2 >= 17 && h2 < 19.5;
-          return !inWindow && c.satiety >= 35 && c.satiety < 62;
-        },
-        // 饭点 + 七八分饱 → 也优先去吃（不用饿到很低）
-        mealWindowPeckish: (c, clock) => {
-          const h2 = clock.hour + (Number.isFinite(clock.minute) ? clock.minute / 60 : 0);
-          const inWindow = h2 >= 7 && h2 < 9 || h2 >= 11 && h2 < 13.5 || h2 >= 17 && h2 < 19.5;
-          return inWindow && c.satiety < 85;
-        },
-        moodLow: (c) => c.mood < 60,
-        moodVeryLow: (c) => c.mood < 55,
-        energyLow: (c) => c.energy < 55,
-        energyUnder35: (c) => c.energy < 35,
-        energyVeryLow: (c) => c.energy < 22,
-        energyHigh: (c) => c.energy > 72,
-        // ---- 室外活动：天气 + 温度 ----
-        rainy: (c, clock) => clock.weather === "drizzle" || clock.weather === "rain",
-        snowy: (c, clock) => clock.weather === "snow",
-        cloudy: (c, clock) => clock.weather === "overcast",
-        // 温度适宜且不下雨。晴天时「怕冷」放宽、「怕热」收紧：
-        //   晴天：16~24° 算舒服，<6 或 >26 就不适合出门
-        //   非晴天：18~26° 算舒服，<10 或 >30 才不适合
-        outdoorNice: (c, clock, props) => {
-          const temp = outdoorTempOf(props, clock);
-          const wet = clock.weather === "drizzle" || clock.weather === "rain" || clock.weather === "snow";
-          const sunny = clock.weather === "clear";
-          const low = sunny ? 16 : 18;
-          const high = sunny ? 24 : 26;
-          return !wet && temp >= low && temp <= high;
-        },
-        // 太冷 / 太热 / 下雨（雪单独算：白天可玩雪，晚上太冷）
-        outdoorPoor: (c, clock, props) => {
-          const temp = outdoorTempOf(props, clock);
-          const wet = clock.weather === "drizzle" || clock.weather === "rain";
-          const sunny = clock.weather === "clear";
-          const coldLimit = sunny ? 6 : 10;
-          const hotLimit = sunny ? 26 : 30;
-          return wet || temp < coldLimit || temp > hotLimit;
-        },
-        // 下雪的白天：可以出去玩雪
-        snowDay: (c, clock) => clock.weather === "snow" && (clock.daylight || 0) > 0.25,
-        // 下雪的夜晚：不适合出门
-        snowNight: (c, clock) => clock.weather === "snow" && (clock.daylight || 0) <= 0.25
-      };
-      function outdoorTempOf(props, clock) {
-        const live = props && props.weatherEnabled === true ? Number(props.liveWeatherTemp) : NaN;
-        if (Number.isFinite(live)) return live;
-        return Number.isFinite(clock && clock.temperature) ? Number(clock.temperature) : 20;
-      }
-      function outdoorComfortOf(character, clock, props) {
-        const temp = outdoorTempOf(props, clock);
-        const sunny = clock.weather === "clear";
-        const center = sunny ? 20 : 22;
-        let value = Math.pow(0.94, Math.abs(temp - center));
-        const day = (clock.daylight || 0) > 0.25;
-        const weatherMul = clock.weather === "clear" ? 1.15 : clock.weather === "overcast" ? 0.95 : clock.weather === "drizzle" ? 0.5 : clock.weather === "rain" ? 0.3 : clock.weather === "snow" ? day ? 0.85 : 0.45 : 1;
-        value *= weatherMul;
-        return Math.min(1.6, Math.max(0.12, value));
-      }
-      function hungerUrgeOf(character) {
-        const satiety = Number(character && character.satiety);
-        if (!Number.isFinite(satiety)) return 1;
-        const lack = Math.max(0, (70 - satiety) / 70);
-        return 1 + Math.pow(lack, 1.5) * 3;
-      }
-      const FACTOR_VOCAB = {
-        outdoorComfort: outdoorComfortOf,
-        hungerUrge: hungerUrgeOf
-      };
-      const SPOTS = {
-        center: { fx: 5.2, fy: 9.4, scale: 1 },
-        desk: { fx: 1.6, fy: 8, scale: 0.96 },
-        window: { fx: 3.4, fy: 5, scale: 0.94 },
-        bookshelf: { fx: 2.6, fy: 10.8, scale: 0.94 },
-        bed: { fx: 4.4, fy: 8, scale: 0.98 },
-        rug: { fx: 4.6, fy: 10.6, scale: 1 }
-      };
-      const DEFAULT_PROPS = {
-        deskLamp: false,
-        // 花园：冬天是否积雪（切换 garden-winter / garden-winter-nosnow 两张图）
-        gardenSnow: true,
-        // 花园茶座的小夜灯
-        teaLamp: false,
-        // 实时天气的附加量：云量 %、降雪 mm
-        liveCloud: 0,
-        liveSnow: 0,
-        // 花园茶座的遮阳伞（true=打开）
-        teaUmbrella: true,
-        // 真实天气（Open-Meteo）：开关 + 位置 + 最近一次结果
-        weatherEnabled: false,
-        weatherPlace: "",
-        weatherLat: 0,
-        weatherLon: 0,
-        liveWeatherTemp: null,
-        liveWeatherCode: null,
-        liveWeatherAt: 0,
-        bedLamp: false,
-        livingLamp: false,
-        curtainOpen: true,
-        // 双层窗帘：蓝帘在外、白纱在内，各自可以单独拉上
-        curtainBlueClosed: false,
-        curtainWhiteClosed: false,
-        // 电视开着（点电视切换；看 TV 事件期间也算开着）
-        tvOn: false,
-        whaleOnBed: true
-      };
-      const ALARM_HOUR = { weekday: 7 };
-      function alarmTargetHour(now) {
-        const d = new Date(now);
-        const day = d.getDay();
-        return day === 0 || day === 6 ? null : ALARM_HOUR.weekday;
-      }
-      function behaviorKind(idOrDef) {
-        const def = typeof idOrDef === "string" ? BEHAVIOR_BY_ID[idOrDef] : idOrDef;
-        if (def && typeof def.base === "string" && def.base !== "") return def.base;
-        const id = typeof idOrDef === "string" ? idOrDef : idOrDef && idOrDef.id || "";
-        return String(id).replace(/_(bedroom|living|garden)$/, "");
-      }
-      function behaviorKey(def) {
-        if (!def) return "";
-        const room = def.room || def.map || "";
-        return room ? `${room}:${def.id}` : String(def.id || "");
-      }
-      function behaviorByKey(key, room) {
-        const k = String(key || "");
-        if (BEHAVIOR_BY_ID[k]) return BEHAVIOR_BY_ID[k];
-        if (room && BEHAVIOR_BY_ID[`${room}:${k}`]) return BEHAVIOR_BY_ID[`${room}:${k}`];
-        return BEHAVIORS.find((b) => b.id === k) || null;
-      }
-      function defaultBehavior(room) {
-        if (room) {
-          const idle = BEHAVIORS.find((b) => b.base === "idle" && (b.room || b.map) === room);
-          if (idle) return idle;
-        }
-        return BEHAVIOR_BY_ID.idle || BEHAVIORS.find((b) => b.base === "idle") || BEHAVIORS[0] || null;
-      }
-      function eventIdMatches(base, id) {
-        return behaviorKind(id) === String(base || "");
-      }
-      function isSleepingBehavior(behavior) {
-        const id = String(behavior && behavior.id || "");
-        return eventIdMatches("sleep", id) || eventIdMatches("nap", id);
-      }
-      function normalizeEvent(raw) {
-        if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || raw.id === "") return null;
-        const duration = Array.isArray(raw.duration) ? raw.duration.map(Number) : [];
-        const min = Number.isFinite(duration[0]) && duration[0] > 0 ? duration[0] : 60;
-        const max = Number.isFinite(duration[1]) && duration[1] > min ? duration[1] : min;
-        const tick = raw.onTick && typeof raw.onTick === "object" ? raw.onTick : raw.perSecond;
-        const onTick = {};
-        if (tick && typeof tick === "object") {
-          for (const key of ["energy", "satiety", "mood"]) {
-            const value = Number(tick[key]);
-            if (Number.isFinite(value) && value !== 0) onTick[key] = value;
-          }
-        }
-        return {
-          ...raw,
-          id: raw.id,
-          kind: typeof raw.kind === "string" && raw.kind !== "" ? raw.kind : "autonomous",
-          label: raw.label && typeof raw.label === "object" ? raw.label : null,
-          spot: typeof raw.spot === "string" && SPOTS[raw.spot] ? raw.spot : "center",
-          anim: typeof raw.anim === "string" && raw.anim !== "" ? raw.anim : "idle",
-          duration: [min, max],
-          log: typeof raw.log === "string" && raw.log !== "" ? raw.log : null,
-          cooldown: Number.isFinite(Number(raw.cooldown)) ? Number(raw.cooldown) : 0,
-          onTick,
-          weight: raw.weight && typeof raw.weight === "object" ? raw.weight : null,
-          request: normalizeRequest(raw.request),
-          say: normalizeSay(raw.say)
-        };
-      }
-      function normalizeSay(raw) {
-        if (!raw || typeof raw !== "object") return null;
-        const lines = Array.isArray(raw.lines) ? raw.lines.filter((line) => line && (typeof line === "string" || typeof line === "object")) : [];
-        if (lines.length === 0) return null;
-        const chance = Number(raw.chance);
-        return { chance: Number.isFinite(chance) ? Math.max(0, Math.min(1, chance)) : 0.4, lines };
-      }
-      function pickSay(event, locale) {
-        const say = event && event.say;
-        if (!say || !Array.isArray(say.lines) || say.lines.length === 0) return "";
-        const line = say.lines[Math.floor(Math.random() * say.lines.length)];
-        if (typeof line === "string") return line;
-        const zh = isZhLocale2(locale);
-        if (zh) return typeof line.zh === "string" ? line.zh : "";
-        return typeof line.en === "string" ? line.en : typeof line.zh === "string" ? line.zh : "";
-      }
-      function normalizeRequest(raw) {
-        if (!raw || typeof raw !== "object") return null;
-        const accept = Array.isArray(raw.accept) ? raw.accept.map((key) => String(key)).filter((key) => Object.prototype.hasOwnProperty.call(WEIGHT_VOCAB, key)) : [];
-        const refuseRaw = raw.refuse && typeof raw.refuse === "object" ? raw.refuse : {};
-        const lines = Array.isArray(refuseRaw.lines) ? refuseRaw.lines.filter((line) => line && (typeof line === "string" || typeof line === "object")) : [];
-        return {
-          accept,
-          refuse: {
-            lines,
-            anim: typeof refuseRaw.anim === "string" && refuseRaw.anim !== "" ? refuseRaw.anim : null,
-            mood: Number.isFinite(Number(refuseRaw.mood)) ? Number(refuseRaw.mood) : 0
-          }
-        };
-      }
-      function requestAccepted(event, character, clock, props) {
-        const request = event && event.request;
-        if (!request) return true;
-        if (!Array.isArray(request.accept) || request.accept.length === 0) return true;
-        return request.accept.some((key) => {
-          const check = WEIGHT_VOCAB[key];
-          return typeof check === "function" ? !!check(character, clock, props || {}) : false;
-        });
-      }
-      function refusalText(event, locale) {
-        const request = event && event.request;
-        const lines = request && request.refuse && Array.isArray(request.refuse.lines) ? request.refuse.lines : [];
-        if (lines.length === 0) return "";
-        const zh = isZhLocale2(locale);
-        const line = lines[Math.floor(Math.random() * lines.length)];
-        if (typeof line === "string") return line;
-        if (zh) return typeof line.zh === "string" ? line.zh : "";
-        return typeof line.en === "string" ? line.en : typeof line.zh === "string" ? line.zh : "";
-      }
-      function replaceEvents(list, lookup) {
-        BEHAVIORS.length = 0;
-        for (const key of Object.keys(BEHAVIOR_BY_ID)) delete BEHAVIOR_BY_ID[key];
-        for (const event of list) BEHAVIORS.push(event);
-        for (const event of Array.isArray(lookup) && lookup.length > 0 ? lookup : list) {
-          BEHAVIOR_BY_ID[behaviorKey(event)] = event;
-          if (!event.room && !event.map) BEHAVIOR_BY_ID[event.id] = event;
-        }
-      }
-      const EVENT_CARRY = /* @__PURE__ */ Object.create(null);
-      function applyEvents(list) {
-        const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean);
-        for (const item of clean) EVENT_CARRY[behaviorKey(item)] = item;
-        const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean);
-        const merged = { ...EVENT_CARRY };
-        for (const item of fallback) if (!merged[behaviorKey(item)]) merged[behaviorKey(item)] = item;
-        replaceEvents(clean.length > 0 ? clean : fallback, Object.values(merged));
-        return BEHAVIORS;
-      }
-      applyEvents(null);
-      function legacyWeight(id, character, clock, props) {
-        const hour = clock.hour + clock.minute / 60;
-        const day = clock.daylight;
-        const sleepy = clock.sleepiness;
-        switch (id) {
-          case "idle":
-            return 0.75;
-          case "read":
-            return (hour > 14 && hour < 23 ? 1.45 : 0.75) * (character.mood < 60 ? 1.35 : 1) * (character.energy > 12 ? 1 : 0.2);
-          case "work":
-            return (hour > 8 && hour < 22 ? 1.1 : 0.35) * (props.deskLamp || day > 0.3 ? 1 : 0.6) * (character.energy > 20 ? 1 : 0.2);
-          case "window":
-            return (day > 0.22 ? 1.15 : 0.15) * (props.curtainOpen ? 1.25 : 0.25);
-          case "play":
-            return (character.mood < 55 ? 1.9 : 0.85) * (character.energy > 22 ? 1 : 0.12);
-          case "stretch":
-            return (hour > 6 && hour < 10 ? 1.4 : 0.45) * (character.energy < 72 ? 1 : 0.55);
-          case "snack":
-            return character.satiety < 45 ? 3.6 : 0.12;
-          case "nap":
-            return (character.energy < 55 ? 2.1 : 0.12) * (character.energy < 35 ? 2 : 1);
-          case "sleep": {
-            if (sleepy < 0.25 && character.energy > 30) return 0;
-            if (sleepy >= 0.85) {
-              const tired2 = character.energy < 55 ? 2.2 : 1;
-              return 12 * tired2 * (character.energy >= 96 ? 0.55 : 1);
-            }
-            const tired = character.energy < 55 ? 1 + (55 - character.energy) / 55 * 3 : 1.1;
-            return (0.15 + sleepy * 2.4) * tired;
-          }
-          default:
-            return 0.2;
-        }
-      }
-      function weightFromData(weight, character, clock, props) {
-        let value = Number(weight.base);
-        if (!Number.isFinite(value)) return null;
-        const mods = Array.isArray(weight.mods) ? weight.mods : [];
-        for (const mod of mods) {
-          if (!mod || typeof mod.when !== "string") continue;
-          if (typeof mod.factor === "string") {
-            const factorFn = FACTOR_VOCAB[mod.factor];
-            let factorValue = typeof factorFn === "function" ? Number(factorFn(character, clock, props)) : NaN;
-            const gain = Number(mod.gain);
-            if (Number.isFinite(factorValue) && Number.isFinite(gain) && gain > 0) factorValue = Math.pow(factorValue, gain);
-            if (Number.isFinite(factorValue)) value *= factorValue;
-            continue;
-          }
-          const check = WEIGHT_VOCAB[mod.when];
-          if (!check || !check(character, clock, props)) continue;
-          const mul = Number(mod.mul);
-          if (Number.isFinite(mul)) value *= mul;
-        }
-        return value;
-      }
-      function normalizeReplies(raw) {
-        if (!raw || typeof raw !== "object") return { rules: [], fallback: [] };
-        const pickLines = (value) => Array.isArray(value) ? value.filter((line) => line && (typeof line === "string" || typeof line === "object")).map((line) => typeof line === "string" ? { zh: line, en: line } : line) : [];
-        const rules = (Array.isArray(raw.rules) ? raw.rules : []).filter((rule) => rule && typeof rule === "object").map((rule) => ({
-          contains: (Array.isArray(rule.contains) ? rule.contains : []).filter((word) => typeof word === "string" && word !== ""),
-          behavior: typeof rule.behavior === "string" && rule.behavior !== "" ? rule.behavior : null,
-          say: pickLines(rule.say)
-        }));
-        return { rules, fallback: pickLines(raw.fallback) };
-      }
-      function matchReply(doc, text, locale) {
-        const source = doc && typeof doc === "object" ? doc : { rules: [], fallback: [] };
-        const lower = typeof text === "string" ? text.toLowerCase() : "";
-        const zh = isZhLocale2(locale);
-        const lineOf = (line) => {
-          if (!line) return "";
-          if (typeof line === "string") return line;
-          const picked = zh ? line.zh : line.en;
-          return typeof picked === "string" && picked !== "" ? picked : typeof line.zh === "string" ? line.zh : "";
-        };
-        const choose = (lines) => {
-          if (!Array.isArray(lines) || lines.length === 0) return "";
-          return lineOf(lines[Math.floor(Math.random() * lines.length)]);
-        };
-        if (lower !== "") {
-          for (const rule of Array.isArray(source.rules) ? source.rules : []) {
-            if (!rule || !Array.isArray(rule.contains) || rule.contains.length === 0) continue;
-            if (!rule.contains.some((word) => lower.includes(String(word).toLowerCase()))) continue;
-            const text2 = choose(rule.say) || choose(source.fallback);
-            return { text: text2, behavior: rule.behavior || null };
-          }
-        }
-        return { text: choose(source.fallback), behavior: null };
-      }
-      const activityRef = { current: null };
-      function normalizeActivity(raw) {
-        if (!raw || typeof raw !== "object") return null;
-        const counters = raw.counters && typeof raw.counters === "object" ? raw.counters : {};
-        const pick = (key) => Number.isFinite(Number(counters[key])) ? Number(counters[key]) : 0;
-        const recent = Array.isArray(raw.recent) ? raw.recent.filter((item) => item && typeof item === "object" && typeof item.kind === "string").slice(-8).map((item) => ({ at: Number(item.at) || 0, kind: item.kind, detail: typeof item.detail === "string" ? item.detail : "" })) : [];
-        return {
-          running: Number.isFinite(Number(raw.running)) ? Number(raw.running) : 0,
-          sessions: Number.isFinite(Number(raw.sessions)) ? Number(raw.sessions) : 0,
-          counters: { messages: pick("messages"), tools: pick("tools"), errors: pick("errors"), workflows: pick("workflows"), subagents: pick("subagents") },
-          recent,
-          at: Date.now(),
-          idleMs: Number.isFinite(Number(raw.idleMs)) ? Number(raw.idleMs) : -1,
-          // 小屋便条的状态（预览/注入模式、待递张数）
-          notes: raw.notes && typeof raw.notes === "object" ? {
-            mode: raw.notes.mode === "inject" ? "inject" : "preview",
-            pending: Number(raw.notes.pending) || 0,
-            injected: Number(raw.notes.injected) || 0,
-            preview: Number(raw.notes.preview) || 0,
-            canInject: raw.notes.canInject === true,
-            target: typeof raw.notes.target === "string" ? raw.notes.target : "",
-            targetId: typeof raw.notes.targetFull === "string" ? raw.notes.targetFull : "",
-            targetFresh: raw.notes.targetFresh === true,
-            pinned: typeof raw.notes.pinned === "string" ? raw.notes.pinned : "",
-            lastReply: raw.notes.lastReply && typeof raw.notes.lastReply === "object" && typeof raw.notes.lastReply.text === "string" ? { at: Number(raw.notes.lastReply.at) || 0, text: raw.notes.lastReply.text.slice(0, 240) } : null,
-            sessions: Array.isArray(raw.notes.sessions) ? raw.notes.sessions.filter((item) => item && typeof item.id === "string").slice(0, 12).map((item) => ({
-              id: item.id,
-              label: typeof item.label === "string" && item.label !== "" ? item.label : item.id.slice(0, 8),
-              running: item.running === true
-            })) : []
-          } : null
-        };
-      }
-      function setActivity(raw) {
-        activityRef.current = raw === null ? null : normalizeActivity(raw);
-        return activityRef.current;
-      }
-      function sleepGate(behavior, clock, character) {
-        if (!behavior) return 1;
-        if (!isSleepingBehavior(behavior)) return 1;
-        const sleepy = Number(clock && clock.sleepiness) || 0;
-        const energy = Number(character && character.energy) || 0;
-        const hour = Number(clock && clock.hour) || 0;
-        const isNight = hour >= 21 || hour < 6;
-        if (eventIdMatches("sleep", behavior.id || "")) {
-          if (isNight) return 1;
-          if (energy <= 18) return 0.8;
-          return 0.02;
-        }
-        if (isNight) return sleepy >= 0.6 ? 0.5 : 0.2;
-        if (sleepy >= 0.35) return 1;
-        if (energy <= 45) return 0.8;
-        return 0.3;
-      }
-      function activityWeightMul(behaviorId) {
-        const activity = activityRef.current;
-        const running = activity && Number.isFinite(activity.running) ? activity.running : 0;
-        if (running <= 0) return 1;
-        if (eventIdMatches("work", behaviorId || "")) return 1.8 + Math.min(3, running) * 0.9;
-        if (eventIdMatches("read", behaviorId || "")) return 1.35;
-        if (eventIdMatches("idle", behaviorId || "")) return 0.4;
-        if (eventIdMatches("sleep", behaviorId || "") || eventIdMatches("nap", behaviorId || "")) return 0.18;
-        return 1;
-      }
-      function behaviorWeight(behavior, character, clock, props) {
-        if (behavior && behavior.weight) {
-          const fromData = weightFromData(behavior.weight, character, clock, props);
-          if (fromData !== null) return fromData;
-        }
-        return legacyWeight(behavior ? behavior.id : "", character, clock, props);
-      }
-      function pickBehavior(home, clock, props, now) {
-        const character = home.character;
-        const at = Number.isFinite(now) ? now : Date.now();
-        const candidates = [];
-        const here = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
-        for (const behavior of BEHAVIORS) {
-          if (here && typeof behavior.room === "string" && behavior.room !== "" && behavior.room !== here) continue;
-          if (here && BEHAVIORS.some((b) => b !== behavior && b.kind === behaviorKind(behavior) && (b.room || b.map) === here)) continue;
-          const cooldownUntil = character.cooldowns[behavior.id] || 0;
-          const deepNightSleep = eventIdMatches("sleep", behavior.id || "") && clock.sleepiness >= 0.85;
-          if (cooldownUntil > at && !deepNightSleep) continue;
-          let weight = behaviorWeight(behavior, character, clock, props);
-          weight *= activityWeightMul(behavior.id);
-          weight *= sleepGate(behavior, clock, character);
-          if (character.behaviorId === behavior.id) weight *= 0.35;
-          weight *= 0.72 + Math.random() * 0.56;
-          if (weight > 0) candidates.push({ behavior, weight });
-        }
-        if (candidates.length === 0) return defaultBehavior(home.world && home.world.map);
-        let total = 0;
-        for (const candidate of candidates) total += candidate.weight;
-        let roll = Math.random() * total;
-        for (const candidate of candidates) {
-          roll -= candidate.weight;
-          if (roll <= 0) return candidate.behavior;
-        }
-        return candidates[candidates.length - 1].behavior;
-      }
-      function pickDuration(behavior) {
-        const [min, max] = behavior.duration;
-        const base = min + Math.random() * (max - min);
-        const eating = /^(meal|snack|eat)/.test(String(behavior.id || ""));
-        const id = String(behavior.id || "");
-        const isIdle = eventIdMatches("idle", id);
-        const shortcut = eventIdMatches("nap", id);
-        const floorSec = isIdle ? 4 * 60 : 8 * 60;
-        const paced = shortcut ? Math.min(Math.max(base, 10 * 60), 45 * 60) : eating ? Math.max(base * 10, 8 * 60) : isIdle ? Math.min(Math.max(base * 3, floorSec), 8 * 60) : Math.max(base * 6, floorSec);
-        return paced * 1e3;
-      }
-      const LOG_DEDUPE_MS = 20 * 60 * 1e3;
-      const LOG_WINDOWS = {
-        work: 60 * 60 * 1e3,
-        idle: 20 * 60 * 1e3,
-        cook: 40 * 60 * 1e3,
-        watch_tv: 40 * 60 * 1e3,
-        read: 20 * 60 * 1e3,
-        window: 25 * 60 * 1e3,
-        play: 20 * 60 * 1e3,
-        snack: 30 * 60 * 1e3,
-        meal: 45 * 60 * 1e3,
-        dream: 20 * 60 * 60 * 1e3,
-        stretch: 25 * 60 * 1e3,
-        sit: 25 * 60 * 1e3,
-        sofa_play: 30 * 60 * 1e3,
-        // 这几类必须每次都记：睡眠、醒来、便条、会话起停、出错
-        sleep: 0,
-        wake: 0,
-        eat: 0,
-        boot: 0,
-        offline: 0,
-        // 会话起停会随「一轮结束 / 下一轮开始」抖动，5 分钟内只记一条；出错仍每次都记
-        sessionStart: 5 * 60 * 1e3,
-        sessionEnd: 5 * 60 * 1e3,
-        sessionError: 0,
-        noteQueued: 0,
-        noteReply: 0,
-        noteDelivered: 0,
-        agentReply: 0
-      };
-      const LOG_DEDUPE_DEFAULT = 10 * 60 * 1e3;
-      function pushLog(home, at, code, arg) {
-        if (code === "wake") {
-          const sleptEntry = home.log.find((entry) => (entry.code === "sleep" || entry.code === "nap") && at - entry.at >= 0 && at - entry.at <= 12 * 3600 * 1e3);
-          if (!sleptEntry) return;
-          if (at - sleptEntry.at < 30 * 60 * 1e3) return;
-          const lastWake = home.log.find((entry) => entry.code === "wake" && at - entry.at >= 0);
-          if (lastWake && at - lastWake.at < 45 * 60 * 1e3) return;
-        }
-        const forceWrite = offlineSettling && (code === "meal" || code === "alarm");
-        if (!forceWrite && offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
-          if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return;
-        }
-        const window2 = forceWrite ? 0 : LOG_WINDOWS[code] !== void 0 ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT;
-        if (window2 > 0) {
-          for (const entry of home.log) {
-            if (entry.code !== code) {
-              if (at - entry.at >= window2) break;
-              continue;
-            }
-            if (at - entry.at < window2) return;
-            break;
-          }
-        }
-        home.log.unshift({ at, code, arg: arg === void 0 ? null : arg });
-        if (home.log.length > MAX_LOG2) home.log.length = MAX_LOG2;
-      }
-      function enterBehavior(home, behavior, now) {
-        const character = home.character;
-        const prev = home.log && home.log[0];
-        if (prev && prev.end === void 0 && Number.isFinite(prev.at) && now > prev.at) {
-          prev.end = now;
-        }
-        const hourNow = new Date(now).getHours();
-        if (behavior && eventIdMatches("nap", behavior.id || "") && (hourNow >= 22 || hourNow < 6)) {
-          const sleepDef = behaviorByKey("sleep", home.world && home.world.map) || BEHAVIORS.find((b) => b.base === "sleep");
-          if (sleepDef) behavior = sleepDef;
-        } else if (behavior && eventIdMatches("nap", behavior.id || "")) {
-          if (Math.random() < 0.4) {
-            behavior = defaultBehavior(home.world && home.world.map) || behavior;
-          }
-        }
-        const repeat = character.lastEventId === behavior.id && Number.isFinite(character.lastEventAt) && now - character.lastEventAt < LOG_DEDUPE_MS;
-        if (typeof behavior.room === "string" && behavior.room !== "" && home.world && home.world.map !== behavior.room) {
-          home.world.map = behavior.room;
-        }
-        character.behaviorId = behaviorKey(behavior);
-        character.since = now;
-        character.until = now + pickDuration(behavior);
-        if (behavior.log && !repeat) pushLog(home, now, behavior.log, null);
-        character.lastEventId = behavior.id;
-        character.lastEventAt = now;
-        if (behavior.cooldown) character.cooldowns[behavior.id] = now + behavior.cooldown * 1e3;
-      }
-      function createHome(now, characterName) {
-        const behavior = defaultBehavior() || BEHAVIORS[0] || null;
-        const name = characterName || "\u5927\u80A5\u9C7C";
-        return {
-          kind: "fishhome-state",
-          version: MODEL_VERSION2,
-          createdAt: now,
-          updatedAt: now,
-          // 三个可编辑的名字：称呼（别人怎么叫它）、自称（它怎么称自己）、房间名
-          characterName: name,
-          selfName: "\u6211",
-          // 她怎么称呼用户（默认「用户」），可改
-          userName: "\u7528\u6237",
-          roomName: `${name}\u7684\u5C0F\u5C4B`,
-          // 人工指定的便条目标会话（跟着存档走，重启后还能记住）
-          noteTarget: "",
-          world: {
-            season: seasonOf(new Date(now)),
-            period: periodOf(new Date(now).getHours()),
-            temperature: indoorTemperature(seasonOf(new Date(now))),
-            map: "",
-            mapName: "",
-            props: { ...DEFAULT_PROPS }
-          },
-          character: {
-            energy: 72,
-            satiety: 66,
-            mood: 78,
-            behaviorId: behavior.id,
-            since: now,
-            until: now + pickDuration(behavior),
-            cooldowns: {},
-            emote: null,
-            say: null,
-            patCount: 0
-          },
-          log: [
-            { at: now, code: "boot", arg: null }
-          ],
-          stats: { daysLived: 1 }
-        };
-      }
-      function finiteOr(value, fallback) {
-        return Number.isFinite(value) ? value : fallback;
-      }
-      function clampCharacter(character, home) {
-        character.energy = clamp01(finiteOr(character.energy, 72) / 100) * 100;
-        character.satiety = clamp01(finiteOr(character.satiety, 66) / 100) * 100;
-        character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100;
-        character.patCount = Number.isFinite(character.patCount) ? character.patCount : 0;
-        {
-          const map = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
-          const cur = behaviorByKey(character.behaviorId, map);
-          if (cur) {
-            character.behaviorId = behaviorKey(cur);
-          } else {
-            const base = String(character.behaviorId || "").replace(/^.*:/, "").replace(/_(bedroom|living|garden)$/, "");
-            const want = BEHAVIORS.find((b) => (b.base || b.id) === base && (!map || (b.room || b.map) === map));
-            if (want) {
-              character.behaviorId = behaviorKey(want);
-            } else {
-              const keep = eventIdMatches("sleep", character.behaviorId || "") || eventIdMatches("nap", character.behaviorId || "");
-              if (!keep) character.behaviorId = behaviorKey(defaultBehavior(map));
-            }
-          }
-        }
-        if (!Number.isFinite(character.since)) character.since = Date.now();
-        if (!Number.isFinite(character.until)) character.until = character.since + 6e4;
-        if (!character.cooldowns || typeof character.cooldowns !== "object") character.cooldowns = {};
-        if (character.emote && !Number.isFinite(character.emote.until)) character.emote = null;
-        return character;
-      }
-      function fillText(text, home) {
-        if (typeof text !== "string" || text === "") return "";
-        const user = home && home.userName || "\u7528\u6237";
-        const name = home && home.characterName || "";
-        const self = home && home.selfName || "\u6211";
-        return text.replace(/\{user\}/g, user).replace(/\{name\}/g, name).replace(/\{self\}/g, self);
-      }
-      const HOME_MIGRATIONS = {
-        1: (raw) => ({ ...raw, version: 2 })
-      };
-      function migrateHome(raw) {
-        if (!raw || typeof raw !== "object") return raw;
-        let home = raw;
-        let v = Number.isFinite(Number(home.version)) ? Number(home.version) : 1;
-        let guard = 0;
-        while (v < MODEL_VERSION2 && guard < 32) {
-          guard += 1;
-          const step = HOME_MIGRATIONS[v];
-          if (typeof step === "function") home = step(home);
-          v += 1;
-          home = { ...home, version: v };
-        }
-        return home;
-      }
-      function normalizeHome(raw, now, fallbackName) {
-        raw = migrateHome(raw);
-        const home = createHome(now, fallbackName);
-        if (!raw || typeof raw !== "object") return home;
-        home.createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now;
-        home.updatedAt = Number.isFinite(raw.updatedAt) ? raw.updatedAt : now;
-        home.characterName = typeof raw.characterName === "string" && raw.characterName.trim() !== "" ? raw.characterName.trim() : fallbackName || home.characterName;
-        home.selfName = typeof raw.selfName === "string" && raw.selfName.trim() !== "" ? raw.selfName.trim() : home.selfName;
-        home.userName = typeof raw.userName === "string" && raw.userName.trim() !== "" ? raw.userName.trim() : home.userName;
-        home.noteTarget = typeof raw.noteTarget === "string" ? raw.noteTarget : "";
-        home.roomName = typeof raw.roomName === "string" && raw.roomName.trim() !== "" ? raw.roomName.trim() : `${home.characterName}\u7684\u5C0F\u5C4B`;
-        const world = raw.world && typeof raw.world === "object" ? raw.world : {};
-        home.world = {
-          season: SEASONS.includes(world.season) ? world.season : seasonOf(new Date(now)),
-          period: typeof world.period === "string" ? world.period : periodOf(new Date(now).getHours()),
-          temperature: Number.isFinite(world.temperature) ? world.temperature : indoorTemperature(seasonOf(new Date(now))),
-          // 她人现在在哪个场景（和「用户正在看哪个场景」是两回事）
-          map: typeof world.map === "string" && world.map !== "" ? world.map : home.world.map,
-          mapName: typeof world.mapName === "string" && world.mapName !== "" ? world.mapName : home.world.mapName,
-          props: { ...DEFAULT_PROPS, ...world.props && typeof world.props === "object" ? world.props : {} }
-        };
-        if (raw.character && typeof raw.character === "object") {
-          home.character = clampCharacter({ ...home.character, ...raw.character }, home);
-          if (!home.character.emote) home.character.emote = null;
-        }
-        if (Array.isArray(raw.log)) {
-          home.log = raw.log.filter((entry) => entry && typeof entry.code === "string" && Number.isFinite(entry.at)).slice(0, MAX_LOG2);
-        }
-        if (raw.stats && typeof raw.stats === "object") {
-          home.stats = {
-            daysLived: Math.max(1, Math.floor((now - home.createdAt) / 864e5) + 1)
-          };
-        }
-        return home;
-      }
-      function stepHome(home, now, dtOverride) {
-        const previous = home.updatedAt;
-        const gapMs = now - previous;
-        const dt = clampNumber(
-          dtOverride === void 0 ? gapMs / 1e3 : dtOverride,
-          0,
-          Math.max(1, gapMs / 1e3)
-        );
-        if (!Number.isFinite(dt) || dt <= 0) {
-          home.updatedAt = Math.max(previous, now);
-          return home;
-        }
-        const date = new Date(now);
-        const clock = timeSnapshot(date, "zh");
-        home.world.season = clock.season;
-        home.world.period = clock.period;
-        home.world.weather = home.world.weatherOverride || clock.weather;
-        const liveTemp = home.world.props && home.world.props.weatherEnabled === true ? home.world.props.liveWeatherTemp : null;
-        home.world.temperature = blendIndoorTemp(liveTemp, clock.season);
-        const behavior = behaviorByKey(home.character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map);
-        const character = home.character;
-        character.satiety -= 16e-4 * dt;
-        if (!isSleepingBehavior(behavior)) character.energy -= 16e-4 * dt;
-        for (const key of ["energy", "satiety", "mood"]) {
-          const delta = behavior.onTick && behavior.onTick[key];
-          if (typeof delta === "number") character[key] += delta * dt;
-        }
-        character.mood += (60 - character.mood) * 35e-5 * dt;
-        if (character.emote && character.emote.until <= now) character.emote = null;
-        if (!character.emote && !isSleepingBehavior(behavior) && dt > 0 && dt < 120) {
-          const rhythm = eventIdMatches("idle", behavior.id || "") ? 42 : 110;
-          if (Math.random() < dt / rhythm) {
-            character.emote = {
-              tag: Math.random() < 0.65 ? "stretch" : "play",
-              until: now + 1100 + Math.random() * 900
-            };
-          }
-        }
-        if (eventIdMatches("sleep", behavior.id || "") && dt > 0 && dt < 300) {
-          const dreamChance = dt / (36 * 3600);
-          if (Math.random() < dreamChance) {
-            const weatherNow = home.world && home.world.weather;
-            const variant = Number(character.satiety) < 35 ? "hungry" : weatherNow === "rain" || weatherNow === "snow" || weatherNow === "drizzle" ? "weather" : Number(character.mood) < 50 ? "sad" : "sweet";
-            pushLog(home, now, "dream", { variant });
-            character.mood = Math.min(100, (Number(character.mood) || 60) + 2);
-          }
-        }
-        if (eventIdMatches("sleep", behavior.id || "") && now >= character.until) {
-          const d = new Date(now);
-          const weekend = d.getDay() === 0 || d.getDay() === 6;
-          const earliest = weekend ? 8 : 7;
-          if (d.getHours() < earliest) {
-            character.until = now + 30 * 60 * 1e3;
-            clampCharacter(character, home);
-            home.updatedAt = now;
-            return home;
-          }
-        }
-        if (eventIdMatches("sleep", behavior.id || "")) {
-          const hourNow = new Date(now).getHours();
-          const minuteNow = new Date(now).getMinutes();
-          const target = alarmTargetHour(now);
-          if (target !== null) {
-            const dayKey = `${new Date(now).toDateString()}-${target}`;
-            if (character.lastAlarmKey !== dayKey && (hourNow > target || hourNow === target && minuteNow >= 0)) {
-              character.lastAlarmKey = dayKey;
-              character.energy = Math.max(Number(character.energy) || 0, 70);
-              if (Math.random() < 0.7) {
-                pushLog(home, now, "alarm", { snoozed: false });
-                character.cooldowns.sleep = now + 3 * 3600 * 1e3;
-                enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
-              } else {
-                pushLog(home, now, "alarm", { snoozed: true });
-                character.until = Math.min(Number(character.until) || now, now + 30 * 60 * 1e3);
-              }
-            }
-          }
-        }
-        if (eventIdMatches("sleep", behavior.id || "") && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 && new Date(now).getHours() >= 7) {
-          pushLog(home, now, "wake", null);
-          enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
-        }
-        const wakeDate = new Date(now);
-        const wakeHour = wakeDate.getHours();
-        const weekday = wakeDate.getDay();
-        const isWeekend = weekday === 0 || weekday === 6;
-        const hardWakeHour = isWeekend ? 12 : 10;
-        const wakeChance = dt > 0 ? dt / 1800 : 1;
-        const canWake = character.energy >= 98 && clock.sleepiness < 0.5 && wakeHour >= 7;
-        const willWake = canWake && (wakeHour >= hardWakeHour || Math.random() < wakeChance);
-        if (eventIdMatches("sleep", behavior.id || "") && willWake) {
-          character.energy = 100;
-          character.cooldowns.sleep = now + 3 * 3600 * 1e3;
-          pushLog(home, now, "wake", null);
-          enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
-        } else if (eventIdMatches("sleep", behavior.id || "") && character.energy >= 98) {
-          character.energy = 100;
-          character.until = now + 1800 * 1e3;
-        } else if (eventIdMatches("nap", behavior.id || "") && character.energy >= 92) {
-          character.cooldowns.nap = now + 45 * 60 * 1e3;
-          pushLog(home, now, "wake", null);
-          enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
-        } else if (eventIdMatches("sleep", behavior.id || "") && now >= character.until && character.energy < 96 && (clock.sleepiness > 0.35 || character.energy < 58)) {
-          character.until = now + 1800 * 1e3;
-        } else if (now >= character.until) {
-          if ((eventIdMatches("sleep", behavior.id || "") || eventIdMatches("nap", behavior.id || "")) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
-            character.until = now + 30 * 60 * 1e3;
-            clampCharacter(character, home);
-            home.updatedAt = now;
-            return home;
-          }
-          const restoreTo = Number(behavior.restoreSatietyTo);
-          if (Number.isFinite(restoreTo) && restoreTo > 0) {
-            character.satiety = Math.max(character.satiety, Math.min(restoreTo, 100));
-          }
-          enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now);
-        }
-        clampCharacter(character);
-        home.updatedAt = now;
-        home.stats.daysLived = Math.max(1, Math.floor((now - home.createdAt) / 864e5) + 1);
-        return home;
-      }
-      const ANIM_TAGS = {
-        idle: ["idle"],
-        walk: ["walk", "moving"],
-        read: ["read"],
-        work: ["working", "writing", "typing"],
-        play: ["success", "happy"],
-        stretch: ["greeting", "stretch"],
-        sleep: ["sleep"]
-      };
-      function findAnimation(animations, tag) {
-        const tags = ANIM_TAGS[tag] || [tag];
-        for (const wanted of tags) {
-          const direct = animations.find((anim) => (anim.tags || []).includes(wanted));
-          if (direct) return direct;
-        }
-        for (const wanted of tags) {
-          const byId = animations.find((anim) => typeof anim.id === "string" && anim.id.endsWith(`:${wanted}`));
-          if (byId) return byId;
-        }
-        return null;
-      }
-      function buildAnimationView(animations, assets, tag, cell) {
-        const anim = findAnimation(animations, tag) || findAnimation(animations, "idle") || animations[0];
-        if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) return null;
-        const frames = [];
-        for (const frame of anim.frames) {
-          const asset = assets[frame.asset];
-          if (!asset || typeof asset.path !== "string") continue;
-          const rect = Array.isArray(frame.rect) ? frame.rect : null;
-          const x = rect ? rect[0] : 0;
-          const y = rect ? rect[1] : 0;
-          const w = rect ? rect[2] : asset.width;
-          const hh = rect ? rect[3] : asset.height;
-          if (!(w > 0 && hh > 0)) continue;
-          frames.push({
-            url: `${ROUTE2}/pack/${encodeURIComponent(asset.path)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ""}`,
-            // 帧在精灵图上的裁剪框 + 整张图尺寸，SVG 端用嵌套 viewBox 裁切
-            rect: { x, y, w, h: hh },
-            sheet: { w: asset.width, h: asset.height },
-            ms: clampNumber(frame.durationMs, 60, 6e3, 400),
-            // squash：这一帧把显示高度压掉几个像素（做吃饭/呼吸的小起伏）
-            squash: Number(frame.squash) > 0 ? Number(frame.squash) : 0
-          });
-        }
-        if (frames.length === 0) return null;
-        const first = frames[0];
-        const ownCell = Array.isArray(anim.cell) && anim.cell.length >= 2 ? { width: Number(anim.cell[0]), height: Number(anim.cell[1]) } : null;
-        const useCell = ownCell && ownCell.width > 0 && ownCell.height > 0 ? ownCell : cell;
-        const cellW = useCell && Number(useCell.width) > 0 ? Number(useCell.width) : first.rect.w;
-        const cellH = useCell && Number(useCell.height) > 0 ? Number(useCell.height) : first.rect.h;
-        const bubbleSrc = anim.bubble && typeof anim.bubble.src === "string" ? anim.bubble.src : "";
-        const bubble = bubbleSrc ? {
-          url: `${ROUTE2}/pack/${encodeURIComponent(bubbleSrc)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ""}`,
-          size: Number(anim.bubble.size) > 0 ? Number(anim.bubble.size) : 120,
-          dx: Number.isFinite(Number(anim.bubble.dx)) ? Number(anim.bubble.dx) : 0,
-          dy: Number.isFinite(Number(anim.bubble.dy)) ? Number(anim.bubble.dy) : 0,
-          aspect: Number(anim.bubble.aspect) > 0 ? Number(anim.bubble.aspect) : 0.8
-        } : null;
-        const scale = Number(anim.scale) > 0 ? Number(anim.scale) : 1;
-        return {
-          key: anim.id || tag,
-          frames,
-          cell: { w: cellW, h: cellH },
-          scale,
-          // randomStart：每次出现随机挑一帧（点心就是随机出一种）
-          bubble,
-          randomStart: anim.randomStart === true,
-          // hold：停在当前帧不往下走
-          hold: anim.hold === true,
-          // groupSize：帧按组循环（比如每种食物 2 帧：正常 + 压 5px），
-          // 配合 randomStart 就是「随机出一种食物，然后只在这两帧之间起伏」
-          groupSize: Number(anim.groupSize) > 1 ? Math.round(Number(anim.groupSize)) : 1
-        };
-      }
-      const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1e3;
-      const OFFLINE_LOG_ALWAYS = /* @__PURE__ */ new Set([
-        "sleep",
-        "wake",
-        "nap",
-        "eat",
-        "meal",
-        "snack",
-        "boot",
-        "offline",
-        "noteQueued",
-        "noteReply",
-        "noteDelivered",
-        "agentReply",
-        "sessionStart",
-        "sessionEnd",
-        "sessionError",
-        "hungryWake"
-      ]);
-      let offlineSettling = false;
-      const OFFLINE_FAST_MS = 60 * 60 * 1e3;
-      function settleOfflineFast(home, now, capped) {
-        const c = home.character;
-        const startAt = now - capped;
-        const seconds = capped / 1e3;
-        c.satiety = clampNumber(Number(c.satiety), 0, 100, 60);
-        let nightMs = 0;
-        let dayMs = 0;
-        const step = 15 * 60 * 1e3;
-        for (let t = startAt; t < now; t += step) {
-          const h2 = new Date(t).getHours();
-          const span = Math.min(step, now - t);
-          if (h2 >= 22 || h2 < 6) nightMs += span;
-          else dayMs += span;
-        }
-        const nightHours = nightMs / 36e5;
-        const dayHours = dayMs / 36e5;
-        c.energy = clampNumber(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70);
-        c.mood = clampNumber(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60);
-        let nightHoursCount = 0;
-        for (let t = startAt; t < now; t += 30 * 60 * 1e3) {
-          const hh = new Date(t).getHours();
-          if (hh >= 22 || hh < 6) nightHoursCount += 0.5;
-        }
-        const sleptHours = nightHoursCount;
-        let wakeAt = startAt;
-        if (nightMs > 60 * 60 * 1e3) {
-          let t = startAt;
-          wakeAt = now;
-          while (t < now) {
-            if (new Date(t).getHours() >= 6) {
-              wakeAt = t;
-              break;
-            }
-            t += 15 * 60 * 1e3;
-          }
-        }
-        wakeAt = Math.min(wakeAt, now);
-        const slots = [7, 11, 17];
-        const day = new Date(startAt);
-        day.setHours(0, 0, 0, 0);
-        const mealTimes = [];
-        for (let d = 0; d < 3; d += 1) {
-          for (const hour of slots) {
-            const mealJitter = Math.floor(Math.random() * 55) * 6e4;
-            const at = day.getTime() + d * 864e5 + hour * 36e5 + mealJitter;
-            if (at > startAt && at <= now) mealTimes.push(at);
-          }
-        }
-        mealTimes.sort((a, b2) => a - b2);
-        const logs = [];
-        let cursor = startAt;
-        let meals = 0;
-        for (const at of mealTimes) {
-          c.satiety = clampNumber(Number(c.satiety) - 16e-4 * ((at - cursor) / 1e3), 0, 100, 60);
-          cursor = at;
-          if (meals >= 3) continue;
-          if (at < wakeAt) {
-            if (Number(c.satiety) >= 8) continue;
-            wakeAt = at;
-          }
-          if (Number(c.satiety) >= 70) continue;
-          c.satiety = Math.min(100, Math.max(Number(c.satiety), 70) + 6);
-          c.mood = Math.min(100, Number(c.mood) + 2);
-          logs.push({ at, end: at + 15 * 60 * 1e3, code: "meal" });
-          meals += 1;
-        }
-        c.satiety = clampNumber(Number(c.satiety) - 16e-4 * ((now - cursor) / 1e3), 0, 100, 60);
-        let sleepAt = 0;
-        if (sleptHours > 1) {
-          for (let t = startAt; t < now; t += 15 * 60 * 1e3) {
-            const hh = new Date(t).getHours();
-            if (hh >= 22 || hh < 6) {
-              sleepAt = t;
-              break;
-            }
-          }
-          if (sleepAt > 0) {
-            let t2 = sleepAt;
-            while (t2 < now) {
-              const d2 = new Date(t2);
-              const h2 = d2.getHours();
-              if (h2 >= 6 && h2 < 12 && (h2 > 6 || d2.getMinutes() >= 30)) break;
-              t2 += 15 * 60 * 1e3;
-            }
-            wakeAt = Math.min(now, t2);
-          }
-        }
-        const busy = [];
-        if (sleepAt > 0 && wakeAt > sleepAt) busy.push([sleepAt, wakeAt]);
-        for (const entry of logs) {
-          if (entry.code === "meal") busy.push([entry.at, entry.at + 15 * 60 * 1e3]);
-        }
-        const freeSlots = (from, to, minLen) => {
-          const gaps = [];
-          const sorted = busy.filter(([s0, e0]) => e0 > from && s0 < to).sort((a0, b0) => a0[0] - b0[0]);
-          let cursor2 = from;
-          for (const [s0, e0] of sorted) {
-            if (s0 > cursor2) gaps.push([cursor2, Math.min(s0, to)]);
-            cursor2 = Math.max(cursor2, e0);
-            if (cursor2 >= to) break;
-          }
-          if (cursor2 < to) gaps.push([cursor2, to]);
-          return gaps.filter(([s0, e0]) => e0 - s0 >= minLen);
-        };
-        const daily = ["read", "play", "window", "stretch", "tea", "sit", "stargaze"];
-        const pool = BEHAVIORS.filter((item) => daily.includes(item.id));
-        const awakeFrom = Math.max(wakeAt, startAt);
-        for (let i = 0; i < 3 && pool.length > 0; i += 1) {
-          const act = pool[Math.floor(Math.random() * pool.length)];
-          const gaps = freeSlots(awakeFrom, now, 20 * 60 * 1e3);
-          if (gaps.length === 0) break;
-          const [gs, ge] = gaps[Math.floor(Math.random() * gaps.length)];
-          const dur = (20 + Math.random() * 25) * 60 * 1e3;
-          const start = gs + Math.random() * Math.max(0, ge - gs - dur);
-          busy.push([start, start + dur]);
-          logs.push({ at: start, end: start + dur, code: act.log || act.id });
-        }
-        logs.sort((a, b2) => a.at - b2.at);
-        for (const entry of logs) {
-          pushLog(home, entry.at, entry.code, null);
-          if (entry.end) {
-            const row = home.log.find((item) => item.code === entry.code && item.at === entry.at);
-            if (row) row.end = entry.end;
-          }
-        }
-        if (sleepAt > 0) {
-          if (!Number.isFinite(wakeAt) || wakeAt <= sleepAt) {
-            wakeAt = Math.min(now, sleepAt + 6 * 3600 * 1e3);
-          }
-          home.log.unshift({ at: Math.max(sleepAt, wakeAt), end: now, code: "wake", arg: null });
-          home.log.unshift({ at: sleepAt, end: Math.max(sleepAt, wakeAt), code: "sleep", arg: null });
-          home.log.sort((a, b2) => b2.at - a.at);
-          if (home.log.length > MAX_LOG2) home.log.length = MAX_LOG2;
-        }
-        const hourNow = new Date(now).getHours();
-        const sleepDef = behaviorByKey("sleep", home.world && home.world.map) || BEHAVIORS.find((b) => b.base === "sleep");
-        const idleDef = defaultBehavior(home.world && home.world.map);
-        const target = (hourNow >= 22 || hourNow < 6) && sleepDef ? sleepDef : idleDef;
-        if (target) {
-          c.behaviorId = behaviorKey(target);
-          c.since = now;
-          c.until = now + Number(behaviorKind(target) === "sleep" ? 6 * 36e5 : 20 * 6e4);
-        }
-        clampCharacter(c, home);
-        return meals;
-      }
-      function settleOffline(home, now) {
-        const gap = now - home.updatedAt;
-        if (!Number.isFinite(gap) || gap < OFFLINE_MIN_GAP_MS2) return false;
-        const capped = Math.min(gap, OFFLINE_CAP_MS2);
-        if (capped > OFFLINE_FAST_MS) {
-          offlineSettling = true;
-          settleOfflineFast(home, now, capped);
-          offlineSettling = false;
-          home.updatedAt = now;
-          pushLog(home, now, "offline", { minutes: Math.round(capped / 6e4), capped: gap > capped });
-          if (gap >= 2 * 3600 * 1e3) {
-            const hour = new Date(now).getHours();
-            const code = hour >= 5 && hour < 11 ? "backMorning" : hour >= 21 || hour < 5 ? "backNight" : "back";
-            home.character.say = { code, text: null, until: now + 4500 };
-            home.character.emote = { tag: "stretch", until: now + 2600 };
-          }
-          return true;
-        }
-        let cursor = now - capped;
-        let steps = 0;
-        offlineSettling = true;
-        const eatenSlots = /* @__PURE__ */ new Set();
-        while (cursor < now && steps < 220) {
-          const next = Math.min(now, cursor + OFFLINE_STEP_MS2);
-          stepHome(home, next, (next - cursor) / 1e3);
-          const when = new Date(next);
-          const slot = mealSlotOf(when.getHours());
-          if (slot && home.character) {
-            const key = `${when.getFullYear()}-${when.getMonth()}-${when.getDate()}-${slot}`;
-            if (!eatenSlots.has(key) && home.character.satiety < 70) {
-              eatenSlots.add(key);
-              home.character.satiety = Math.min(100, home.character.satiety + 26);
-              home.character.mood = Math.min(100, (home.character.mood || 70) + 2);
-              pushLog(home, next, "meal", null);
-            }
-          }
-          cursor = next;
-          steps += 1;
-        }
-        offlineSettling = false;
-        home.updatedAt = now;
-        pushLog(home, now, "offline", { minutes: Math.round(capped / 6e4), capped: gap > capped });
-        if (gap >= 2 * 3600 * 1e3) {
-          const hour = new Date(now).getHours();
-          const code = hour >= 5 && hour < 11 ? "backMorning" : hour >= 21 || hour < 5 ? "backNight" : "back";
-          home.character.say = { code, text: null, until: now + 4500 };
-          home.character.emote = { tag: "stretch", until: now + 2600 };
-        }
-        return true;
-      }
+      const { clampNumber: clampNumber3, clamp01: clamp013, pad2: pad23, SEASONS: SEASONS3, seasonOf: seasonOf3, periodOf: periodOf3, WEATHER_TABLE: WEATHER_TABLE3, WEATHER_IDS: WEATHER_IDS3, weatherOf: weatherOf3, currentWeather: currentWeather3, weatherCodeToId: weatherCodeToId3, blendIndoorTemp: blendIndoorTemp3, SWING_PHASE_OFFSET: SWING_PHASE_OFFSET3, SWING_SEAT_DELAY_MS: SWING_SEAT_DELAY_MS3, swingState: swingState3, runtimeState: runtimeState3, OFFLINE_LOG_MIN_GAP_MS: OFFLINE_LOG_MIN_GAP_MS3, OFFLINE_LOG_ALWAYS: OFFLINE_LOG_ALWAYS3, OFFLINE_FAST_MS: OFFLINE_FAST_MS3, compositePhaseTables: compositePhaseTables3, frameIndexAt: frameIndexAt3, swingPhaseOf: swingPhaseOf3, SYNODIC_DAYS: SYNODIC_DAYS3, NEW_MOON_AT: NEW_MOON_AT3, moonPhase: moonPhase3, moonPhaseKey: moonPhaseKey3, moonLitPath: moonLitPath3, daylight: daylight3, sleepiness: sleepiness3, WEEKDAYS_ZH: WEEKDAYS_ZH3, WEEKDAYS_EN: WEEKDAYS_EN3, timeSnapshot: timeSnapshot3, indoorTemperature: indoorTemperature3, DEFAULT_EVENTS: DEFAULT_EVENTS3, BEHAVIORS: BEHAVIORS3, BEHAVIOR_BY_ID: BEHAVIOR_BY_ID3, mealSlotOf: mealSlotOf3, WEIGHT_VOCAB: WEIGHT_VOCAB3, outdoorTempOf: outdoorTempOf3, outdoorComfortOf: outdoorComfortOf3, hungerUrgeOf: hungerUrgeOf3, FACTOR_VOCAB: FACTOR_VOCAB3, SPOTS: SPOTS3, DEFAULT_PROPS: DEFAULT_PROPS3, ALARM_HOUR: ALARM_HOUR3, alarmTargetHour: alarmTargetHour3, behaviorKind: behaviorKind3, behaviorKey: behaviorKey3, behaviorByKey: behaviorByKey3, defaultBehavior: defaultBehavior3, eventIdMatches: eventIdMatches3, isSleepingBehavior: isSleepingBehavior3, normalizeEvent: normalizeEvent3, normalizeSay: normalizeSay3, pickSay: pickSay3, normalizeRequest: normalizeRequest3, requestAccepted: requestAccepted3, refusalText: refusalText3, replaceEvents: replaceEvents3, EVENT_CARRY: EVENT_CARRY3, applyEvents: applyEvents3, legacyWeight: legacyWeight3, weightFromData: weightFromData3, normalizeReplies: normalizeReplies3, matchReply: matchReply3, activityRef: activityRef3, normalizeActivity: normalizeActivity3, setActivity: setActivity3, sleepGate: sleepGate3, activityWeightMul: activityWeightMul3, behaviorWeight: behaviorWeight3, pickBehavior: pickBehavior3, pickDuration: pickDuration3, LOG_DEDUPE_MS: LOG_DEDUPE_MS3, LOG_WINDOWS: LOG_WINDOWS3, LOG_DEDUPE_DEFAULT: LOG_DEDUPE_DEFAULT3, pushLog: pushLog3, enterBehavior: enterBehavior3, createHome: createHome3, finiteOr: finiteOr3, clampCharacter: clampCharacter3, fillText: fillText3, HOME_MIGRATIONS: HOME_MIGRATIONS3, migrateHome: migrateHome3, normalizeHome: normalizeHome3, stepHome: stepHome3, ANIM_TAGS: ANIM_TAGS3, findAnimation: findAnimation3, buildAnimationView: buildAnimationView3 } = model_exports;
+      const { settleOfflineFast: settleOfflineFast2, settleOffline: settleOffline2 } = model_offline_exports;
+      const BUILD_REV = "8f714046";
       async function fetchJson(url, init) {
         const controller = typeof AbortController === "function" ? new AbortController() : null;
         const timer = controller ? setTimeout(() => controller.abort(), 8e3) : null;
@@ -3205,15 +3344,15 @@
       }
       async function loadReplies() {
         try {
-          const payload = await fetchJson(`${ROUTE2}/data/replies.json`);
-          return normalizeReplies(payload);
+          const payload = await fetchJson(`${ROUTE3}/data/replies.json`);
+          return normalizeReplies3(payload);
         } catch {
           return { rules: [], fallback: [] };
         }
       }
       async function readSave() {
         try {
-          const payload = await fetchJson(`${ROUTE2}/api/state`);
+          const payload = await fetchJson(`${ROUTE3}/api/state`);
           if (payload && payload.state) return payload.state;
           if (payload && payload.corrupt) return readLocalSave();
         } catch {
@@ -3223,7 +3362,7 @@
       }
       function readLocalSave() {
         try {
-          const raw = window.localStorage.getItem(LS_KEY2);
+          const raw = window.localStorage.getItem(LS_KEY3);
           if (!raw) return null;
           const parsed = JSON.parse(raw);
           return parsed && parsed.kind === "fishhome-state" ? parsed : null;
@@ -3233,20 +3372,20 @@
       }
       function writeLocalSave(home) {
         try {
-          window.localStorage.setItem(LS_KEY2, JSON.stringify(home));
+          window.localStorage.setItem(LS_KEY3, JSON.stringify(home));
         } catch {
         }
       }
       async function loadCharacterActions(pack) {
         const stamp = `${pack && typeof pack.version === "string" && pack.version !== "" ? `?v=${encodeURIComponent(pack.version)}` : "?"}${pack && pack.version ? "&" : ""}t=${Math.floor(Date.now() / 6e4)}`;
         try {
-          const index = await fetchJson(`${ROUTE2}/pack/actions/index.json${stamp}`);
+          const index = await fetchJson(`${ROUTE3}/pack/actions/index.json${stamp}`);
           const names = Array.isArray(index && index.actions) ? index.actions : [];
           const list = [];
           for (const name of names) {
             if (typeof name !== "string" || name === "") continue;
             try {
-              const action = await fetchJson(`${ROUTE2}/pack/actions/${encodeURIComponent(name)}.json${stamp}`);
+              const action = await fetchJson(`${ROUTE3}/pack/actions/${encodeURIComponent(name)}.json${stamp}`);
               if (!action || !Array.isArray(action.frames) || action.frames.length === 0) continue;
               list.push({
                 id: `action:${action.id || name}`,
@@ -3277,7 +3416,7 @@
         }
         try {
           const animationsFile = encodeURIComponent(pack && pack.animations || "animations.json");
-          const animations = await fetchJson(`${ROUTE2}/pack/${animationsFile}${stamp}`);
+          const animations = await fetchJson(`${ROUTE3}/pack/${animationsFile}${stamp}`);
           return Array.isArray(animations) ? animations : [];
         } catch {
           return [];
@@ -3286,7 +3425,7 @@
       async function writeSave(home) {
         writeLocalSave(home);
         try {
-          const response = await fetch(`${ROUTE2}/api/state`, {
+          const response = await fetch(`${ROUTE3}/api/state`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(home)
@@ -3379,7 +3518,7 @@
         }
         start() {
           if (this.timer !== null) return;
-          this.timer = setInterval(() => this.tick(), TICK_MS2);
+          this.timer = setInterval(() => this.tick(), TICK_MS3);
           void this.boot();
         }
         stop() {
@@ -3394,7 +3533,7 @@
           this.error = null;
           this.publish();
           try {
-            const meta = await fetchJson(`${ROUTE2}/api/meta`);
+            const meta = await fetchJson(`${ROUTE3}/api/meta`);
             if (!meta || !meta.ok) throw new Error("\u5BB6\u56ED\u670D\u52A1\u6CA1\u6709\u54CD\u5E94");
             this.meta = meta;
             const savedEarly = await readSave();
@@ -3415,9 +3554,9 @@
             this.packViews = this.buildViews();
             const saved = savedEarly;
             const now = Date.now();
-            this.home = normalizeHome(saved, now, meta.characterName);
+            this.home = normalizeHome3(saved, now, meta.characterName);
             if (!this.home.world.map) this.home.world.map = meta.map || "bedroom";
-            settleOffline(this.home, now);
+            settleOffline2(this.home, now);
             this.lastSavedAt = meta.savedAt || 0;
             this.phase = "ready";
             this.publish();
@@ -3439,11 +3578,11 @@
           if (typeof mapId2 !== "string" || mapId2 === "") return false;
           const now = Date.now();
           if (this.home) {
-            pushLog(this.home, now, "roomOut", { map: mapId2 });
+            pushLog3(this.home, now, "roomOut", { map: mapId2 });
             if (this.home.character) {
               this.home.character.emote = { tag: "walk", until: now + 1400 };
-              const translate = makeTranslate2(localeRef2.value);
-              this.home.character.say = { text: fillText(translate("door.leave"), this.home), until: now + 2600 };
+              const translate = makeTranslate3(localeRef3.value);
+              this.home.character.say = { text: fillText3(translate("door.leave"), this.home), until: now + 2600 };
             }
             this.publish();
           }
@@ -3453,7 +3592,7 @@
         /** 当前场景 id（localStorage 记住，下次打开还是它） */
         currentMap() {
           try {
-            const saved = window.localStorage.getItem(`${LS_KEY2}:map`);
+            const saved = window.localStorage.getItem(`${LS_KEY3}:map`);
             if (typeof saved === "string" && saved !== "") return saved;
           } catch {
           }
@@ -3474,7 +3613,7 @@
           if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
           const place = encodeURIComponent(String(props.weatherPlace || ""));
           try {
-            const response = await fetch(ROUTE2 + "/api/weather?lat=" + lat + "&lon=" + lon + "&place=" + place, {
+            const response = await fetch(ROUTE3 + "/api/weather?lat=" + lat + "&lon=" + lon + "&place=" + place, {
               headers: { accept: "application/json" }
             });
             if (!response.ok) return false;
@@ -3518,7 +3657,7 @@
             props.liveWeatherTemp = temp;
             props.liveWeatherCode = code;
             props.liveWeatherAt = Date.now();
-            home.world.weather = currentWeather(home);
+            home.world.weather = currentWeather3(home);
             if (typeof this.publish === "function") this.publish();
             if (typeof this.scheduleSave === "function") this.scheduleSave(800);
             return true;
@@ -3537,7 +3676,7 @@
         async setMap(mapId2) {
           if (typeof mapId2 !== "string" || mapId2 === "") return false;
           try {
-            window.localStorage.setItem(`${LS_KEY2}:map`, mapId2);
+            window.localStorage.setItem(`${LS_KEY3}:map`, mapId2);
           } catch {
           }
           this.history = [];
@@ -3550,12 +3689,12 @@
         /** data/maps 下有哪些场景（Host 提供；老版本 Host 没有这个接口就只会返回当前场景） */
         async loadMaps() {
           try {
-            const data = await fetchJson(`${ROUTE2}/api/maps`);
+            const data = await fetchJson(`${ROUTE3}/api/maps`);
             if (Array.isArray(data && data.maps) && data.maps.length > 0) return data.maps;
           } catch {
           }
           try {
-            const fallback = await fetchJson(`${ROUTE2}/data/maps/index.json`);
+            const fallback = await fetchJson(`${ROUTE3}/data/maps/index.json`);
             if (Array.isArray(fallback && fallback.maps) && fallback.maps.length > 0) return fallback.maps;
           } catch {
           }
@@ -3580,17 +3719,17 @@
           const mapPath = typeof meta.mapPath === "string" && meta.mapPath !== "" ? meta.mapPath : `maps/${typeof meta.map === "string" && meta.map !== "" ? meta.map : "bedroom"}/scene.json`;
           this.mapPath = mapPath;
           try {
-            const scene = await fetchJson(`${ROUTE2}/data/${mapPath}`);
+            const scene = await fetchJson(`${ROUTE3}/data/${mapPath}`);
             if (!alive()) return false;
             const bgFile = scene && typeof scene.background === "string" && scene.background !== "" ? scene.background : "background.json";
             const bgPath = resolveDataPath(mapPath, bgFile);
-            const bg = await fetchJson(`${ROUTE2}/data/${bgPath}`);
+            const bg = await fetchJson(`${ROUTE3}/data/${bgPath}`);
             if (!alive()) return false;
             const list = scene && Array.isArray(scene.furniture) ? scene.furniture : [];
             const defs = await Promise.all(list.map(async (id) => {
               if (typeof id !== "string" || id === "") return null;
               try {
-                return await fetchJson(`${ROUTE2}/data/${resolveDataPath(mapPath, `furniture/${id}.json`)}`);
+                return await fetchJson(`${ROUTE3}/data/${resolveDataPath(mapPath, `furniture/${id}.json`)}`);
               } catch {
                 return null;
               }
@@ -3600,7 +3739,7 @@
             const eventDefs = await Promise.all(eventList.map(async (id) => {
               if (typeof id !== "string" || id === "") return null;
               try {
-                return await fetchJson(`${ROUTE2}/data/${resolveDataPath(mapPath, `events/${id}.json`)}`);
+                return await fetchJson(`${ROUTE3}/data/${resolveDataPath(mapPath, `events/${id}.json`)}`);
               } catch {
                 return null;
               }
@@ -3615,7 +3754,7 @@
             applyFurniture(loaded);
             let allEvents = loadedEvents;
             try {
-              const res = await fetchJson(`${ROUTE2}/api/events`);
+              const res = await fetchJson(`${ROUTE3}/api/events`);
               if (res && res.ok === true && Array.isArray(res.events) && res.events.length > 0) {
                 allEvents = res.events.map((item) => ({
                   ...item,
@@ -3625,7 +3764,7 @@
             } catch {
             }
             if (!alive()) return false;
-            applyEvents(allEvents);
+            applyEvents3(allEvents);
             this.eventsGlobal = cloneJson(allEvents);
             if (this.home && this.home.world && scene && scene.id === this.home.world.map) {
               this.home.world.mapName = scene.name && (scene.name.zh || scene.name.en) || scene.id;
@@ -3647,7 +3786,7 @@
           }
         },
         furnitureUrl(id) {
-          return `${ROUTE2}/data/${resolveDataPath(this.mapPath || "maps/bedroom/scene.json", `furniture/${id}.json`)}`;
+          return `${ROUTE3}/data/${resolveDataPath(this.mapPath || "maps/bedroom/scene.json", `furniture/${id}.json`)}`;
         },
         /** 某个互动物在画面上的 x（用来决定往哪边偏头）。interact 的 target 和数据的 click 不是一套名字，这里做映射 */
         targetScreenX(target) {
@@ -3675,8 +3814,8 @@
         },
         /** 角色当前站在画面的 x */
         characterScreenX() {
-          const behavior = behaviorByKey(this.home.character.behaviorId, this.home.world && this.home.world.map) || defaultBehavior(this.home.world && this.home.world.map);
-          const spot = SPOTS[behavior.spot] || SPOTS.center;
+          const behavior = behaviorByKey3(this.home.character.behaviorId, this.home.world && this.home.world.map) || defaultBehavior3(this.home.world && this.home.world.map);
+          const spot = SPOTS3[behavior.spot] || SPOTS3.center;
           return project(spot.fx, spot.fy)[0];
         },
         /** 往 target 偏一下头（dir = 1 右 / -1 左） */
@@ -3710,7 +3849,7 @@
           this.home.world.mapName = name && (name.zh || name.en) || view;
           const last = this.home.log && this.home.log[0];
           if (!last || last.code !== "move" || Date.now() - last.at > 2 * 60 * 1e3) {
-            pushLog(this.home, Date.now(), "move", null);
+            pushLog3(this.home, Date.now(), "move", null);
           }
           return true;
         }
@@ -3874,7 +4013,7 @@
             let remoteReveal = mode === "reveal";
             if (mode === "folder") {
               try {
-                const probe = await fetchJson(`${ROUTE2}/api/probe`, {
+                const probe = await fetchJson(`${ROUTE3}/api/probe`, {
                   method: "POST",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({ path: target })
@@ -3902,7 +4041,7 @@
             };
           }
           try {
-            const payload = await fetchJson(`${ROUTE2}/api/open`, {
+            const payload = await fetchJson(`${ROUTE3}/api/open`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ kind: mode, path: target })
@@ -3922,7 +4061,7 @@
         /** 保存房间截图：把客户端栅格化的 PNG 交给 Host 落到 test/shots（本地调试用，不进仓库） */
         async saveShot(payload) {
           try {
-            const data = await fetchJson(`${ROUTE2}/api/shot`, {
+            const data = await fetchJson(`${ROUTE3}/api/shot`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify(payload)
@@ -4074,7 +4213,7 @@
             saved += 1;
           }
           if (this.sceneDirty && this.sceneDoc) {
-            const response = await fetch(`${ROUTE2}/data/${this.mapPath || "maps/bedroom/scene.json"}`, {
+            const response = await fetch(`${ROUTE3}/data/${this.mapPath || "maps/bedroom/scene.json"}`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify(this.sceneDoc)
@@ -4152,7 +4291,7 @@
         async loadPackFiles() {
           if (Array.isArray(this.packFiles)) return this.packFiles;
           try {
-            const data = await fetchJson(`${ROUTE2}/api/pack-files`);
+            const data = await fetchJson(`${ROUTE3}/api/pack-files`);
             this.packFiles = Array.isArray(data.files) ? data.files : [];
           } catch {
             this.packFiles = [];
@@ -4190,21 +4329,21 @@
         /** 改一个事件定义（内存里，保存才写盘） */
         updateEvent(id, raw) {
           if (!raw || typeof raw !== "object") return false;
-          const list = cloneJson(BEHAVIORS);
+          const list = cloneJson(BEHAVIORS3);
           const place = raw.map || raw.room || "";
           const index = list.findIndex((event) => event.id === id && (!place || (event.map || event.room) === place));
           if (index < 0) return false;
           list[index] = { ...raw, id };
-          applyEvents(list);
+          applyEvents3(list);
           this.publish();
           return true;
         },
         /** 把事件表逐件写回 data/maps/<map>/events/*.json */
         async saveEvents() {
           let saved = 0;
-          for (const event of BEHAVIORS) {
+          for (const event of BEHAVIORS3) {
             const place = event.map || event.room || (this.mapPath || "maps/bedroom/scene.json").split("/")[1] || "bedroom";
-            const response = await fetch(`${ROUTE2}/data/maps/${place}/events/${event.id}.json`, {
+            const response = await fetch(`${ROUTE3}/data/maps/${place}/events/${event.id}.json`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify(event)
@@ -4212,7 +4351,7 @@
             if (!response.ok) throw new Error(`\u4FDD\u5B58\u4E8B\u4EF6 ${event.id} \u5931\u8D25\uFF1AHTTP ${response.status}`);
             saved += 1;
           }
-          this.eventsSource = cloneJson(BEHAVIORS);
+          this.eventsSource = cloneJson(BEHAVIORS3);
           return saved;
         }
       };
@@ -4250,20 +4389,20 @@
             const tags = Array.isArray(anim.tags) && anim.tags.length > 0 ? anim.tags : [anim.id];
             for (const tag of tags) {
               if (typeof tag !== "string" || views[tag]) continue;
-              const view = buildAnimationView(animations, assets, tag, cell);
+              const view = buildAnimationView3(animations, assets, tag, cell);
               if (view) views[tag] = view;
             }
           }
           for (const tag of ["idle", "walk", "read", "work", "play", "stretch", "sleep"]) {
             if (views[tag]) continue;
-            const view = buildAnimationView(animations, assets, tag, cell);
+            const view = buildAnimationView3(animations, assets, tag, cell);
             if (view) views[tag] = view;
           }
           const swingAnim = animations.find((anim) => anim && (anim.id === "swing" || anim.id === "action:swing" || Array.isArray(anim.tags) && anim.tags.includes("swing")));
           if (swingAnim && Array.isArray(swingAnim.frames)) {
             const table = swingAnim.frames.map((frame) => frame && frame.phase || "center");
-            if (table.some((p) => p !== "center")) swingPhaseTable = table;
-            swingFrameDurations = swingAnim.frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3);
+            if (table.some((p) => p !== "center")) swingState3.phaseTable = table;
+            swingState3.frameDurations = swingAnim.frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3);
           }
           for (const anim of animations) {
             const frames = anim && anim.frames;
@@ -4274,12 +4413,12 @@
               table,
               durations: frames.map((frame) => Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1e3)
             };
-            if (anim.id) compositePhaseTables[anim.id] = entry;
-            for (const tag of anim.tags || []) compositePhaseTables[tag] = entry;
-            compositePhaseTables[`anim:${anim.id}`] = entry;
+            if (anim.id) compositePhaseTables3[anim.id] = entry;
+            for (const tag of anim.tags || []) compositePhaseTables3[tag] = entry;
+            compositePhaseTables3[`anim:${anim.id}`] = entry;
           }
           if (!views.idle) {
-            const fallback = buildAnimationView(animations, assets, "idle", cell);
+            const fallback = buildAnimationView3(animations, assets, "idle", cell);
             if (fallback) views.idle = fallback;
           }
           return views;
@@ -4288,10 +4427,10 @@
           if (this.phase !== "ready" || !this.home) return;
           const now = Date.now();
           const gap = now - this.home.updatedAt;
-          if (gap > OFFLINE_MIN_GAP_MS2) {
-            settleOffline(this.home, now);
+          if (gap > OFFLINE_MIN_GAP_MS4) {
+            settleOffline2(this.home, now);
           } else {
-            stepHome(this.home, now);
+            stepHome3(this.home, now);
           }
           this.syncSleepRoom(now);
           this.syncMealRoom(now);
@@ -4330,7 +4469,7 @@
             this.sawMealAfterWake = false;
             return;
           }
-          if (behaviorKind(c.behaviorId) === "meal" || behaviorKind(c.behaviorId) === "snack") {
+          if (behaviorKind3(c.behaviorId) === "meal" || behaviorKind3(c.behaviorId) === "snack") {
             this.sawMealAfterWake = true;
             return;
           }
@@ -4363,20 +4502,20 @@
           }
           if (Array.isArray(d.say) && d.say.length > 0) {
             try {
-              const t = makeTranslate2(localeRef2.value);
+              const t = makeTranslate3(localeRef3.value);
               const key = d.say[Math.floor(Math.random() * d.say.length)];
               const text = t(key);
               if (text && text !== key) c.say = { text, until: now + 4200 };
             } catch {
             }
           }
-          if (typeof d.log === "string" && d.log !== "") pushLog(home, now, d.log, d.arg || null);
+          if (typeof d.log === "string" && d.log !== "") pushLog3(home, now, d.log, d.arg || null);
         },
         releaseStaleWork(now) {
           const home = this.home;
           if (!home || !home.character) return;
           const character = home.character;
-          if (behaviorKind(character.behaviorId) !== "work") return;
+          if (behaviorKind3(character.behaviorId) !== "work") return;
           const running = Number(this.activity && this.activity.running || 0);
           if (running > 0) return;
           const since = Number(character.since) || 0;
@@ -4392,20 +4531,20 @@
           const home = this.home;
           if (!home || !home.character || !home.world) return;
           const bid = String(home.character.behaviorId || "");
-          if (eventIdMatches("sleep", bid) || eventIdMatches("nap", bid)) return;
+          if (eventIdMatches3("sleep", bid) || eventIdMatches3("nap", bid)) return;
           const satiety = Number(home.character.satiety);
           if (!Number.isFinite(satiety)) return;
           if (satiety < 8) {
             const behavior2 = home.character.behaviorId;
             if (behavior2 === "sleep" || behavior2 === "nap") {
-              home.character.behaviorId = behaviorKey(defaultBehavior(home.world && home.world.map));
+              home.character.behaviorId = behaviorKey3(defaultBehavior3(home.world && home.world.map));
               home.character.since = now;
               home.character.until = now + 5 * 60 * 1e3;
               home.character.lastEventId = null;
               this.resumeSleepPending = true;
               this.resumeSleepDeadline = now + 3 * 3600 * 1e3;
               if (this.pushLog || true) {
-                if (typeof pushLog === "function") pushLog(home, now, "hungryWake", null);
+                if (typeof pushLog3 === "function") pushLog3(home, now, "hungryWake", null);
               }
             }
           }
@@ -4424,17 +4563,17 @@
           const home = this.home;
           if (!home || !home.character || !home.world) return;
           const sid = String(home.character.behaviorId || "");
-          const sleeping = eventIdMatches("sleep", sid) || eventIdMatches("nap", sid);
-          const current = typeof home.world.map === "string" && home.world.map !== "" ? home.world.map : SLEEP_ROOM2;
+          const sleeping = eventIdMatches3("sleep", sid) || eventIdMatches3("nap", sid);
+          const current = typeof home.world.map === "string" && home.world.map !== "" ? home.world.map : SLEEP_ROOM3;
           if (sleeping) {
             const bidNow = String(home.character.behaviorId || "");
-            const wantHere = BEHAVIORS.find((b) => b.kind === behaviorKind(bidNow) && (b.room || b.map) === current);
-            if (wantHere && behaviorKey(wantHere) !== bidNow) home.character.behaviorId = behaviorKey(wantHere);
-            if (current !== SLEEP_ROOM2) {
-              home.world.map = SLEEP_ROOM2;
-              const swapped = BEHAVIORS.find((b) => b.kind === behaviorKind(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM2);
-              if (swapped) home.character.behaviorId = behaviorKey(swapped);
-              pushLog(home, now, "goBedroom", null);
+            const wantHere = BEHAVIORS3.find((b) => b.kind === behaviorKind3(bidNow) && (b.room || b.map) === current);
+            if (wantHere && behaviorKey3(wantHere) !== bidNow) home.character.behaviorId = behaviorKey3(wantHere);
+            if (current !== SLEEP_ROOM3) {
+              home.world.map = SLEEP_ROOM3;
+              const swapped = BEHAVIORS3.find((b) => b.kind === behaviorKind3(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM3);
+              if (swapped) home.character.behaviorId = behaviorKey3(swapped);
+              pushLog3(home, now, "goBedroom", null);
               this.lastSleeping = true;
             }
             return;
@@ -4444,7 +4583,7 @@
             const viewed = this.currentMap();
             if (viewed && viewed !== home.world.map) {
               home.world.map = viewed;
-              pushLog(home, now, "backHere", null);
+              pushLog3(home, now, "backHere", null);
             }
           }
         },
@@ -4456,8 +4595,8 @@
           if (this.activityBusy) return this.activity;
           this.activityBusy = true;
           try {
-            const payload = await fetchJson(`${ROUTE2}/api/activity`);
-            const next = normalizeActivity(payload);
+            const payload = await fetchJson(`${ROUTE3}/api/activity`);
+            const next = normalizeActivity3(payload);
             if (next) this.applyActivity(next);
           } catch {
           } finally {
@@ -4485,7 +4624,7 @@
           const previous = this.activity;
           if (unchanged && previous) return;
           this.activity = next;
-          setActivity(next);
+          setActivity3(next);
           if (!this.home || !this.home.character) return;
           const now = Date.now();
           const character = this.home.character;
@@ -4493,40 +4632,40 @@
           const nowRunning = next.running;
           const passive = ["idle", "read", "stretch", "window"];
           const sleepId = String(character.behaviorId || "");
-          const isSleeping = eventIdMatches("sleep", sleepId) || eventIdMatches("nap", sleepId);
+          const isSleeping = eventIdMatches3("sleep", sleepId) || eventIdMatches3("nap", sleepId);
           if (isSleeping && nowRunning > 0 && wasRunning === 0) {
             if (Math.random() < 0.45) {
               try {
-                const t = makeTranslate2(localeRef2.value);
+                const t = makeTranslate3(localeRef3.value);
                 const text = t("say.sleepTalk");
                 if (text && text !== "say.sleepTalk") character.say = { text, until: now + 4200 };
               } catch {
               }
-              pushLog(this.home, now, "dream", { variant: "talk" });
+              pushLog3(this.home, now, "dream", { variant: "talk" });
             }
             return;
           }
           const noteQuiet = now < (Number(this.noteQuietUntil) || 0);
           if (nowRunning > 0 && wasRunning === 0 && noteQuiet) this.noteSuppressedSession = true;
           if (nowRunning > 0 && now >= (Number(this.workBreakUntil) || 0) && wasRunning === 0 && !noteQuiet) {
-            const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS2;
+            const flapping = now - (Number(this.lastSessionStartAt) || 0) < SESSION_FLAP_MS3;
             if (!flapping) {
               this.lastSessionStartAt = now;
-              pushLog(this.home, now, "sessionStart", null);
+              pushLog3(this.home, now, "sessionStart", null);
             } else {
               const stale = this.home.log.findIndex((entry) => entry.code === "sessionEnd");
-              if (stale >= 0 && now - this.home.log[stale].at < SESSION_FLAP_MS2) this.home.log.splice(stale, 1);
+              if (stale >= 0 && now - this.home.log[stale].at < SESSION_FLAP_MS3) this.home.log.splice(stale, 1);
             }
-            if (passive.includes(behaviorKind(character.behaviorId))) {
+            if (passive.includes(behaviorKind3(character.behaviorId))) {
               this.lastWorkNudgeAt = now;
               if (!this.workStreakStart) this.workStreakStart = now;
               this.forceBehavior(this.behaviorForRoom("work"));
             }
           }
-          if (nowRunning > 0 && !noteQuiet && passive.includes(behaviorKind(character.behaviorId))) {
+          if (nowRunning > 0 && !noteQuiet && passive.includes(behaviorKind3(character.behaviorId))) {
             const sinceNudge = now - (Number(this.lastWorkNudgeAt) || 0);
             const sinceUserAction = now - (Number(this.lastUserActionAt) || 0);
-            if (sinceNudge > WORK_NUDGE_MS2 && sinceUserAction > USER_PRIORITY_MS2) {
+            if (sinceNudge > WORK_NUDGE_MS3 && sinceUserAction > USER_PRIORITY_MS3) {
               this.lastWorkNudgeAt = now;
               this.forceBehavior(this.behaviorForRoom("work"));
             }
@@ -4538,18 +4677,18 @@
           if (nowRunning === 0 && wasRunning > 0) {
             const fromNote = this.noteSuppressedSession === true;
             this.noteSuppressedSession = false;
-            const flapping = now - (Number(this.lastSessionEndAt) || 0) < SESSION_FLAP_MS2;
+            const flapping = now - (Number(this.lastSessionEndAt) || 0) < SESSION_FLAP_MS3;
             if (!flapping && !fromNote) {
               this.lastSessionEndAt = now;
-              pushLog(this.home, now, "sessionEnd", null);
-              character.mood = clampNumber(character.mood + 4, 0, 100, character.mood);
-              if (eventIdMatches("work", character.behaviorId || "")) this.forceBehavior(this.behaviorForRoom("stretch"));
+              pushLog3(this.home, now, "sessionEnd", null);
+              character.mood = clampNumber3(character.mood + 4, 0, 100, character.mood);
+              if (eventIdMatches3("work", character.behaviorId || "")) this.forceBehavior(this.behaviorForRoom("stretch"));
             }
           }
           const previousErrors = previous ? previous.counters.errors : 0;
           if (next.counters.errors > previousErrors) {
-            pushLog(this.home, now, "sessionError", null);
-            character.mood = clampNumber(character.mood - 5, 0, 100, character.mood);
+            pushLog3(this.home, now, "sessionError", null);
+            character.mood = clampNumber3(character.mood - 5, 0, 100, character.mood);
           }
         },
         /**
@@ -4564,22 +4703,22 @@
           this.replyLocally(clean, now);
           const targetId = this.activity && this.activity.notes && this.activity.notes.targetId || (this.home && typeof this.home.noteTarget === "string" ? this.home.noteTarget : "");
           if (this.clientSessions && targetId) {
-            const delivered = await this.promptSession(targetId, `${NOTE_MARK2}${clean}`);
+            const delivered = await this.promptSession(targetId, `${NOTE_MARK3}${clean}`);
             if (delivered) {
               this.noteQuietUntil = Date.now() + 150 * 1e3;
-              void fetchJson(`${ROUTE2}/api/note`, {
+              void fetchJson(`${ROUTE3}/api/note`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ text: clean, delivered: true, sessionId: targetId, clientSessions: true })
               }).catch(() => {
               });
-              pushLog(this.home, now, "noteDelivered", null);
+              pushLog3(this.home, now, "noteDelivered", null);
               this.publish();
               return { ok: true, delivered: true, target: targetId };
             }
           }
           try {
-            const payload = await fetchJson(`${ROUTE2}/api/note`, {
+            const payload = await fetchJson(`${ROUTE3}/api/note`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ text: clean, clientSessions: !!this.clientSessions, sessionId: targetId })
@@ -4596,11 +4735,11 @@
         replyLocally(text, now) {
           const character = this.home && this.home.character;
           if (!character) return;
-          const reply = matchReply(this.replies, text, localeRef2.value);
-          pushLog(this.home, now, "noteQueued", null);
-          if (reply.text) pushLog(this.home, now, "noteReply", { text: reply.text });
+          const reply = matchReply3(this.replies, text, localeRef3.value);
+          pushLog3(this.home, now, "noteQueued", null);
+          if (reply.text) pushLog3(this.home, now, "noteReply", { text: reply.text });
           const passive = ["idle", "read", "stretch", "window"];
-          if (reply.behavior && passive.includes(behaviorKind(character.behaviorId))) {
+          if (reply.behavior && passive.includes(behaviorKind3(character.behaviorId))) {
             this.forceBehavior(reply.behavior);
           }
           character.say = { text: reply.text || text, until: now + 6e3 };
@@ -4624,14 +4763,14 @@
         async setNoteTarget(sessionId) {
           const wanted = typeof sessionId === "string" ? sessionId : "";
           try {
-            const payload = await fetchJson(`${ROUTE2}/api/note-target`, {
+            const payload = await fetchJson(`${ROUTE3}/api/note-target`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ sessionId: wanted })
             });
-            const nextNotes = normalizeActivity({ notes: payload });
+            const nextNotes = normalizeActivity3({ notes: payload });
             if (nextNotes && nextNotes.notes) {
-              this.activity = { ...this.activity || normalizeActivity({}), notes: nextNotes.notes };
+              this.activity = { ...this.activity || normalizeActivity3({}), notes: nextNotes.notes };
               this.publish();
             }
             if (this.home) {
@@ -4666,7 +4805,7 @@
           this.saveTimer = setTimeout(() => {
             this.saveTimer = null;
             void this.flushSave();
-          }, delayMs === void 0 ? SAVE_DEBOUNCE_MS2 : delayMs);
+          }, delayMs === void 0 ? SAVE_DEBOUNCE_MS3 : delayMs);
         },
         async flushSave() {
           if (!this.home) return;
@@ -4696,20 +4835,20 @@
             const saved = await readSave();
             if (!saved) return;
             const now = Date.now();
-            this.home = normalizeHome(saved, now, this.meta ? this.meta.characterName : void 0);
-            settleOffline(this.home, now);
+            this.home = normalizeHome3(saved, now, this.meta ? this.meta.characterName : void 0);
+            settleOffline2(this.home, now);
             this.publish();
           } catch {
           }
         },
         toggleProp(key) {
-          if (!this.home || !(key in DEFAULT_PROPS)) return;
+          if (!this.home || !(key in DEFAULT_PROPS3)) return;
           const props = this.home.world.props;
           props[key] = !props[key];
           const SILENT = /* @__PURE__ */ new Set(["gardenSnow", "teaUmbrella"]);
           if (!SILENT.has(key)) {
             const code = `${key}${props[key] ? "On" : "Off"}`;
-            pushLog(this.home, Date.now(), code, null);
+            pushLog3(this.home, Date.now(), code, null);
           }
           if (key === "curtainOpen") {
             this.home.log[0].code = props[key] ? "curtainOpen" : "curtainClose";
@@ -4732,11 +4871,11 @@
           const bid = String(home.character.behaviorId || "");
           const map = typeof home.world.map === "string" ? home.world.map : "";
           if (!bid || !map) return;
-          const cur = behaviorByKey(bid, map);
+          const cur = behaviorByKey3(bid, map);
           const base = cur ? cur.base || cur.id : String(bid).replace(/^.*:/, "").replace(/_(bedroom|living|garden)$/, "");
           if (!base) return;
-          const want = BEHAVIORS.find((b) => (b.base || b.id) === base && (b.room || b.map) === map);
-          if (want && behaviorKey(want) !== bid) home.character.behaviorId = behaviorKey(want);
+          const want = BEHAVIORS3.find((b) => (b.base || b.id) === base && (b.room || b.map) === map);
+          if (want && behaviorKey3(want) !== bid) home.character.behaviorId = behaviorKey3(want);
         },
         /**
          * 取「她当前房间」里的同名事件（work → work_living），没有就退回原名。
@@ -4746,8 +4885,8 @@
           const home = this.home;
           const map = home && home.world && typeof home.world.map === "string" ? home.world.map : "";
           if (map) {
-            const found = BEHAVIORS.find((b) => b.kind === base && (b.room || b.map) === map);
-            if (found) return behaviorKey(found);
+            const found = BEHAVIORS3.find((b) => b.kind === base && (b.room || b.map) === map);
+            if (found) return behaviorKey3(found);
           }
           return base;
         },
@@ -4757,9 +4896,9 @@
           const props = home.world.props;
           if (!props) return;
           const id = String(home.character.behaviorId || "");
-          const sleeping = eventIdMatches("sleep", id) || eventIdMatches("nap", id);
+          const sleeping = eventIdMatches3("sleep", id) || eventIdMatches3("nap", id);
           const KEYS = ["deskLamp", "bedLamp", "livingLamp"];
-          const watching = eventIdMatches("watch_tv", id);
+          const watching = eventIdMatches3("watch_tv", id);
           const inLiving = home.world.map === "living";
           if (props.tvOn === true && !watching && (!inLiving || sleeping)) props.tvOn = false;
           if (sleeping) {
@@ -4785,7 +4924,7 @@
           if (!map) return;
           let name = "";
           try {
-            const t = makeTranslate2(localeRef2.value);
+            const t = makeTranslate3(localeRef3.value);
             const text = t(`map.${map}`);
             name = text && text !== `map.${map}` ? text : "";
           } catch {
@@ -4801,7 +4940,7 @@
           if (!map) return;
           let name = "";
           try {
-            const t = makeTranslate2(localeRef2.value);
+            const t = makeTranslate3(localeRef3.value);
             const text = t(`map.${map}`);
             name = text && text !== `map.${map}` ? text : "";
           } catch {
@@ -4874,16 +5013,16 @@
               this.home.character.say = { code: `pat${n}`, text: null, until: now + 2600 };
               this.home.character.lastSaidAt = now;
             }
-            pushLog(this.home, now, "pat", null);
+            pushLog3(this.home, now, "pat", null);
             this.publish();
             this.scheduleSave(1500);
             return;
           }
-          if (typeof target === "string" && behaviorByKey(target, this.home.world && this.home.world.map)) {
+          if (typeof target === "string" && behaviorByKey3(target, this.home.world && this.home.world.map)) {
             this.preferLocalEvent(target);
             return this.forceBehavior(target, { pull: true });
           }
-          if (typeof target === "string" && Object.prototype.hasOwnProperty.call(DEFAULT_PROPS, target)) {
+          if (typeof target === "string" && Object.prototype.hasOwnProperty.call(DEFAULT_PROPS3, target)) {
             return this.toggleProp(target);
           }
           if (target === "reset") {
@@ -4894,28 +5033,28 @@
         forceBehavior(id, opts) {
           if (!this.home) return false;
           const mapNow = this.home.world && this.home.world.map;
-          const resolved = behaviorByKey(id, mapNow);
-          if (resolved) id = behaviorKey(resolved);
-          if (!BEHAVIOR_BY_ID[id]) return false;
+          const resolved = behaviorByKey3(id, mapNow);
+          if (resolved) id = behaviorKey3(resolved);
+          if (!BEHAVIOR_BY_ID3[id]) return false;
           if (opts && opts.pull === true) this.pullToViewedRoom();
-          const current = behaviorByKey(this.home.character && this.home.character.behaviorId, mapNow);
+          const current = behaviorByKey3(this.home.character && this.home.character.behaviorId, mapNow);
           if (current && current.uninterruptible === true && current.id !== id) {
             this.applyDisturb(current);
             return false;
           }
-          const behavior = BEHAVIOR_BY_ID[id];
+          const behavior = BEHAVIOR_BY_ID3[id];
           if (behavior && typeof behavior.room === "string" && behavior.room !== "" && this.home.world && this.home.world.map !== behavior.room) {
             this.home.world.map = behavior.room;
           }
           const now = Date.now();
-          const clock = timeSnapshot(new Date(now), localeRef2.value);
+          const clock = timeSnapshot3(new Date(now), localeRef3.value);
           const character = this.home.character;
-          if (!requestAccepted(behavior, character, clock, this.home.world.props)) {
+          if (!requestAccepted3(behavior, character, clock, this.home.world.props)) {
             const request = behavior.request || {};
             const refuse = request.refuse || {};
-            const text = refusalText(behavior, localeRef2.value);
+            const text = refusalText3(behavior, localeRef3.value);
             if (text) character.say = { text, until: now + 3200 };
-            if (refuse.anim && (BEHAVIOR_BY_ID[refuse.anim] || behaviorByKey(refuse.anim, mapNow))) {
+            if (refuse.anim && (BEHAVIOR_BY_ID3[refuse.anim] || behaviorByKey3(refuse.anim, mapNow))) {
               character.emote = { tag: refuse.anim, until: now + 3e3 };
             }
             if (Number.isFinite(refuse.mood) && refuse.mood !== 0) {
@@ -4925,11 +5064,11 @@
             this.scheduleSave(1200);
             return false;
           }
-          enterBehavior(this.home, behavior, now);
+          enterBehavior3(this.home, behavior, now);
           const quietFor = now - (Number(character.lastSaidAt) || 0);
           const shouldSay = behavior.say && (quietFor > 90 * 1e3 || Math.random() < behavior.say.chance);
           if (shouldSay) {
-            const text = pickSay(behavior, localeRef2.value);
+            const text = pickSay3(behavior, localeRef3.value);
             if (text) {
               character.say = { text, until: now + 3200 };
               character.lastSaidAt = now;
@@ -4977,15 +5116,15 @@
       }
       function applyScene(scene) {
         const room = scene && typeof scene === "object" && scene.room && typeof scene.room === "object" ? scene.room : DEFAULT_ROOM;
-        const cols = clampNumber(room.cols, 4, 64, DEFAULT_ROOM.cols);
-        const rows = clampNumber(room.rows, 4, 64, DEFAULT_ROOM.rows);
-        const wall = clampNumber(room.wallHeight, 60, 1200, DEFAULT_ROOM.wallHeight);
+        const cols = clampNumber3(room.cols, 4, 64, DEFAULT_ROOM.cols);
+        const rows = clampNumber3(room.rows, 4, 64, DEFAULT_ROOM.rows);
+        const wall = clampNumber3(room.wallHeight, 60, 1200, DEFAULT_ROOM.wallHeight);
         const canvas = Array.isArray(room.canvas) ? room.canvas : DEFAULT_ROOM.canvas;
-        const canvasW = clampNumber(canvas[0], 400, 4e3, DEFAULT_ROOM.canvas[0]);
-        const canvasH = clampNumber(canvas[1], 300, 4e3, DEFAULT_ROOM.canvas[1]);
+        const canvasW = clampNumber3(canvas[0], 400, 4e3, DEFAULT_ROOM.canvas[0]);
+        const canvasH = clampNumber3(canvas[1], 300, 4e3, DEFAULT_ROOM.canvas[1]);
         const margin = room.margin && typeof room.margin === "object" ? room.margin : DEFAULT_ROOM.margin;
-        const mx = clampNumber(margin.x, 0, 240, DEFAULT_ROOM.margin.x);
-        const top = clampNumber(margin.top, 0, 240, DEFAULT_ROOM.margin.top);
+        const mx = clampNumber3(margin.x, 0, 240, DEFAULT_ROOM.margin.x);
+        const top = clampNumber3(margin.top, 0, 240, DEFAULT_ROOM.margin.top);
         const kx = (canvasW - 2 * mx) / (cols + rows);
         geom.canvasW = canvasW;
         geom.canvasH = canvasH;
@@ -4993,14 +5132,14 @@
         geom.rows = rows;
         geom.wall = wall;
         geom.kx = kx;
-        geom.ky = kx * clampNumber(Number(room && room.projection), 0.3, 0.6, 0.5);
+        geom.ky = kx * clampNumber3(Number(room && room.projection), 0.3, 0.6, 0.5);
         geom.cx = mx + rows * kx;
         geom.cy = top + wall;
         const cameraRaw = room.camera && typeof room.camera === "object" ? room.camera : {};
         const mode = cameraRaw.mode === "follow" || cameraRaw.mode === "soft" ? cameraRaw.mode : "fixed";
-        const winW = clampNumber(Array.isArray(cameraRaw.window) ? cameraRaw.window[0] : cameraRaw.window, 200, canvasW, canvasW);
-        const winH = clampNumber(Array.isArray(cameraRaw.window) ? cameraRaw.window[1] : cameraRaw.window, 150, canvasH, canvasH);
-        geom.camera = { mode, windowW: winW, windowH: winH, follow: clampNumber(cameraRaw.follow, 0, 1, mode === "soft" ? 0.35 : 1) };
+        const winW = clampNumber3(Array.isArray(cameraRaw.window) ? cameraRaw.window[0] : cameraRaw.window, 200, canvasW, canvasW);
+        const winH = clampNumber3(Array.isArray(cameraRaw.window) ? cameraRaw.window[1] : cameraRaw.window, 150, canvasH, canvasH);
+        geom.camera = { mode, windowW: winW, windowH: winH, follow: clampNumber3(cameraRaw.follow, 0, 1, mode === "soft" ? 0.35 : 1) };
         sceneRef.value = scene && typeof scene === "object" ? scene : null;
         const spots = scene && typeof scene === "object" && scene.spots && typeof scene.spots === "object" ? scene.spots : null;
         if (spots) {
@@ -5010,7 +5149,7 @@
             const fx = Number(spot.fx);
             const fy = Number(spot.fy);
             if (!Number.isFinite(fx) || !Number.isFinite(fy)) continue;
-            SPOTS[key] = { fx, fy, scale: 1 };
+            SPOTS3[key] = { fx, fy, scale: 1 };
           }
         }
         return geom;
@@ -5167,7 +5306,7 @@
         glass: "#f8fbff"
       };
       function gradientVector(angle) {
-        const rad = clampNumber(angle, 0, 360, 90) * Math.PI / 180;
+        const rad = clampNumber3(angle, 0, 360, 90) * Math.PI / 180;
         const dx = Math.cos(rad) / 2;
         const dy = Math.sin(rad) / 2;
         return { x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy };
@@ -5182,7 +5321,7 @@
             { key: `bg-${layer.id}`, id: `fh-bg-${layer.id}`, ...gradientVector(fill.angle) },
             stops.map((stop, index) => h("stop", {
               key: index,
-              offset: `${clamp01(Number(stop.at) || 0) * 100}%`,
+              offset: `${clamp013(Number(stop.at) || 0) * 100}%`,
               stopColor: typeof stop.color === "string" ? stop.color : "#cccccc"
             }))
           );
@@ -5209,7 +5348,7 @@
             patternTransform: transform
           },
           h("image", {
-            href: `${ROUTE2}/pack/${encodeURIComponent(tile.art)}`,
+            href: `${ROUTE3}/pack/${encodeURIComponent(tile.art)}`,
             x: 0,
             y: 0,
             width: tw,
@@ -5344,9 +5483,9 @@
             }
             const grid = layer.grid && typeof layer.grid === "object" ? layer.grid : null;
             if (grid) {
-              const step = clampNumber(grid.step, 0.5, 8, 1);
+              const step = clampNumber3(grid.step, 0.5, 8, 1);
               const color = typeof grid.color === "string" ? grid.color : "#b89f7c";
-              const opacity = clampNumber(grid.opacity, 0, 1, 0.35);
+              const opacity = clampNumber3(grid.opacity, 0, 1, 0.35);
               const lines = [];
               for (let fx = step; fx < cols - 1e-3; fx += step) {
                 lines.push(h("line", {
@@ -5377,7 +5516,7 @@
             continue;
           }
           if (layer.kind === "wall") {
-            const height = clampNumber(layer.height, 40, 1600, geom.wall);
+            const height = clampNumber3(layer.height, 40, 1600, geom.wall);
             const quad = layer.side === "fx0" ? [a, d, up(d, height), up(a, height)] : [a, b, up(b, height), up(a, height)];
             out.push(h("polygon", {
               key: `${layer.id}-fill`,
@@ -5394,7 +5533,7 @@
             const trim = layer.trim && typeof layer.trim === "object" ? layer.trim : {};
             const base = trim.base;
             if (base && typeof base.color === "string") {
-              const baseH = clampNumber(base.height, 2, 40, 9);
+              const baseH = clampNumber3(base.height, 2, 40, 9);
               out.push(h("polyline", {
                 key: `${layer.id}-base`,
                 points: points(layer.side === "fx0" ? [up(a, 8), up(d, 8), d] : [up(a, 8), up(b, 8), b]),
@@ -5406,7 +5545,7 @@
             }
             const top = trim.top;
             if (top && typeof top.color === "string") {
-              const topH = clampNumber(top.height, 2, 60, 18);
+              const topH = clampNumber3(top.height, 2, 60, 18);
               const dy = height - topH - 8;
               out.push(h("polyline", {
                 key: `${layer.id}-beam`,
@@ -5422,7 +5561,7 @@
         const rightWall = bg.layers.find((layer) => layer.kind === "wall" && layer.side === "fy0");
         const rightTop = rightWall && rightWall.trim && rightWall.trim.top;
         if (rightTop && typeof rightTop.color === "string") {
-          const rightHeight = clampNumber(rightWall && rightWall.height, 40, 500, geom.wall);
+          const rightHeight = clampNumber3(rightWall && rightWall.height, 40, 500, geom.wall);
           out.push(h("polygon", {
             key: "corner",
             points: points([
@@ -5524,8 +5663,8 @@
         );
       }
       const NIGHT_LAMP = {
-        off: `${ROUTE2}/pack/lamp-off.png`,
-        on: `${ROUTE2}/pack/lamp-on.png`,
+        off: `${ROUTE3}/pack/lamp-off.png`,
+        on: `${ROUTE3}/pack/lamp-on.png`,
         x: 848,
         y: 352,
         width: 72,
@@ -5686,10 +5825,10 @@
         const fromRight = spec.from !== "left";
         const cols = geom.cols;
         const rows = geom.rows;
-        const at = clampNumber(spec.at, 0, 1, 0.62);
-        const spread = clampNumber(spec.spread, 0.5, 16, 3);
-        const reach = clampNumber(spec.reach, 0.5, rows, 2.8);
-        const skew = clampNumber(spec.skew, -3, 3, fromRight ? 0.9 : -0.9);
+        const at = clampNumber3(spec.at, 0, 1, 0.62);
+        const spread = clampNumber3(spec.spread, 0.5, 16, 3);
+        const reach = clampNumber3(spec.reach, 0.5, rows, 2.8);
+        const skew = clampNumber3(spec.skew, -3, 3, fromRight ? 0.9 : -0.9);
         const center = fromRight ? at * cols : (1 - at) * cols;
         const half = spread / 2;
         const near = 0.12;
@@ -5699,7 +5838,7 @@
           [center + half + skew, Math.min(rows, near + reach)],
           [center - half + skew, Math.min(rows, near + reach)]
         ];
-        const alpha = (0.16 + day * 0.4) * clampNumber(spec.alpha, 0, 1, 0.55);
+        const alpha = (0.16 + day * 0.4) * clampNumber3(spec.alpha, 0, 1, 0.55);
         return h(
           "g",
           { className: "fh-window-light", pointerEvents: "none" },
@@ -5714,8 +5853,8 @@
             points: points([
               project(quad[0][0], near),
               project(quad[1][0], near),
-              [project(quad[1][0], near)[0], project(quad[1][0], near)[1] - clampNumber(spec.wallGlow, 0, 300, 90)],
-              [project(quad[0][0], near)[0], project(quad[0][0], near)[1] - clampNumber(spec.wallGlow, 0, 300, 90)]
+              [project(quad[1][0], near)[0], project(quad[1][0], near)[1] - clampNumber3(spec.wallGlow, 0, 300, 90)],
+              [project(quad[0][0], near)[0], project(quad[0][0], near)[1] - clampNumber3(spec.wallGlow, 0, 300, 90)]
             ]),
             fill: color,
             opacity: alpha * 0.55,
@@ -5726,25 +5865,25 @@
       function TVGlow(props) {
         const { spec, rect, on, day, roomLit } = props;
         if (!on || !spec || !Array.isArray(rect)) return null;
-        const ratio = Array.isArray(spec.screen) && spec.screen.length === 4 ? spec.screen.map((v) => clampNumber(v, 0, 1, 0)) : [0.22, 0.02, 0.58, 0.46];
+        const ratio = Array.isArray(spec.screen) && spec.screen.length === 4 ? spec.screen.map((v) => clampNumber3(v, 0, 1, 0)) : [0.22, 0.02, 0.58, 0.46];
         const sx = rect[0] + rect[2] * ratio[0];
         const sy = rect[1] + rect[3] * ratio[1];
         const sw = Math.max(8, rect[2] * ratio[2]);
         const sh = Math.max(8, rect[3] * ratio[3]);
         const scx = sx + sw / 2;
         const scy = sy + sh / 2;
-        const night = 1 - clampNumber(day, 0, 1, 1);
-        const baseAlpha = clampNumber(spec.alpha, 0, 1, 0.55);
+        const night = 1 - clampNumber3(day, 0, 1, 1);
+        const baseAlpha = clampNumber3(spec.alpha, 0, 1, 0.55);
         const alpha = baseAlpha * (0.05 + night * 0.95) * (roomLit ? 0.45 : 1);
         if (alpha <= 0.01) return null;
         const bx = rect[0] + rect[2] / 2;
         const by = rect[1] + rect[3];
         const gfx = ((bx - geom.cx) / geom.kx + (by - geom.cy) / geom.ky) / 2;
         const gfy = ((by - geom.cy) / geom.ky - (bx - geom.cx) / geom.kx) / 2;
-        const halfW = clampNumber(spec.width, 0.2, 12, sw / geom.kx * 0.75);
-        const reach = clampNumber(spec.reach, 0.3, 10, 2.4);
-        const offX = Array.isArray(spec.offset) ? clampNumber(spec.offset[0], -600, 600, 0) : 0;
-        const offY = Array.isArray(spec.offset) ? clampNumber(spec.offset[1], -600, 600, 0) : 0;
+        const halfW = clampNumber3(spec.width, 0.2, 12, sw / geom.kx * 0.75);
+        const reach = clampNumber3(spec.reach, 0.3, 10, 2.4);
+        const offX = Array.isArray(spec.offset) ? clampNumber3(spec.offset[0], -600, 600, 0) : 0;
+        const offY = Array.isArray(spec.offset) ? clampNumber3(spec.offset[1], -600, 600, 0) : 0;
         const pool = [
           project(gfx - halfW, Math.max(0, gfy - 0.1)),
           project(gfx + halfW, Math.max(0, gfy - 0.1)),
@@ -5812,38 +5951,6 @@
           children
         );
       }
-      const SYNODIC_DAYS = 29.530588853;
-      const NEW_MOON_AT = Date.UTC(2e3, 0, 6, 18, 14);
-      function moonPhase(nowMs) {
-        const ms = Number.isFinite(nowMs) ? nowMs : Date.now();
-        const days = (ms - NEW_MOON_AT) / 864e5;
-        let phase = days % SYNODIC_DAYS / SYNODIC_DAYS;
-        if (phase < 0) phase += 1;
-        const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2;
-        return { phase, illumination, waxing: phase < 0.5 };
-      }
-      function moonPhaseKey(info) {
-        const p = info && typeof info.phase === "number" ? info.phase : 0;
-        const names = ["new", "waxingCrescent", "firstQuarter", "waxingGibbous", "full", "waningGibbous", "lastQuarter", "waningCrescent"];
-        return names[Math.round(p * 8) % 8];
-      }
-      function moonLitPath(cx, cy, r, info) {
-        const N = 48;
-        const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase));
-        const side = info.waxing ? 1 : -1;
-        const bulge = info.illumination < 0.5 ? 1 : -1;
-        const points2 = [];
-        for (let i = 0; i <= N; i += 1) {
-          const t = -Math.PI / 2 + Math.PI * i / N;
-          points2.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)]);
-        }
-        for (let i = N; i >= 0; i -= 1) {
-          const t = -Math.PI / 2 + Math.PI * i / N;
-          const dy = Math.sin(t);
-          points2.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy]);
-        }
-        return `M${points2.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
-      }
       function sunAltitude(hour, latDeg) {
         const rad = Math.PI / 180;
         const date = /* @__PURE__ */ new Date();
@@ -5894,7 +6001,7 @@
           if (hour <= rise || hour >= set) return null;
           t = (hour - rise) / Math.max(0.4, set - rise);
         } else {
-          const monthPhase = moonPhase(ms);
+          const monthPhase = moonPhase3(ms);
           const moonHour = hour;
           const moonWin = sunMoonWindow("moon", ms, latitude);
           const mRise = (moonWin.rise % 24 + 24) % 24;
@@ -5920,7 +6027,7 @@
           const ratio = Math.pow(Math.max(0, alt) / maxAlt, 1.8);
           y = bottom - ratio * (bottom - top);
         }
-        const alpha = isSun ? Math.min(1, 0.2 + daylight(hour) * 1.2) : 0.85;
+        const alpha = isSun ? Math.min(1, 0.2 + daylight3(hour) * 1.2) : 0.85;
         return { x, y, r, alpha: Math.max(0, Math.min(1, alpha)), t };
       }
       const SEASON_CONSTELLATIONS = {
@@ -5965,7 +6072,7 @@
         desk_glow: (props) => h(DeskGlow, {
           lamp: props.home.world.props.deskLamp,
           // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
-          glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp || props.home.character && eventIdMatches("work", props.home.character.behaviorId || "")
+          glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp || props.home.character && eventIdMatches3("work", props.home.character.behaviorId || "")
         }),
         shelf: () => h(ShelfView, null),
         rug: () => h(RugView, null),
@@ -5975,7 +6082,7 @@
         // 花园天气：阴天 / 小雨 / 大雨 / 雪。只在花园用，别的房间不画。
         garden_weather: (props) => {
           const world = props && props.home && props.home.world ? props.home.world : {};
-          const weather = currentWeather(props && props.home);
+          const weather = currentWeather3(props && props.home);
           if (weather === "clear") return null;
           const W = geom.canvasW || 1200;
           const H = geom.canvasH || 677;
@@ -6031,7 +6138,7 @@
           const H = geom.canvasH || 677;
           const now = /* @__PURE__ */ new Date();
           const hour = now.getHours() + now.getMinutes() / 60;
-          const dark = Math.pow(1 - daylight(hour), 1.15);
+          const dark = Math.pow(1 - daylight3(hour), 1.15);
           if (dark <= 0.04) return null;
           const part = props && props.part || {};
           const rect = Array.isArray(part.anchorRect) ? part.anchorRect.map(Number) : null;
@@ -6079,7 +6186,7 @@
         // 花园：云层（阴/雨/雪天出现，比日月飘得快；大小与位置按天随机，避免重复感）
         garden_clouds: (props) => {
           const home = props && props.home;
-          const weather = currentWeather(home);
+          const weather = currentWeather3(home);
           const coverRaw = Number((home && home.world && home.world.props || {}).liveCloud);
           const hasCover = Number.isFinite(coverRaw);
           if (weather === "clear" && (!hasCover || coverRaw < 25)) return null;
@@ -6108,7 +6215,7 @@
             const x0 = (now * v + rnd() * span) % span - w0;
             nodes.push(h("image", {
               key: `cloud-${i}`,
-              href: `${ROUTE2}/pack/${encodeURIComponent(src)}`,
+              href: `${ROUTE3}/pack/${encodeURIComponent(src)}`,
               x: x0.toFixed(1),
               y: y0.toFixed(1),
               width: w0.toFixed(1),
@@ -6128,7 +6235,7 @@
           const W = geom.canvasW || 1200;
           const H = geom.canvasH || 677;
           const band = Number(props && props.part && props.part.band) > 0 ? Number(props.part.band) : Math.round(H * 0.16);
-          if (currentWeather(home) !== "clear") return null;
+          if (currentWeather3(home) !== "clear") return null;
           const nightness = period === "deepNight" ? 1 : period === "night" ? 0.9 : period === "evening" || period === "dawn" ? 0.35 : 0;
           if (nightness <= 0.02) return null;
           const random = seededRandom(SEASON_SEED[season] || 7);
@@ -6184,7 +6291,7 @@
         // 花园：整块天空（按时段取渐变）
         garden_sky: (props) => {
           const period = props && props.home && props.home.world ? props.home.world.period : "noon";
-          const weather = currentWeather(props && props.home);
+          const weather = currentWeather3(props && props.home);
           const W = geom.canvasW || 1200;
           const H = geom.canvasH || 677;
           const veil = weather === "overcast" ? { color: "#93a3b8", opacity: 0.24 } : weather === "drizzle" ? { color: "#8593a8", opacity: 0.3 } : weather === "rain" ? { color: "#6b7689", opacity: 0.58 } : weather === "snow" ? { color: "#d3dcea", opacity: 0.22 } : null;
@@ -6203,7 +6310,7 @@
           );
         },
         garden_sun: (props) => {
-          if (currentWeather(props && props.home) !== "clear") return null;
+          if (currentWeather3(props && props.home) !== "clear") return null;
           const lat = props && props.home && props.home.world && props.home.world.props ? props.home.world.props.weatherLat : 35;
           const body = gardenBody("sun", void 0, props && props.part ? props.part.band : 0, lat);
           if (!body) return null;
@@ -6224,7 +6331,7 @@
             // 晴天太阳：预制眩光贴图（黑底）+ screen 混合 —— 纯黑处完全透明，亮部与天空相加
             h("image", {
               className: "fh-garden-sun-flare",
-              href: `${ROUTE2}/pack/${encodeURIComponent("sun-flare.png")}?v=3`,
+              href: `${ROUTE3}/pack/${encodeURIComponent("sun-flare.png")}?v=3`,
               // 带版本号，避免浏览器缓存旧贴图
               x: body.x - body.r * 4.6,
               y: body.y - body.r * 4.6,
@@ -6236,16 +6343,16 @@
           );
         },
         garden_moon: (props) => {
-          if (moonPhase().illumination < 0.05) return null;
+          if (moonPhase3().illumination < 0.05) return null;
           const periodNow = props && props.home && props.home.world ? props.home.world.period : "";
           if (periodNow !== "evening" && periodNow !== "night" && periodNow !== "deepNight") return null;
-          if (currentWeather(props && props.home) !== "clear") return null;
+          if (currentWeather3(props && props.home) !== "clear") return null;
           const body = gardenBody("moon", void 0, props && props.part ? props.part.band : 0);
           if (!body) return null;
           const r = body.r * 0.92;
-          const info = moonPhase();
+          const info = moonPhase3();
           const glowAlpha = body.alpha * (0.35 + info.illumination * 0.65);
-          const lit = info.illumination < 0.02 ? null : info.illumination > 0.98 ? h("circle", { cx: body.x, cy: body.y, r, fill: "#f2f7ff", opacity: body.alpha }) : h("path", { d: moonLitPath(body.x, body.y, r, info), fill: "#f2f7ff", opacity: body.alpha });
+          const lit = info.illumination < 0.02 ? null : info.illumination > 0.98 ? h("circle", { cx: body.x, cy: body.y, r, fill: "#f2f7ff", opacity: body.alpha }) : h("path", { d: moonLitPath3(body.x, body.y, r, info), fill: "#f2f7ff", opacity: body.alpha });
           return h(
             "g",
             { className: "fh-garden-moon", "data-phase": info.phase.toFixed(2) },
@@ -6296,8 +6403,8 @@
         return {
           id: typeof source.id === "string" && source.id !== "" ? source.id : "default",
           position: {
-            x: clampNumber(position.x, 0, 1, 0.5),
-            y: clampNumber(position.y, 0, 1, 0.92)
+            x: clampNumber3(position.x, 0, 1, 0.5),
+            y: clampNumber3(position.y, 0, 1, 0.92)
           },
           facing,
           pose: typeof source.pose === "string" && source.pose !== "" ? source.pose : null,
@@ -6387,7 +6494,7 @@
         };
       }
       function spotOf(behavior) {
-        return behavior && SPOTS[behavior.spot] || SPOTS.center;
+        return behavior && SPOTS3[behavior.spot] || SPOTS3.center;
       }
       function partVisible(part, home) {
         const when = part && part.visibleWhen;
@@ -6395,7 +6502,7 @@
         if (Array.isArray(when.any)) {
           return when.any.some((one) => one && partVisible({ visibleWhen: one }, home));
         }
-        const matchEvent = (id, list) => list.some((item) => eventIdMatches(item, id));
+        const matchEvent = (id, list) => list.some((item) => eventIdMatches3(item, id));
         if (Array.isArray(when.characterEvent) && !matchEvent(home.character.behaviorId, when.characterEvent)) {
           return false;
         }
@@ -6409,7 +6516,7 @@
           return false;
         }
         if (Array.isArray(when.swing)) {
-          if (!when.swing.includes(swingPhaseOf(home, Date.now()))) return false;
+          if (!when.swing.includes(swingPhaseOf3(home, Date.now()))) return false;
         }
         if (when.season !== void 0 && when.season !== null) {
           const seasons = Array.isArray(when.season) ? when.season : [when.season];
@@ -6500,7 +6607,7 @@
         const { sprite, label, pivotX } = props;
         const [failed, setFailed] = useState(false);
         const src = sprite && typeof sprite.src === "string" ? sprite.src : "";
-        const url = src ? `${ROUTE2}/pack/${encodeURIComponent(src)}` : "";
+        const url = src ? `${ROUTE3}/pack/${encodeURIComponent(src)}` : "";
         useEffect(() => {
           if (!url || typeof Image !== "function") return void 0;
           let alive = true;
@@ -6528,7 +6635,7 @@
         const w = Math.min(MAX_PART_PX, Math.max(1, rawW));
         const hh = Math.min(MAX_PART_PX, Math.max(1, rawH));
         const repeat = sprite && sprite.repeat && typeof sprite.repeat === "object" ? sprite.repeat : null;
-        const count = repeat ? clampNumber(repeat.count, 1, 40, 1) : 1;
+        const count = repeat ? clampNumber3(repeat.count, 1, 40, 1) : 1;
         const stepX = repeat && Number.isFinite(Number(repeat.dx)) ? Number(repeat.dx) : 0;
         const stepY = repeat && Number.isFinite(Number(repeat.dy)) ? Number(repeat.dy) : 0;
         const images = [];
@@ -6724,7 +6831,7 @@
       }
       function roomLightOn(home, clock) {
         const id = String(home && home.character && home.character.behaviorId || "");
-        if (eventIdMatches("sleep", id) || eventIdMatches("nap", id)) return false;
+        if (eventIdMatches3("sleep", id) || eventIdMatches3("nap", id)) return false;
         const period = home && home.world && typeof home.world.period === "string" ? home.world.period : clock ? clock.period : "";
         if (period === "night" || period === "deepNight") return true;
         return clock ? clock.daylight < 0.25 : false;
@@ -6746,10 +6853,10 @@
       function SceneSvg(props) {
         const { home, views, t, now, onProp, onToggle, edit, onSelect, onDragStart, onResizeStart, onScene, zoom } = props;
         const propsState = home.world.props;
-        const clock = timeSnapshot(new Date(now || Date.now()), localeRef2.value);
+        const clock = timeSnapshot3(new Date(now || Date.now()), localeRef3.value);
         const bid = home.character && home.character.behaviorId;
         const bmap = home.world && typeof home.world.map === "string" ? home.world.map : "";
-        const currentBehavior = behaviorByKey(bid, bmap) || defaultBehavior(bmap);
+        const currentBehavior = behaviorByKey3(bid, bmap) || defaultBehavior3(bmap);
         const anchorRef = currentBehavior ? currentBehavior.anchor || (currentBehavior.furniture ? `${currentBehavior.furniture}:default` : "") : "";
         const characterAnchor = anchorRef ? resolveAnchor(anchorRef) : null;
         const sceneLightConf = sceneRef.value && sceneRef.value.light ? sceneRef.value.light : null;
@@ -6760,13 +6867,13 @@
           if (!part) return null;
           const propKey = typeof spec.prop === "string" && spec.prop !== "" ? spec.prop : "tvOn";
           const behaviorId = typeof spec.behavior === "string" && spec.behavior !== "" ? spec.behavior : "watch_tv";
-          const on = !!(propsState[propKey] === true || home.character && behaviorKind(home.character.behaviorId) === behaviorKind(behaviorId));
+          const on = !!(propsState[propKey] === true || home.character && behaviorKind3(home.character.behaviorId) === behaviorKind3(behaviorId));
           if (!on) return null;
           return { id: def.id, spec, rect: part.sprite.rect };
         }).filter(Boolean);
         const roomLitNow = roomLightState(home, clock);
         const curtainFactor = curtainLightFactor(propsState);
-        const lightDay = clampNumber(clock.daylight * curtainFactor, 0, 1, 0);
+        const lightDay = clampNumber3(clock.daylight * curtainFactor, 0, 1, 0);
         const sceneLights = sceneLightConf ? Array.isArray(sceneLightConf.sources) ? sceneLightConf.sources : sceneLightConf.window ? [sceneLightConf.window] : [] : [];
         const sceneId = sceneRef.value && typeof sceneRef.value.id === "string" ? sceneRef.value.id : "";
         const homeMap = home.world && typeof home.world.map === "string" ? home.world.map : "";
@@ -6792,7 +6899,7 @@
           });
         }
         const cam = geom.camera || { mode: "fixed", windowW: geom.canvasW, windowH: geom.canvasH, follow: 1 };
-        const zoomValue = clampNumber(Number(zoom), 0.3, 1, 1);
+        const zoomValue = clampNumber3(Number(zoom), 0.3, 1, 1);
         const baseWinW = Math.min(cam.windowW, geom.canvasW);
         const baseWinH = Math.min(cam.windowH, geom.canvasH);
         const camWindowW = zoom === "fit" ? geom.canvasW : Math.min(geom.canvasW, Math.max(200, baseWinW / zoomValue));
@@ -6882,7 +6989,7 @@
           setIndex(0);
         }, [view.key]);
         useEffect(() => {
-          swingFrameIndex = index % Math.max(1, frames.length);
+          swingState3.frameIndex = index % Math.max(1, frames.length);
           const frame2 = frames[index % frames.length];
           if (view.hold || frames.length <= 1) return void 0;
           const timer = setTimeout(() => {
@@ -6954,10 +7061,10 @@
       function CharacterNode(props) {
         const { home, views, now, t, anchor } = props;
         const character = home.character;
-        const behavior = behaviorByKey(character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map);
-        const spot = SPOTS[behavior.spot] || SPOTS.center;
+        const behavior = behaviorByKey3(character.behaviorId, home.world && home.world.map) || defaultBehavior3(home.world && home.world.map);
+        const spot = SPOTS3[behavior.spot] || SPOTS3.center;
         const emote = character.emote && character.emote.until > now ? character.emote : null;
-        const sleeping = !emote && (eventIdMatches("sleep", character.behaviorId || "") || eventIdMatches("nap", character.behaviorId || ""));
+        const sleeping = !emote && (eventIdMatches3("sleep", character.behaviorId || "") || eventIdMatches3("nap", character.behaviorId || ""));
         const targetX = anchor ? anchor.x : project(spot.fx, spot.fy)[0];
         const targetY = anchor ? anchor.y : project(spot.fx, spot.fy)[1];
         const [place, setPlace] = useState({ x: targetX, y: targetY });
@@ -6980,13 +7087,13 @@
         const lean = character.lean && character.lean.until > now ? character.lean : null;
         const anchorTag = anchor && anchor.animation ? anchor.animation : null;
         let tag = emote ? emote.tag : behavior.anim && views[behavior.anim] ? behavior.anim : anchorTag || behavior.anim;
-        if (!emote && !anchorTag && home.character.energy < TIRED_ENERGY2 && views[`${tag}_tired`]) {
+        if (!emote && !anchorTag && home.character.energy < TIRED_ENERGY3 && views[`${tag}_tired`]) {
           tag = `${tag}_tired`;
         }
         const view = views[tag] || views.idle;
         const swingElapsed = home && home.character ? Date.now() - Number(home.character.since) : 0;
-        const __curBeh = home && home.character ? behaviorByKey(home.character.behaviorId, home.world && home.world.map) : null;
-        const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS;
+        const __curBeh = home && home.character ? behaviorByKey3(home.character.behaviorId, home.world && home.world.map) : null;
+        const __compDelay = __curBeh && Number(__curBeh.compositeDelayMs) > 0 ? Number(__curBeh.compositeDelayMs) : SWING_SEAT_DELAY_MS3;
         const seatedForSwing = !!(home && home.character && __curBeh && __curBeh.composite === true && Number.isFinite(swingElapsed) && swingElapsed >= __compDelay);
         const blankCharacter = String(view && view.key || "") === "blank" || seatedForSwing;
         const characterNode = view && !blankCharacter ? h(CharacterSprite, { view }) : blankCharacter ? null : h(Placeholder, {
@@ -7030,7 +7137,7 @@
           ),
           // 气泡：贴着角色头顶，宽度按字数估
           say ? (() => {
-            const text = fillText(String(say.text), home);
+            const text = fillText3(String(say.text), home);
             const fontSize = 18;
             const lineHeight = 26;
             const padX = 16;
@@ -7126,7 +7233,7 @@
       }
       function RoomStage(props) {
         const { home, views, now, t, actions, edit, onSelect, onDragStart, onResizeStart, zoom, sceneKey } = props;
-        const clock = timeSnapshot(new Date(now), localeRef2.value);
+        const clock = timeSnapshot3(new Date(now), localeRef3.value);
         const roomLit = roomLightState(home, clock);
         const worldProps = home.world.props || {};
         const curtainFactor = curtainLightFactor(worldProps);
@@ -7215,10 +7322,10 @@
       function StatusCard(props) {
         const { home, now, t } = props;
         const character = home.character;
-        const behavior = behaviorByKey(character.behaviorId, home.world && home.world.map) || defaultBehavior(home.world && home.world.map);
+        const behavior = behaviorByKey3(character.behaviorId, home.world && home.world.map) || defaultBehavior3(home.world && home.world.map);
         const total = Math.max(1, character.until - character.since);
-        const elapsed = clamp01((now - character.since) / total);
-        const sleeping = eventIdMatches("sleep", character.behaviorId || "") || eventIdMatches("nap", character.behaviorId || "");
+        const elapsed = clamp013((now - character.since) / total);
+        const sleeping = eventIdMatches3("sleep", character.behaviorId || "") || eventIdMatches3("nap", character.behaviorId || "");
         const remain = Math.max(0, Math.ceil((character.until - now) / 1e3));
         return h(
           "section",
@@ -7252,7 +7359,7 @@
           h(
             "header",
             { className: "fh-card-head" },
-            h("span", null, fillText(t("needs.title"), home)),
+            h("span", null, fillText3(t("needs.title"), home)),
             h("span", { className: "fh-muted" }, t("needs.day", { days: home.stats.daysLived }))
           ),
           h(Meter, { icon: "\u26A1", kind: "energy", tone: energyTier(character.energy), label: t("needs.energy"), value: character.energy, hint: t(`needs.energyHint.${energyTier(character.energy)}`) }),
@@ -7293,7 +7400,7 @@
             h("span", { className: `fh-activity-dot${running > 0 ? " is-on" : ""}` }),
             h("span", { className: "fh-muted" }, running > 0 ? t("activity.busy", { count: running }) : t("activity.idle"))
           ),
-          h("p", { className: "fh-flavor" }, fillText(t(running > 0 ? "activity.hintBusy" : "activity.hintIdle"), home)),
+          h("p", { className: "fh-flavor" }, fillText3(t(running > 0 ? "activity.hintBusy" : "activity.hintIdle"), home)),
           h(
             "div",
             { className: "fh-activity-stats" },
@@ -7387,14 +7494,14 @@
               "li",
               { key: `${entry.at}-${entry.code}-${entry.at % 997}`, className: "fh-log-row" },
               h("span", { className: "fh-log-time" }, formatLogTime(entry.at)),
-              h("span", { className: "fh-log-text" }, fillText(logText(t, entry), home))
+              h("span", { className: "fh-log-text" }, fillText3(logText(t, entry), home))
             ))
           )
         );
       }
       function formatLogTime(at) {
         const date = new Date(at);
-        return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+        return `${pad23(date.getHours())}:${pad23(date.getMinutes())}`;
       }
       function logText(t, entry) {
         switch (entry.code) {
@@ -7681,11 +7788,11 @@
         const { t, clock, onRefresh, saveState, editOn, onToggleEdit, settingsOn, onToggleSettings, maps, currentMap, onSwitchMap, elsewhere, elsewhereName, onCallPet, zoom, onZoom, onShot, shotTip, weather } = props;
         const saveLabel = saveState === "saved" ? t("head.saved") : saveState === "saving" ? t("head.saving") : saveState === "offline" ? t("head.offline") : t("head.pending");
         const weatherNow = weather || clock && clock.weather || "clear";
-        const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText(t(`weather.${weatherNow}`))) : null;
-        const moonInfo = moonPhase();
+        const weatherChip = currentMap === "garden" ? h(Chip, { title: t("scene.garden_weather") }, fillText3(t(`weather.${weatherNow}`))) : null;
+        const moonInfo = moonPhase3();
         const moonChip = h(Chip, {
           title: `${Math.round(moonInfo.illumination * 100)}%`
-        }, fillText(t("moon.chip", { name: t(`moon.${moonPhaseKey(moonInfo)}`) })));
+        }, fillText3(t("moon.chip", { name: t(`moon.${moonPhaseKey3(moonInfo)}`) })));
         return h(
           "div",
           { className: "fh-head-side" },
@@ -7697,7 +7804,7 @@
               className: "fh-chip fh-chip-action",
               title: t("head.callHint"),
               onClick: () => onCallPet && onCallPet()
-            }, fillText(t("head.elsewhere", { room: elsewhere }), { characterName: elsewhereName })) : null,
+            }, fillText3(t("head.elsewhere", { room: elsewhere }), { characterName: elsewhereName })) : null,
             h(Chip, null, clock.dateText),
             weatherChip,
             moonChip,
@@ -8289,7 +8396,7 @@
         const [eventsOpen, setEventsOpen] = useState(false);
         const [zoom, setZoom] = useState(() => {
           try {
-            const saved = window.localStorage.getItem(`${LS_KEY2}:zoom`);
+            const saved = window.localStorage.getItem(`${LS_KEY3}:zoom`);
             if (saved === "fit") return "fit";
             const n = Number(saved);
             if (Number.isFinite(n) && n >= 0.3 && n <= 1) return n;
@@ -8312,10 +8419,10 @@
             const character = home && home.character;
             return {
               behavior: character ? character.behaviorId : "?",
-              herIndex: typeof swingFrameIndex === "number" ? swingFrameIndex : -1,
-              chairPhase: home ? swingPhaseOf(home, Date.now()) : "?",
-              table: Array.isArray(swingPhaseTable) ? swingPhaseTable.slice() : null,
-              offset: typeof SWING_PHASE_OFFSET === "number" ? SWING_PHASE_OFFSET : null,
+              herIndex: typeof swingState3.frameIndex === "number" ? swingState3.frameIndex : -1,
+              chairPhase: home ? swingPhaseOf3(home, Date.now()) : "?",
+              table: Array.isArray(swingState3.phaseTable) ? swingState3.phaseTable.slice() : null,
+              offset: typeof SWING_PHASE_OFFSET3 === "number" ? SWING_PHASE_OFFSET3 : null,
               leadMs: typeof SWING_CHAIR_LEAD_MS === "number" ? SWING_CHAIR_LEAD_MS : null,
               since: character ? character.since : 0,
               now: Date.now()
@@ -8392,9 +8499,9 @@
             const home = snapshot.home || {};
             const world = home.world || {};
             const character = home.character || {};
-            const clockNow = timeSnapshot(new Date(snapshot.now || Date.now()), localeRef2.value);
+            const clockNow = timeSnapshot3(new Date(snapshot.now || Date.now()), localeRef3.value);
             const map = meta.map || "room";
-            const behaviorLabel = t(`behavior.${behaviorKind(character.behaviorId) || "idle"}`);
+            const behaviorLabel = t(`behavior.${behaviorKind3(character.behaviorId) || "idle"}`);
             const lines = [
               `${map} \xB7 ${clockNow.dateText} ${clockNow.clock} \xB7 ${t(`season.${world.season || "autumn"}`)} ${t(`period.${clockNow.period || "day"}`)} \xB7 ${world.temperature ?? "?"}\xB0C`,
               `\u884C\u4E3A ${behaviorLabel} \xB7 \u7CBE\u529B ${Math.round(character.energy || 0)} \xB7 \u9971\u8179 ${Math.round(character.satiety || 0)} \xB7 \u5FC3\u60C5 ${Math.round(character.mood || 0)}`,
@@ -8450,7 +8557,7 @@
         };
         const now = useNow(1e3);
         const t = translate;
-        const clock = timeSnapshot(new Date(snapshot.now || now), localeRef2.value);
+        const clock = timeSnapshot3(new Date(snapshot.now || now), localeRef3.value);
         const actions = useMemo(() => ({
           interact: (target, furnitureId) => store2.interact(target, furnitureId),
           gotoScene: (id) => {
@@ -8685,7 +8792,7 @@
               zoom,
               onZoom: (value) => {
                 try {
-                  window.localStorage.setItem(`${LS_KEY2}:zoom`, String(value));
+                  window.localStorage.setItem(`${LS_KEY3}:zoom`, String(value));
                 } catch {
                 }
                 setZoom(value === "fit" ? "fit" : Number(value));
@@ -8712,11 +8819,11 @@
               editOn: edit.on,
               onToggleEdit: () => {
                 const next = !edit.on;
-                if (next) setDraft(cloneEvent(BEHAVIORS[0]));
+                if (next) setDraft(cloneEvent(BEHAVIORS3[0]));
                 setEdit((prev) => ({ ...prev, on: next, selected: null, status: "" }));
               },
               settingsOn: settingsOpen,
-              weather: snapshot.home ? currentWeather(snapshot.home) : "clear",
+              weather: snapshot.home ? currentWeather3(snapshot.home) : "clear",
               onToggleSettings: () => {
                 const next = !settingsOpen;
                 if (next && snapshot.home) {
@@ -8904,19 +9011,19 @@
           }) : null,
           edit.on && eventsOpen ? h(EventForm, {
             t,
-            events: BEHAVIORS,
+            events: BEHAVIORS3,
             mapId: snapshot.meta && snapshot.meta.map || "bedroom",
             onOpenSource: openSource,
             draft,
-            spots: Object.keys(SPOTS),
-            anims: Object.keys(ANIM_TAGS),
-            vocabs: Object.keys(WEIGHT_VOCAB),
-            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID[id] || behaviorByKey(id, mapId))),
+            spots: Object.keys(SPOTS3),
+            anims: Object.keys(ANIM_TAGS3),
+            vocabs: Object.keys(WEIGHT_VOCAB3),
+            onPick: (id) => setDraft(cloneEvent(BEHAVIOR_BY_ID3[id] || behaviorByKey3(id, mapId))),
             onChange: (patch) => setDraft((prev) => prev ? { ...prev, ...patch } : prev),
             onApply: () => {
               if (!draft) return;
               const ok = store2.updateEvent(draft.id, draft);
-              setDraft(cloneEvent(BEHAVIOR_BY_ID[draft.id] || behaviorByKey(draft.id, mapId)));
+              setDraft(cloneEvent(BEHAVIOR_BY_ID3[draft.id] || behaviorByKey3(draft.id, mapId)));
               setEdit((prev) => ({
                 ...prev,
                 status: ok ? `${draft.id} \u5DF2\u5E94\u7528\uFF08\u8FD8\u6CA1\u5199\u76D8\uFF09` : "\u5E94\u7528\u5931\u8D25\uFF1A\u4E8B\u4EF6 id \u4E0D\u5339\u914D"
@@ -8944,7 +9051,7 @@
                 zoom
               }),
               h("div", { className: "fh-controls" }, (() => {
-                const lang = localeRef2.value;
+                const lang = localeRef3.value;
                 const props2 = snapshot.home.world.props || {};
                 const declared = normalizeControls(sceneRef.value && sceneRef.value.controls);
                 if (declared.length === 0) {
@@ -9019,7 +9126,7 @@
       function readLocale(ctx) {
         try {
           const snapshot = ctx.locale.getLocale();
-          return readLocaleId2(snapshot);
+          return readLocaleId3(snapshot);
         } catch {
           return "zh";
         }
@@ -9027,12 +9134,12 @@
       return {
         inject: ["slots"],
         apply(ctx) {
-          localeRef2.value = readLocale(ctx);
-          const translate = makeTranslate2(localeRef2.value);
+          localeRef3.value = readLocale(ctx);
+          const translate = makeTranslate3(localeRef3.value);
           const localeSubscribe = (listener) => {
             try {
               return ctx.locale.subscribe(() => {
-                localeRef2.value = readLocale(ctx);
+                localeRef3.value = readLocale(ctx);
                 listener();
               });
             } catch {
@@ -9040,7 +9147,7 @@
               };
             }
           };
-          const t = (key, params) => makeTranslate2(localeRef2.value)(key, params);
+          const t = (key, params) => makeTranslate3(localeRef3.value)(key, params);
           const remoteProbe = { direct: "not-tried", sessionService: "not-fired", inject: "not-fired" };
           try {
             window.__fhRemoteProbe = remoteProbe;
@@ -9100,8 +9207,8 @@
             }
           });
           try {
-            ctx.effect(() => ctx.locale.register(NS2, "zh", ZH2), "dsh-fishhome: zh dictionary");
-            ctx.effect(() => ctx.locale.register(NS2, "en", EN2), "dsh-fishhome: en dictionary");
+            ctx.effect(() => ctx.locale.register(NS3, "zh", ZH3), "dsh-fishhome: zh dictionary");
+            ctx.effect(() => ctx.locale.register(NS3, "en", EN3), "dsh-fishhome: en dictionary");
           } catch {
           }
           ctx.effect(() => {
@@ -9177,17 +9284,17 @@
           ctx.slots.inject("main", () => ctx.slots.inject("sidebar.panellist", () => {
             const stopMain = ctx.slots.register({
               name: "main",
-              key: PANEL_ID2,
+              key: PANEL_ID3,
               inject: () => ({ store, translate: t, localeSubscribe })
             }, FishHomePanel);
             let stopIcon;
             try {
               stopIcon = ctx.slots.register({
                 name: "sidebar.panellist",
-                id: PANEL_ID2,
+                id: PANEL_ID3,
                 order: 40,
-                label: () => makeTranslate2(localeRef2.value)("panel.title"),
-                locale: NS2
+                label: () => makeTranslate3(localeRef3.value)("panel.title"),
+                locale: NS3
               }, SidebarIcon);
             } catch (error) {
               stopMain();
@@ -9200,33 +9307,33 @@
           }));
         },
         __internals: {
-          createHome,
-          normalizeHome,
+          createHome: createHome3,
+          normalizeHome: normalizeHome3,
           logText,
-          normalizeActivity,
-          normalizeReplies,
-          matchReply,
+          normalizeActivity: normalizeActivity3,
+          normalizeReplies: normalizeReplies3,
+          matchReply: matchReply3,
           loadReplies,
-          setActivity,
-          activityWeightMul,
+          setActivity: setActivity3,
+          activityWeightMul: activityWeightMul3,
           furnitureItems,
           normalizeControls,
           localizeText,
-          fillText,
-          stepHome,
-          settleOffline,
-          BEHAVIORS,
-          BEHAVIOR_BY_ID,
-          applyEvents,
-          normalizeEvent,
-          behaviorWeight,
-          pushLog,
-          pickBehavior,
-          enterBehavior,
-          timeSnapshot,
-          buildAnimationView,
-          formatSpan: (minutes) => formatSpan(makeTranslate2("zh"), minutes),
-          makeTranslate: makeTranslate2,
+          fillText: fillText3,
+          stepHome: stepHome3,
+          settleOffline: settleOffline2,
+          BEHAVIORS: BEHAVIORS3,
+          BEHAVIOR_BY_ID: BEHAVIOR_BY_ID3,
+          applyEvents: applyEvents3,
+          normalizeEvent: normalizeEvent3,
+          behaviorWeight: behaviorWeight3,
+          pushLog: pushLog3,
+          pickBehavior: pickBehavior3,
+          enterBehavior: enterBehavior3,
+          timeSnapshot: timeSnapshot3,
+          buildAnimationView: buildAnimationView3,
+          formatSpan: (minutes) => formatSpan(makeTranslate3("zh"), minutes),
+          makeTranslate: makeTranslate3,
           HomeStore,
           loadCharacterActions,
           FishHomePanelView,
@@ -9235,10 +9342,10 @@
           ActivityCard,
           wrapBubbleText,
           EditorBar,
-          WEIGHT_VOCAB,
-          requestAccepted,
-          pickSay,
-          refusalText,
+          WEIGHT_VOCAB: WEIGHT_VOCAB3,
+          requestAccepted: requestAccepted3,
+          pickSay: pickSay3,
+          refusalText: refusalText3,
           applyScene,
           applyBackground,
           applyFurniture,
@@ -9256,17 +9363,17 @@
           project,
           geom,
           gardenBody,
-          moonPhase,
-          weatherOf,
-          outdoorTempOf,
-          outdoorComfortOf,
-          weatherCodeToId,
-          currentWeather,
-          swingPhaseOf,
-          blendIndoorTemp,
-          moonPhaseKey,
+          moonPhase: moonPhase3,
+          weatherOf: weatherOf3,
+          outdoorTempOf: outdoorTempOf3,
+          outdoorComfortOf: outdoorComfortOf3,
+          weatherCodeToId: weatherCodeToId3,
+          currentWeather: currentWeather3,
+          swingPhaseOf: swingPhaseOf3,
+          blendIndoorTemp: blendIndoorTemp3,
+          moonPhaseKey: moonPhaseKey3,
           constellationsForSeason,
-          moonLitPath,
+          moonLitPath: moonLitPath3,
           bgRef,
           sceneRef
         }

@@ -1,24 +1,29 @@
+import * as __env from './env.js'
+import * as __locale from './locale.js'
+const { PANEL_ID, NS, ROUTE, MODEL_VERSION, LS_KEY, TICK_MS, SAVE_DEBOUNCE_MS, OFFLINE_MIN_GAP_MS, OFFLINE_CAP_MS, OFFLINE_STEP_MS, MAX_LOG, TIRED_ENERGY, SLEEP_ROOM, SESSION_FLAP_MS, WORK_NUDGE_MS, USER_PRIORITY_MS, NOTE_MARK } = __env
+const { ZH, EN, localeRef, isZhLocale, readLocaleId, makeTranslate } = __locale
+
     /* ======================================================================
      * 1. 纯模型：时间与环境
      * ==================================================================== */
 
-    function clampNumber(value, min, max, fallback) {
+    export function clampNumber(value, min, max, fallback) {
       const n = typeof value === 'number' ? value : Number(value)
       if (!Number.isFinite(n)) return fallback
       return Math.min(max, Math.max(min, n))
     }
 
-    function clamp01(value) {
+    export function clamp01(value) {
       return Math.min(1, Math.max(0, value))
     }
 
-    function pad2(n) {
+    export function pad2(n) {
       return String(n).padStart(2, '0')
     }
 
-    const SEASONS = ['spring', 'summer', 'autumn', 'winter']
+    export const SEASONS = ['spring', 'summer', 'autumn', 'winter']
 
-    function seasonOf(date) {
+    export function seasonOf(date) {
       const month = date.getMonth()
       if (month >= 2 && month <= 4) return 'spring'
       if (month >= 5 && month <= 7) return 'summer'
@@ -26,7 +31,7 @@
       return 'winter'
     }
 
-    function periodOf(hour) {
+    export function periodOf(hour) {
       if (hour < 5) return 'deepNight'
       if (hour < 7) return 'dawn'
       if (hour < 11) return 'morning'
@@ -40,15 +45,15 @@
      * 天气：不联网，按「日期 + 季节」稳定地摇一个出来（同一天刷新不变）。
      * 只有花园会画天气效果，卧室/客厅不受影响。
      */
-    const WEATHER_TABLE = {
+    export const WEATHER_TABLE = {
       spring: [['clear', 5], ['overcast', 3], ['drizzle', 2], ['rain', 1]],
       summer: [['clear', 6], ['overcast', 2], ['drizzle', 1], ['rain', 1]],
       autumn: [['clear', 5], ['overcast', 3], ['drizzle', 1], ['rain', 1]],
       winter: [['clear', 4], ['overcast', 3], ['snow', 2], ['rain', 1]],
     }
-    const WEATHER_IDS = ['clear', 'overcast', 'drizzle', 'rain', 'snow']
+    export const WEATHER_IDS = ['clear', 'overcast', 'drizzle', 'rain', 'snow']
 
-    function weatherOf(nowMs, season) {
+    export function weatherOf(nowMs, season) {
       const date = new Date(Number.isFinite(nowMs) ? nowMs : Date.now())
       const table = WEATHER_TABLE[season] || WEATHER_TABLE.spring
       const start = new Date(date.getFullYear(), 0, 0)
@@ -67,7 +72,7 @@
      * 当前天气：开了真实天气且最近拉到过数据就用它，否则退回按日期摇号。
      * 花园的天气滤镜和面板芯片都用这个。
      */
-    function currentWeather(home) {
+    export function currentWeather(home) {
       const props = (home && home.world && home.world.props) || {}
       const code = Number(props.liveWeatherCode)
       const at = Number(props.liveWeatherAt)
@@ -80,7 +85,7 @@
       return (home && home.world && home.world.weather) || 'clear'
     }
 
-    function weatherCodeToId(code) {
+    export function weatherCodeToId(code) {
       const value = Number(code)
       if (!Number.isFinite(value)) return 'clear'
       if (value === 0 || value === 1) return 'clear'
@@ -96,7 +101,7 @@
      * 室内温度：有真实室外温度时按「房子会保温」混一下，别让面板显示 -3° 却看着暖和。
      * 没数据就退回季节表（indoorTemperature）。
      */
-    function blendIndoorTemp(outdoor, season) {
+    export function blendIndoorTemp(outdoor, season) {
       const base = indoorTemperature(season)
       // 注意 Number(null) === 0，必须先挡掉空值，否则「没数据」会被当成 0°
       if (outdoor === null || outdoor === undefined || outdoor === '') return base
@@ -113,20 +118,29 @@
      */
     /** 秋千相位相对她的格数补偿（椅子先绘制，通常给 1） */
     // 现在两边都用「行为开始时刻 + 时钟」算相位，起点一致 → 不需要补偿
-    const SWING_PHASE_OFFSET = 0
+    export const SWING_PHASE_OFFSET = 0
     /** 走向吊椅的过渡时长（角色移动动画大约 1.1s），这段时间她还是可见的普通立绘 */
-    const SWING_SEAT_DELAY_MS = 1100
+    export const SWING_SEAT_DELAY_MS = 1100
     /** 角色当前动作的帧号（由 CharacterSprite 每帧写入），秋千相位用它保证两边同帧 */
-    let swingFrameIndex = -1
+    export const swingState = { frameIndex: -1 }
+    /** 离线结算期间的全局节流开关（原 model-offline 的 let，拆模块后放共享对象里） */
+    export const runtimeState = { offlineSettling: false }
+    export const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1000
+    export const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
+      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
+      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
+    export const OFFLINE_FAST_MS = 60 * 60 * 1000
     // 每个动画帧对应的相位（front/center/back），由 actions/swing.json 的 frames[].phase 提供
-    let swingPhaseTable = ['front', 'center', 'back', 'center']
     // 聚合图相位表：按动画 id / 事件键分桶（秋千是第一份，以后别的聚合事件各用各的）
-    const compositePhaseTables = Object.create(null)
+    export const compositePhaseTables = Object.create(null)
+    // 默认相位表（秋千是第一份聚合图；具体值会在动作加载后覆盖）
+    swingState.phaseTable = ['front', 'center', 'back', 'center']
+    swingState.frameDurations = [1000, 1000, 1000, 1000]
     // 每帧真实时长（来自 actions/swing.json），时钟兜底按累计时间选帧，别假设都是 1000ms
-    let swingFrameDurations = [1000, 1000, 1000, 1000]
+    
 
     /** 按累计帧时长，把「已过毫秒数」换算成帧号（支持每帧时长不同） */
-    function frameIndexAt(elapsedMs, durations) {
+    export function frameIndexAt(elapsedMs, durations) {
       const list = Array.isArray(durations) && durations.length > 0 ? durations : [1000, 1000, 1000, 1000]
       const total = list.reduce((sum, ms) => sum + (Number(ms) > 0 ? Number(ms) : 1000), 0)
       let t = total > 0 ? ((elapsedMs % total) + total) % total : 0
@@ -138,7 +152,7 @@
       return list.length - 1
     }
 
-    function swingPhaseOf(home, nowMs) {
+    export function swingPhaseOf(home, nowMs) {
       const character = home && home.character
       const cur = character ? behaviorByKey(character.behaviorId, home && home.world && home.world.map) : null
       // 「聚合图」类别：事件数据里标了 composite: true 的行为，角色本体隐藏、由家具帧表现动作
@@ -152,22 +166,72 @@
       const reg = compositePhaseTables[behaviorKey(cur)] || compositePhaseTables[cur.anim || cur.id] || null
       const table = reg && reg.table && reg.table.length > 0
         ? reg.table
-        : (swingPhaseTable.length > 0 ? swingPhaseTable : ['center', 'front', 'center', 'back', 'center'])
-      const durations = reg && reg.durations && reg.durations.length > 0 ? reg.durations : swingFrameDurations
+        : (swingState.phaseTable.length > 0 ? swingState.phaseTable : ['center', 'front', 'center', 'back', 'center'])
+      const durations = reg && reg.durations && reg.durations.length > 0 ? reg.durations : swingState.frameDurations
       // 先按真实帧时长定位（尊重 1200ms 的落座帧），再加整帧补偿
       const index = frameIndexAt(now - since, durations) + SWING_PHASE_OFFSET
       const at = ((index % table.length) + table.length) % table.length
       return table[at] || 'center'
     }
+    export const SYNODIC_DAYS = 29.530588853
+    export const NEW_MOON_AT = Date.UTC(2000, 0, 6, 18, 14)
+
+    /**
+     * 月相：返回 { phase 0~1（0/1 新月、0.5 满月）, illumination 亮面比例, waxing 是否在涨 }。
+     * 只依赖日期，不需要联网。
+     */
+    export function moonPhase(nowMs) {
+      const ms = Number.isFinite(nowMs) ? nowMs : Date.now()
+      const days = (ms - NEW_MOON_AT) / 86400000
+      let phase = (days % SYNODIC_DAYS) / SYNODIC_DAYS
+      if (phase < 0) phase += 1
+      const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2
+      return { phase, illumination, waxing: phase < 0.5 }
+    }
+
+    /** 相位 → 8 个名字的键（面板显示用） */
+    export function moonPhaseKey(info) {
+      const p = info && typeof info.phase === 'number' ? info.phase : 0
+      const names = ['new', 'waxingCrescent', 'firstQuarter', 'waxingGibbous', 'full', 'waningGibbous', 'lastQuarter', 'waningCrescent']
+      return names[Math.round(p * 8) % 8]
+    }
+
+    /**
+     * 亮面的多边形路径：外弧 = 亮面半圆；终止线 = 椭圆（半轴 a = r·|cos(2π·phase)|）的投影。
+     * 用采样点而不是 SVG 圆弧，避免 sweep 方向搞反（月牙/凸月很容易画反）。
+     */
+    export function moonLitPath(cx, cy, r, info) {
+      const N = 48
+      const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase))
+      const side = info.waxing ? 1 : -1
+      const bulge = info.illumination < 0.5 ? 1 : -1
+      const points = []
+      for (let i = 0; i <= N; i += 1) {
+        const t = -Math.PI / 2 + (Math.PI * i) / N
+        points.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)])
+      }
+      for (let i = N; i >= 0; i -= 1) {
+        const t = -Math.PI / 2 + (Math.PI * i) / N
+        const dy = Math.sin(t)
+        points.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy])
+      }
+      return `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}Z`
+    }
+
+    /**
+     * 太阳高度角（度）：用赤纬 + 时角算，纬度和日期都进公式。
+     * 这样深秋早上 9 点多太阳只在天边 20° 出头，不会顶在天花板上。
+     */
+
     /** 0 = 全黑，1 = 正午。用来做灯光、窗帘与行为倾向，不写死整点。 */
-    function daylight(hour) {
+    export function daylight(hour) {
       const x = (hour - 6) / 12
       if (x <= 0 || x >= 1) return 0
       return Math.sin(Math.PI * x)
     }
 
     /** 0 = 完全不困，1 = 深夜。 */
-    function sleepiness(hour) {
+    export function sleepiness(hour) {
       const h = ((hour % 24) + 24) % 24
       if (h < 5) return 1
       if (h < 7) return 0.55 - (h - 5) * 0.15
@@ -176,10 +240,10 @@
       return 0.95
     }
 
-    const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六']
-    const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    export const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六']
+    export const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-    function timeSnapshot(date, locale) {
+    export function timeSnapshot(date, locale) {
       const zh = isZhLocale(locale)
       const hour = date.getHours()
       const minute = date.getMinutes()
@@ -204,7 +268,7 @@
       }
     }
 
-    function indoorTemperature(season) {
+    export function indoorTemperature(season) {
       if (season === 'summer') return 27
       if (season === 'winter') return 18
       if (season === 'spring') return 22
@@ -222,7 +286,7 @@
      * id 稳定，动画只给语义标签；spot 是落脚点；duration 是秒。
      * weight 可选：写了就用「base × 若干具名修正」，没写就走 legacyWeight()。
      */
-    const DEFAULT_EVENTS = [
+    export const DEFAULT_EVENTS = [
       {
         id: 'idle', spot: 'center', anim: 'idle', duration: [60, 140],
         log: null, onTick: { mood: 0.003 },
@@ -262,15 +326,15 @@
     ]
 
     /** 运行时事件表：从数据载入后原地替换，引用（BEHAVIORS / BEHAVIOR_BY_ID）保持有效 */
-    const BEHAVIORS = []
-    const BEHAVIOR_BY_ID = Object.create(null)
+    export const BEHAVIORS = []
+    export const BEHAVIOR_BY_ID = Object.create(null)
 
     /**
      * 权重里能用的具名条件（固定词汇表，不写表达式）。
      * 数据里写 { "when": "moodLow", "mul": 1.35 }，这里负责判断真假。
      */
     /** 三餐时段：早 7~9 / 午 11~13:30 / 晚 17~19:30，其余时间 null */
-    function mealSlotOf(hour) {
+    export function mealSlotOf(hour) {
       const h = Number(hour)
       if (!Number.isFinite(h)) return null
       if (h >= 7 && h < 9) return 'breakfast'
@@ -279,7 +343,7 @@
       return null
     }
 
-    const WEIGHT_VOCAB = {
+    export const WEIGHT_VOCAB = {
       morning: (c, clock) => clock.hour > 6 && clock.hour < 10,
       workHours: (c, clock) => clock.hour > 8 && clock.hour < 22,
       evening: (c, clock) => clock.hour > 14 && clock.hour < 23,
@@ -352,7 +416,7 @@
      * 室外温度：开了真实天气就用它，否则用室内估算值（季节表）。
      * 室外活动和室内活动对温度的敏感度不一样，所以单独取一份。
      */
-    function outdoorTempOf(props, clock) {
+    export function outdoorTempOf(props, clock) {
       const live = props && props.weatherEnabled === true ? Number(props.liveWeatherTemp) : NaN
       if (Number.isFinite(live)) return live
       return Number.isFinite(clock && clock.temperature) ? Number(clock.temperature) : 20
@@ -362,7 +426,7 @@
      * 权重里能用的「连续系数」：数据里写 { "factor": "outdoorComfort" }，
      * 返回值直接乘到权重上（不需要真假判断）。比一堆 if 档位更平滑。
      */
-    function outdoorComfortOf(character, clock, props) {
+    export function outdoorComfortOf(character, clock, props) {
       const temp = outdoorTempOf(props, clock)
       const sunny = clock.weather === 'clear'
       const center = sunny ? 20 : 22
@@ -380,19 +444,19 @@
     }
 
     /** 越饿越想吃：饱腹 70 以下开始加成，0 时约 ×3 */
-    function hungerUrgeOf(character) {
+    export function hungerUrgeOf(character) {
       const satiety = Number(character && character.satiety)
       if (!Number.isFinite(satiety)) return 1
       const lack = Math.max(0, (70 - satiety) / 70)
       return 1 + Math.pow(lack, 1.5) * 3
     }
 
-    const FACTOR_VOCAB = {
+    export const FACTOR_VOCAB = {
       outdoorComfort: outdoorComfortOf,
       hungerUrge: hungerUrgeOf,
     }
 
-    const SPOTS = {
+    export const SPOTS = {
       center: { fx: 5.2, fy: 9.4, scale: 1 },
       desk: { fx: 1.6, fy: 8.0, scale: 0.96 },
       window: { fx: 3.4, fy: 5.0, scale: 0.94 },
@@ -401,7 +465,7 @@
       rug: { fx: 4.6, fy: 10.6, scale: 1 },
     }
 
-    const DEFAULT_PROPS = {
+    export const DEFAULT_PROPS = {
       deskLamp: false,
       // 花园：冬天是否积雪（切换 garden-winter / garden-winter-nosnow 两张图）
       gardenSnow: true,
@@ -433,9 +497,9 @@
 
     /** 事件定义归一化：坏字段给安全默认值，缺 id / duration 的直接丢掉 */
     /** 闹钟：工作日 7:00、周末 9:00。响了有概率起，没起就继续睡（按掉赖床） */
-    const ALARM_HOUR = { weekday: 7 }   // 周末不设闹钟
+    export const ALARM_HOUR = { weekday: 7 }   // 周末不设闹钟
 
-    function alarmTargetHour(now) {
+    export function alarmTargetHour(now) {
       const d = new Date(now)
       const day = d.getDay()
       // 周末不闹（返回 null 表示今天没有闹钟）
@@ -443,7 +507,7 @@
     }
 
     /** 事件的基础行为类型：优读取显式 kind 字段，老数据才退回 id 后缀 */
-    function behaviorKind(idOrDef) {
+    export function behaviorKind(idOrDef) {
       const def = typeof idOrDef === 'string' ? BEHAVIOR_BY_ID[idOrDef] : idOrDef
       if (def && typeof def.base === 'string' && def.base !== '') return def.base
       const id = typeof idOrDef === 'string' ? idOrDef : (idOrDef && idOrDef.id) || ''
@@ -451,14 +515,14 @@
     }
 
     /** 运行时键：房间内 id 唯一 → "room:id"；没有房间的（测试/默认事件）用纯 id */
-    function behaviorKey(def) {
+    export function behaviorKey(def) {
       if (!def) return ""
       const room = def.room || def.map || ""
       return room ? `${room}:${def.id}` : String(def.id || "")
     }
 
     /** 按运行时键取事件；老存档/测试里的纯 id 也兼容 */
-    function behaviorByKey(key, room) {
+    export function behaviorByKey(key, room) {
       const k = String(key || "")
       if (BEHAVIOR_BY_ID[k]) return BEHAVIOR_BY_ID[k]
       if (room && BEHAVIOR_BY_ID[`${room}:${k}`]) return BEHAVIOR_BY_ID[`${room}:${k}`]
@@ -466,7 +530,7 @@
     }
 
     /** 当前房间的默认行为（idle → 本房间那份） */
-    function defaultBehavior(room) {
+    export function defaultBehavior(room) {
       if (room) {
         const idle = BEHAVIORS.find((b) => b.base === "idle" && (b.room || b.map) === room)
         if (idle) return idle
@@ -475,17 +539,17 @@
     }
 
     /** 事件 id 是否属于某个基础行为（由 kind 决定，不再解析 id 字符串） */
-    function eventIdMatches(base, id) {
+    export function eventIdMatches(base, id) {
       return behaviorKind(id) === String(base || '')
     }
 
     /** 是否处在睡眠类行为（事件 id 带房间后缀：sleep_bedroom / nap_living） */
-    function isSleepingBehavior(behavior) {
+    export function isSleepingBehavior(behavior) {
       const id = String((behavior && behavior.id) || '')
       return eventIdMatches('sleep', id) || eventIdMatches('nap', id)
     }
 
-    function normalizeEvent(raw) {
+    export function normalizeEvent(raw) {
       if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || raw.id === '') return null
       const duration = Array.isArray(raw.duration) ? raw.duration.map(Number) : []
       const min = Number.isFinite(duration[0]) && duration[0] > 0 ? duration[0] : 60
@@ -516,7 +580,7 @@
     }
 
     /** 事件台词：chance 是触发概率（默认 0.4），lines 是可选台词 */
-    function normalizeSay(raw) {
+    export function normalizeSay(raw) {
       if (!raw || typeof raw !== 'object') return null
       const lines = Array.isArray(raw.lines)
         ? raw.lines.filter((line) => line && (typeof line === 'string' || typeof line === 'object'))
@@ -527,7 +591,7 @@
     }
 
     /** 从事件台词里按语言挑一句 */
-    function pickSay(event, locale) {
+    export function pickSay(event, locale) {
       const say = event && event.say
       if (!say || !Array.isArray(say.lines) || say.lines.length === 0) return ''
       const line = say.lines[Math.floor(Math.random() * say.lines.length)]
@@ -538,7 +602,7 @@
     }
 
     /** 用户请求配置：accept 是「什么情况下会答应」，refuse 是拒绝时说的话 / 动作 */
-    function normalizeRequest(raw) {
+    export function normalizeRequest(raw) {
       if (!raw || typeof raw !== 'object') return null
       const accept = Array.isArray(raw.accept)
         ? raw.accept.map((key) => String(key)).filter((key) => Object.prototype.hasOwnProperty.call(WEIGHT_VOCAB, key))
@@ -558,7 +622,7 @@
     }
 
     /** 这个用户请求会不会被答应（没有 request 配置就一律答应） */
-    function requestAccepted(event, character, clock, props) {
+    export function requestAccepted(event, character, clock, props) {
       const request = event && event.request
       if (!request) return true
       if (!Array.isArray(request.accept) || request.accept.length === 0) return true
@@ -569,7 +633,7 @@
     }
 
     /** 拒绝时说的话（按语言取；没有配置就返回空串） */
-    function refusalText(event, locale) {
+    export function refusalText(event, locale) {
       const request = event && event.request
       const lines = request && request.refuse && Array.isArray(request.refuse.lines) ? request.refuse.lines : []
       if (lines.length === 0) return ''
@@ -584,7 +648,7 @@
      * list   = 当前房间可挑选的事件（权重池）
      * lookup = 已知的全部事件定义（含其它房间），用来让“正在进行的跨房间行为”不失效
      */
-    function replaceEvents(list, lookup) {
+    export function replaceEvents(list, lookup) {
       BEHAVIORS.length = 0
       for (const key of Object.keys(BEHAVIOR_BY_ID)) delete BEHAVIOR_BY_ID[key]
       for (const event of list) BEHAVIORS.push(event)
@@ -597,9 +661,9 @@
 
     /** 载入事件表；数据为空/全坏时退回内置表 */
     // 切换房间时保留其它房间已经加载过的事件定义（否则「睡觉」在客厅/花园会变成未知行为 → 被重置成 idle）
-    const EVENT_CARRY = Object.create(null)
+    export const EVENT_CARRY = Object.create(null)
 
-    function applyEvents(list) {
+    export function applyEvents(list) {
       const clean = (Array.isArray(list) ? list : []).map(normalizeEvent).filter(Boolean)
       for (const item of clean) EVENT_CARRY[behaviorKey(item)] = item
       const fallback = DEFAULT_EVENTS.map(normalizeEvent).filter(Boolean)
@@ -615,7 +679,7 @@
      * 旧版按 id 调参的权重公式，保留为「数据里没写 weight 时」的默认值。
      * 数据里写了 weight: { base, mods } 就以数据为准。
      */
-    function legacyWeight(id, character, clock, props) {
+    export function legacyWeight(id, character, clock, props) {
       const hour = clock.hour + clock.minute / 60
       const day = clock.daylight
       const sleepy = clock.sleepiness
@@ -659,7 +723,7 @@
     }
 
     /** 数据驱动的权重：base 乘上一串具名修正 */
-    function weightFromData(weight, character, clock, props) {
+    export function weightFromData(weight, character, clock, props) {
       let value = Number(weight.base)
       if (!Number.isFinite(value)) return null
       const mods = Array.isArray(weight.mods) ? weight.mods : []
@@ -692,7 +756,7 @@
      * ------------------------------------------------------------------- */
 
     /** 归一化 replies.json */
-    function normalizeReplies(raw) {
+    export function normalizeReplies(raw) {
       if (!raw || typeof raw !== 'object') return { rules: [], fallback: [] }
       const pickLines = (value) => (Array.isArray(value)
         ? value
@@ -710,7 +774,7 @@
     }
 
     /** 按关键词挑一句回复：{ text, behavior } */
-    function matchReply(doc, text, locale) {
+    export function matchReply(doc, text, locale) {
       const source = doc && typeof doc === 'object' ? doc : { rules: [], fallback: [] }
       const lower = typeof text === 'string' ? text.toLowerCase() : ''
       const zh = isZhLocale(locale)
@@ -742,10 +806,10 @@
      * 你在干活，她也会去书桌前忙；没人干活她就闲下来。
      * ------------------------------------------------------------------- */
 
-    const activityRef = { current: null }
+    export const activityRef = { current: null }
 
     /** 归一化 Host 返回的活动快照，形状不对就当没有 */
-    function normalizeActivity(raw) {
+    export function normalizeActivity(raw) {
       if (!raw || typeof raw !== 'object') return null
       const counters = raw.counters && typeof raw.counters === 'object' ? raw.counters : {}
       const pick = (key) => (Number.isFinite(Number(counters[key])) ? Number(counters[key]) : 0)
@@ -792,7 +856,7 @@
       }
     }
 
-    function setActivity(raw) {
+    export function setActivity(raw) {
       activityRef.current = raw === null ? null : normalizeActivity(raw)
       return activityRef.current
     }
@@ -802,7 +866,7 @@
      * 睡眠的“困意门槛”：不困（sleepiness 低）且精力不差时，睡觉权重几乎为 0，
      * 避免中午吃完午饭就一觉睡到晚上。
      */
-    function sleepGate(behavior, clock, character) {
+    export function sleepGate(behavior, clock, character) {
       if (!behavior) return 1
       // 注意：事件 id 带房间后缀（sleep_bedroom / nap_living），不能写成 !== 'sleep'
       if (!isSleepingBehavior(behavior)) return 1
@@ -823,7 +887,7 @@
       return 0.3
     }
 
-    function activityWeightMul(behaviorId) {
+    export function activityWeightMul(behaviorId) {
       const activity = activityRef.current
       const running = activity && Number.isFinite(activity.running) ? activity.running : 0
       if (running <= 0) return 1
@@ -834,7 +898,7 @@
       return 1
     }
 
-    function behaviorWeight(behavior, character, clock, props) {
+    export function behaviorWeight(behavior, character, clock, props) {
       if (behavior && behavior.weight) {
         const fromData = weightFromData(behavior.weight, character, clock, props)
         if (fromData !== null) return fromData
@@ -842,7 +906,7 @@
       return legacyWeight(behavior ? behavior.id : '', character, clock, props)
     }
 
-    function pickBehavior(home, clock, props, now) {
+    export function pickBehavior(home, clock, props, now) {
       const character = home.character
       const at = Number.isFinite(now) ? now : Date.now()
       const candidates = []
@@ -878,7 +942,7 @@
       return candidates[candidates.length - 1].behavior
     }
 
-    function pickDuration(behavior) {
+    export function pickDuration(behavior) {
       const [min, max] = behavior.duration
       const base = min + Math.random() * (max - min)
       // 吃饭/零食保持原时长（1 分钟上下），其它日常行为放慢到「分钟级」，
@@ -899,13 +963,13 @@
     }
 
     /** 同一个事件连续发生（中间没有别的事件）时不重复记日志；隔了 20 分钟以上才算新一轮 */
-    const LOG_DEDUPE_MS = 20 * 60 * 1000
+    export const LOG_DEDUPE_MS = 20 * 60 * 1000
 
     /**
      * 每种日志的最小间隔（毫秒）。同一种事件在这段时间内重复出现就不再记录——
      * 不然「工作 → 看书 → 工作」这种节奏会把日志刷满，把真正有意义的事挤掉。
      */
-    const LOG_WINDOWS = {
+    export const LOG_WINDOWS = {
       work: 60 * 60 * 1000,
       idle: 20 * 60 * 1000,
       cook: 40 * 60 * 1000,
@@ -934,10 +998,10 @@
       noteDelivered: 0,
       agentReply: 0,
     }
-    const LOG_DEDUPE_DEFAULT = 10 * 60 * 1000
+    export const LOG_DEDUPE_DEFAULT = 10 * 60 * 1000
     // 离线补算期间额外节流：不同 code 之间也至少间隔这么久，避免历史被刷屏
 
-    function pushLog(home, at, code, arg) {
+    export function pushLog(home, at, code, arg) {
       // 睡醒必须真的睡过：最近 12 小时内有 sleep / nap 记录才写
       if (code === 'wake') {
         // 最近一次「睡下/打盹」必须存在且已过去 ≥30 分钟（否则是翻身/被叫醒）
@@ -950,8 +1014,8 @@
         if (lastWake && at - lastWake.at < 45 * 60 * 1000) return
       }
       // 离线期间补的「吃饭」一定要写进去：它既不能被节流，也不能被 90 分钟去重吃掉
-      const forceWrite = offlineSettling && (code === 'meal' || code === 'alarm')
-      if (!forceWrite && offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
+      const forceWrite = runtimeState.offlineSettling && (code === 'meal' || code === 'alarm')
+      if (!forceWrite && runtimeState.offlineSettling && !OFFLINE_LOG_ALWAYS.has(code) && home.log.length > 0) {
         if (at - home.log[0].at < OFFLINE_LOG_MIN_GAP_MS) return
       }
       const window = forceWrite ? 0 : (LOG_WINDOWS[code] !== undefined ? LOG_WINDOWS[code] : LOG_DEDUPE_DEFAULT)
@@ -970,7 +1034,7 @@
       if (home.log.length > MAX_LOG) home.log.length = MAX_LOG
     }
 
-    function enterBehavior(home, behavior, now) {
+    export function enterBehavior(home, behavior, now) {
       const character = home.character
       // 上一条日志补上结束时间：在线也记录起止，方便排查；UI 仍然只显示开始时间
       const prev = home.log && home.log[0]
@@ -1004,7 +1068,7 @@
       if (behavior.cooldown) character.cooldowns[behavior.id] = now + behavior.cooldown * 1000
     }
 
-    function createHome(now, characterName) {
+    export function createHome(now, characterName) {
       const behavior = defaultBehavior() || BEHAVIORS[0] || null
       const name = characterName || '大肥鱼'
       return {
@@ -1047,11 +1111,11 @@
       }
     }
 
-    function finiteOr(value, fallback) {
+    export function finiteOr(value, fallback) {
       return Number.isFinite(value) ? value : fallback
     }
 
-    function clampCharacter(character, home) {
+    export function clampCharacter(character, home) {
       character.energy = clamp01(finiteOr(character.energy, 72) / 100) * 100
       character.satiety = clamp01(finiteOr(character.satiety, 66) / 100) * 100
       character.mood = clamp01(finiteOr(character.mood, 78) / 100) * 100
@@ -1088,7 +1152,7 @@
      *   {name} 用户怎么叫她（characterName）
      *   {self} 她怎么自称（selfName）
      */
-    function fillText(text, home) {
+    export function fillText(text, home) {
       if (typeof text !== 'string' || text === '') return ''
       const user = (home && home.userName) || '用户'
       const name = (home && home.characterName) || ''
@@ -1103,11 +1167,11 @@
      * 存档版本迁移表：key 是「旧版本号」，函数把该版本的原始对象升到下一版。
      * 以后加字段时只往这里追加，不要改 normalizeHome 里的业务逻辑。
      */
-    const HOME_MIGRATIONS = {
+    export const HOME_MIGRATIONS = {
       1: (raw) => ({ ...raw, version: 2 }),
     }
 
-    function migrateHome(raw) {
+    export function migrateHome(raw) {
       if (!raw || typeof raw !== 'object') return raw
       let home = raw
       let v = Number.isFinite(Number(home.version)) ? Number(home.version) : 1
@@ -1122,7 +1186,7 @@
       return home
     }
 
-    function normalizeHome(raw, now, fallbackName) {
+    export function normalizeHome(raw, now, fallbackName) {
       raw = migrateHome(raw)
       const home = createHome(now, fallbackName)
       if (!raw || typeof raw !== 'object') return home
@@ -1170,7 +1234,7 @@
     }
 
     /** 一次模拟步：结束旧行为、结算衰减、必要时挑选新行为。纯函数式地改 home。 */
-    function stepHome(home, now, dtOverride) {
+    export function stepHome(home, now, dtOverride) {
       const previous = home.updatedAt
       const gapMs = now - previous
       const dt = clampNumber(
@@ -1336,7 +1400,7 @@
      * 3. 角色包：把动画标签解析成可播放的帧序列
      * ==================================================================== */
 
-    const ANIM_TAGS = {
+    export const ANIM_TAGS = {
       idle: ['idle'],
       walk: ['walk', 'moving'],
       read: ['read'],
@@ -1346,7 +1410,7 @@
       sleep: ['sleep'],
     }
 
-    function findAnimation(animations, tag) {
+    export function findAnimation(animations, tag) {
       const tags = ANIM_TAGS[tag] || [tag]
       for (const wanted of tags) {
         const direct = animations.find((anim) => (anim.tags || []).includes(wanted))
@@ -1359,7 +1423,7 @@
       return null
     }
 
-    function buildAnimationView(animations, assets, tag, cell) {
+    export function buildAnimationView(animations, assets, tag, cell) {
       const anim = findAnimation(animations, tag) || findAnimation(animations, 'idle') || animations[0]
       if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) return null
       const frames = []

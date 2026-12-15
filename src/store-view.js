@@ -58,8 +58,8 @@
         ))
         if (swingAnim && Array.isArray(swingAnim.frames)) {
           const table = swingAnim.frames.map((frame) => (frame && frame.phase) || 'center')
-          if (table.some((p) => p !== 'center')) swingPhaseTable = table
-          swingFrameDurations = swingAnim.frames.map((frame) => (Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1000))
+          if (table.some((p) => p !== 'center')) swingState.phaseTable = table
+          swingState.frameDurations = swingAnim.frames.map((frame) => (Number(frame && frame.durationMs) > 0 ? Number(frame.durationMs) : 1000))
         }
         // 通用「聚合图」相位表：任何写了 frames[].phase 的动作都登记一份，按动画 id 和 tag 索引
         for (const anim of animations) {

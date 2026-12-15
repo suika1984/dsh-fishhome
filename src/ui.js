@@ -45,7 +45,7 @@
       }, [view.key])
       useEffect(() => {
       // 把她的当前帧号共享出去（秋千椅子按同一个帧号切图）
-      swingFrameIndex = index % Math.max(1, frames.length)
+      swingState.frameIndex = index % Math.max(1, frames.length)
       const frame = frames[index % frames.length]
         // hold：停在随机挑中的那一帧（点心只出一种）
         if (view.hold || frames.length <= 1) return undefined
@@ -1510,9 +1510,9 @@
           const character = home && home.character
           return {
             behavior: character ? character.behaviorId : '?',
-            herIndex: typeof swingFrameIndex === 'number' ? swingFrameIndex : -1,
+            herIndex: typeof swingState.frameIndex === 'number' ? swingState.frameIndex : -1,
             chairPhase: home ? swingPhaseOf(home, Date.now()) : '?',
-            table: Array.isArray(swingPhaseTable) ? swingPhaseTable.slice() : null,
+            table: Array.isArray(swingState.phaseTable) ? swingState.phaseTable.slice() : null,
             offset: typeof SWING_PHASE_OFFSET === 'number' ? SWING_PHASE_OFFSET : null,
             leadMs: typeof SWING_CHAIR_LEAD_MS === 'number' ? SWING_CHAIR_LEAD_MS : null,
             since: character ? character.since : 0,

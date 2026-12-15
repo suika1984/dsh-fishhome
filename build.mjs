@@ -21,12 +21,10 @@ import { build } from 'esbuild'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 /** 已经是 ESM 的叶子模块（按 import 引入，不参与拼接） */
-const MODULES = ['src/env.js', 'src/locale.js', 'src/styles.js']
+const MODULES = ['src/env.js', 'src/locale.js', 'src/styles.js', 'src/model.js', 'src/model-offline.js']
 
 /** 仍然拼接的片段：合并顺序即加载顺序。 */
 const ORDER = [
-  'src/model.js',
-  'src/model-offline.js',        // 纯模型：时间 / 需求 / 调度 / 离线结算 / 动画映射
   'src/store-save.js',   // 存档读写 + 角色包载入
   'src/store.js',        // HomeStore 核心（状态 / 订阅 / 启动）
   'src/store-scene.js',  // 场景切换
@@ -58,13 +56,13 @@ function exportNames(file) {
 const buildRevSource = `${MODULES.map(read).join('\n')}\n${body}`
 const BUILD_REV = createHash('sha256').update(buildRevSource).digest('hex').slice(0, 8)
 
-const envNames = exportNames('src/env.js')
-const localeNames = exportNames('src/locale.js')
-const styleNames = exportNames('src/styles.js')
+const moduleImports = MODULES.map((file, i) => `import * as __m${i} from './${file}'`).join('\n')
+const moduleDestructure = MODULES.map((file, i) => {
+  const names = exportNames(file)
+  return names.length > 0 ? `    const { ${names.join(', ')} } = __m${i}` : ''
+}).filter(Boolean).join('\n')
 
-const entry = `import * as __env from './src/env.js'
-import * as __locale from './src/locale.js'
-import * as __styles from './src/styles.js'
+const entry = `${moduleImports}
 
 window.__ModuleLoader__.load({
   id: 'dsh-fishhome',
@@ -72,9 +70,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const { ${envNames.join(', ')} } = __env
-    const { ${localeNames.join(', ')} } = __locale
-    const { ${styleNames.join(', ')} } = __styles
+${moduleDestructure}
     const BUILD_REV = __BUILD_REV__
 ${body}
   },

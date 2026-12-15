@@ -62,55 +62,6 @@
      * 带 _glow 的是「光源」：数据里配 layer: "light"，会画在环境光之上。
      */
     /** 朔望月：29.530588853 天。取 2000-01-06 18:14 UTC 的新月作为基准 */
-    const SYNODIC_DAYS = 29.530588853
-    const NEW_MOON_AT = Date.UTC(2000, 0, 6, 18, 14)
-
-    /**
-     * 月相：返回 { phase 0~1（0/1 新月、0.5 满月）, illumination 亮面比例, waxing 是否在涨 }。
-     * 只依赖日期，不需要联网。
-     */
-    function moonPhase(nowMs) {
-      const ms = Number.isFinite(nowMs) ? nowMs : Date.now()
-      const days = (ms - NEW_MOON_AT) / 86400000
-      let phase = (days % SYNODIC_DAYS) / SYNODIC_DAYS
-      if (phase < 0) phase += 1
-      const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2
-      return { phase, illumination, waxing: phase < 0.5 }
-    }
-
-    /** 相位 → 8 个名字的键（面板显示用） */
-    function moonPhaseKey(info) {
-      const p = info && typeof info.phase === 'number' ? info.phase : 0
-      const names = ['new', 'waxingCrescent', 'firstQuarter', 'waxingGibbous', 'full', 'waningGibbous', 'lastQuarter', 'waningCrescent']
-      return names[Math.round(p * 8) % 8]
-    }
-
-    /**
-     * 亮面的多边形路径：外弧 = 亮面半圆；终止线 = 椭圆（半轴 a = r·|cos(2π·phase)|）的投影。
-     * 用采样点而不是 SVG 圆弧，避免 sweep 方向搞反（月牙/凸月很容易画反）。
-     */
-    function moonLitPath(cx, cy, r, info) {
-      const N = 48
-      const a = r * Math.abs(Math.cos(2 * Math.PI * info.phase))
-      const side = info.waxing ? 1 : -1
-      const bulge = info.illumination < 0.5 ? 1 : -1
-      const points = []
-      for (let i = 0; i <= N; i += 1) {
-        const t = -Math.PI / 2 + (Math.PI * i) / N
-        points.push([cx + side * r * Math.cos(t), cy + r * Math.sin(t)])
-      }
-      for (let i = N; i >= 0; i -= 1) {
-        const t = -Math.PI / 2 + (Math.PI * i) / N
-        const dy = Math.sin(t)
-        points.push([cx + side * bulge * a * Math.sqrt(Math.max(0, 1 - dy * dy)), cy + r * dy])
-      }
-      return `M${points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')}Z`
-    }
-
-    /**
-     * 太阳高度角（度）：用赤纬 + 时角算，纬度和日期都进公式。
-     * 这样深秋早上 9 点多太阳只在天边 20° 出头，不会顶在天花板上。
-     */
     function sunAltitude(hour, latDeg) {
       const rad = Math.PI / 180
       const date = new Date()

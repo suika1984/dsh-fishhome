@@ -1,15 +1,14 @@
+import * as __env from './env.js'
+import * as __model from './model.js'
+const { OFFLINE_MIN_GAP_MS, OFFLINE_CAP_MS, OFFLINE_STEP_MS, MAX_LOG } = __env
+const { clampNumber, clamp01, pad2, SEASONS, seasonOf, periodOf, WEATHER_TABLE, WEATHER_IDS, weatherOf, currentWeather, weatherCodeToId, blendIndoorTemp, SWING_PHASE_OFFSET, SWING_SEAT_DELAY_MS, swingState, runtimeState, OFFLINE_LOG_MIN_GAP_MS, OFFLINE_LOG_ALWAYS, OFFLINE_FAST_MS, compositePhaseTables, frameIndexAt, swingPhaseOf, SYNODIC_DAYS, NEW_MOON_AT, moonPhase, moonPhaseKey, moonLitPath, daylight, sleepiness, WEEKDAYS_ZH, WEEKDAYS_EN, timeSnapshot, indoorTemperature, DEFAULT_EVENTS, BEHAVIORS, BEHAVIOR_BY_ID, mealSlotOf, WEIGHT_VOCAB, outdoorTempOf, outdoorComfortOf, hungerUrgeOf, FACTOR_VOCAB, SPOTS, DEFAULT_PROPS, ALARM_HOUR, alarmTargetHour, behaviorKind, behaviorKey, behaviorByKey, defaultBehavior, eventIdMatches, isSleepingBehavior, normalizeEvent, normalizeSay, pickSay, normalizeRequest, requestAccepted, refusalText, replaceEvents, EVENT_CARRY, applyEvents, legacyWeight, weightFromData, normalizeReplies, matchReply, activityRef, normalizeActivity, setActivity, sleepGate, activityWeightMul, behaviorWeight, pickBehavior, pickDuration, LOG_DEDUPE_MS, LOG_WINDOWS, LOG_DEDUPE_DEFAULT, pushLog, enterBehavior, createHome, finiteOr, clampCharacter, fillText, HOME_MIGRATIONS, migrateHome, normalizeHome, stepHome, ANIM_TAGS, findAnimation, buildAnimationView } = __model
+
     /* ======================================================================
      * 离线结算（从 model.js 拆出）：超过阈值时只结算结果状态
      * 依赖 model.js 里的 clampCharacter / pushLog / BEHAVIOR_BY_ID（同一拼接作用域）
      * ==================================================================== */
-    const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1000
-    const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
-      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
-      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
-    let offlineSettling = false
-    const OFFLINE_FAST_MS = 60 * 60 * 1000
 
-    function settleOfflineFast(home, now, capped) {
+    export function settleOfflineFast(home, now, capped) {
       const c = home.character
       const startAt = now - capped
       const seconds = capped / 1000
@@ -170,15 +169,15 @@
       return meals
     }
 
-    function settleOffline(home, now) {
+    export function settleOffline(home, now) {
       const gap = now - home.updatedAt
       if (!Number.isFinite(gap) || gap < OFFLINE_MIN_GAP_MS) return false
       const capped = Math.min(gap, OFFLINE_CAP_MS)
       // 超过 1 小时：只结算结果状态，不逐段生成行为/日志
       if (capped > OFFLINE_FAST_MS) {
-        offlineSettling = true
+        runtimeState.offlineSettling = true
         settleOfflineFast(home, now, capped)
-        offlineSettling = false
+        runtimeState.offlineSettling = false
         home.updatedAt = now
         pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
         if (gap >= 2 * 3600 * 1000) {
@@ -191,7 +190,7 @@
       }
       let cursor = now - capped
       let steps = 0
-      offlineSettling = true
+      runtimeState.offlineSettling = true
       // 离线期间的饭点：按时吃饭把饱腹补回来（历史时间点上补，不是“上线才掉血/回血”）
       const eatenSlots = new Set()
       while (cursor < now && steps < 220) {
@@ -211,7 +210,7 @@
         cursor = next
         steps += 1
       }
-      offlineSettling = false
+      runtimeState.offlineSettling = false
       home.updatedAt = now
       pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
       // 隔了两小时以上才打招呼，不然太吵

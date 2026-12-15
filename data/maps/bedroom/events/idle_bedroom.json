@@ -20,5 +20,6 @@
   },
   "spot": "window",
   "request": null,
-  "say": null
+  "say": null,
+  "base": "idle"
 }

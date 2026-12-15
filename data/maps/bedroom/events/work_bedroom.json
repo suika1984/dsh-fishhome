@@ -39,5 +39,6 @@
   },
   "anchor": "desk:sit",
   "request": null,
-  "furniture": "desk"
+  "furniture": "desk",
+  "base": "work"
 }

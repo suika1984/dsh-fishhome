@@ -35,5 +35,6 @@
     ]
   },
   "request": null,
-  "furniture": "whale_toy"
+  "furniture": "whale_toy",
+  "base": "play"
 }

@@ -27,5 +27,6 @@
   "request": null,
   "anchor": "desk:sit",
   "anim": "work",
-  "furniture": "desk"
+  "furniture": "desk",
+  "base": "work"
 }

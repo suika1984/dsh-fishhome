@@ -141,7 +141,7 @@
       const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
       const spot = SPOTS[behavior.spot] || SPOTS.center
       const emote = character.emote && character.emote.until > now ? character.emote : null
-      const sleeping = !emote && (String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap'))
+      const sleeping = !emote && (eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || ''))
 
       // 没有走路素材：位置变化时淡出 → 换到新位置 → 淡入。
       // 顺带解决了「穿墙」问题——反正是一次呼吸之间到位的。
@@ -445,7 +445,7 @@
       const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
       const total = Math.max(1, character.until - character.since)
       const elapsed = clamp01((now - character.since) / total)
-      const sleeping = String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap')
+      const sleeping = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
       const remain = Math.max(0, Math.ceil((character.until - now) / 1000))
       return h(
         'section',

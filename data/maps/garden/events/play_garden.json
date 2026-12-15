@@ -20,5 +20,6 @@
       }
     ]
   },
-  "request": null
+  "request": null,
+  "base": "play"
 }

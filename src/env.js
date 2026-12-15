@@ -2,7 +2,7 @@
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
     const ROUTE = '/fishhome'
-    const MODEL_VERSION = 1
+    const MODEL_VERSION = 2
     const LS_KEY = 'dsh-fishhome:state'
     const TICK_MS = 5000
     const SAVE_DEBOUNCE_MS = 9000

@@ -29,5 +29,6 @@
   "log": "swing",
   "kind": "autonomous",
   "label": null,
-  "request": null
+  "request": null,
+  "base": "swing"
 }

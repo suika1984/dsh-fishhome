@@ -61,5 +61,6 @@
     "say": [
       "say.mealHurry"
     ]
-  }
+  },
+  "base": "meal"
 }

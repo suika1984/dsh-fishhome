@@ -44,5 +44,6 @@
     "say": [
       "say.sleepDreamWork"
     ]
-  }
+  },
+  "base": "nap"
 }

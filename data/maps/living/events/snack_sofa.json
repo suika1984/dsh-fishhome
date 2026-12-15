@@ -43,5 +43,6 @@
   },
   "request": null,
   "anchor": "sofa:sit",
-  "restoreSatietyTo": 60
+  "restoreSatietyTo": 60,
+  "base": "snack_sofa"
 }

@@ -50,5 +50,6 @@
   "anchor": "telescope:use",
   "furniture": "telescope",
   "map": "bedroom",
-  "room": "bedroom"
+  "room": "bedroom",
+  "base": "stargaze"
 }

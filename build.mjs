@@ -20,7 +20,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ORDER = [
   'src/env.js',          // 常量
   'src/locale.js',       // 中英文字典 + makeTranslate（纯数据）
-  'src/model.js',        // 纯模型：时间 / 需求 / 调度 / 离线结算 / 动画映射
+  'src/model.js',
+  'src/model-offline.js',        // 纯模型：时间 / 需求 / 调度 / 离线结算 / 动画映射
   'src/store-save.js',   // 存档读写 + 角色包载入
   'src/store.js',        // HomeStore 核心（状态 / 订阅 / 启动）
   'src/store-scene.js',  // 场景切换

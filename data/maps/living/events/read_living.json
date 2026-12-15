@@ -22,5 +22,6 @@
   },
   "anchor": "sofa:sit",
   "request": null,
-  "furniture": "sofa"
+  "furniture": "sofa",
+  "base": "read"
 }

@@ -10,5 +10,6 @@
   "request": null,
   "say": null,
   "anchor": "garden_tea:sit",
-  "anim": "sit_tea"
+  "anim": "sit_tea",
+  "base": "idle"
 }

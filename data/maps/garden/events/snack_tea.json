@@ -47,5 +47,6 @@
   },
   "request": null,
   "anchor": "garden_tea:sit",
-  "restoreSatietyTo": 60
+  "restoreSatietyTo": 60,
+  "base": "snack_tea"
 }

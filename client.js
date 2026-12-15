@@ -15,12 +15,12 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo } = React
-    const BUILD_REV = '9313ebfb'
+    const BUILD_REV = '132c9b19'
 
     const PANEL_ID = 'fishhome'
     const NS = 'fishhome'
     const ROUTE = '/fishhome'
-    const MODEL_VERSION = 1
+    const MODEL_VERSION = 2
     const LS_KEY = 'dsh-fishhome:state'
     const TICK_MS = 5000
     const SAVE_DEBOUNCE_MS = 9000
@@ -978,7 +978,7 @@ const NOTE_MARK = '【家园】'
     function swingPhaseOf(home, nowMs) {
       const character = home && home.character
       // 事件 id 拆分后可能是 swing_garden；只要以 swing 开头都算“在荡秋千”
-      if (!character || !String(character.behaviorId || '').startsWith('swing')) return 'center'
+      if (!character || !eventIdMatches('swing', character.behaviorId || '')) return 'center'
       const since = Number(character.since)
       const now = Number.isFinite(nowMs) ? nowMs : Date.now()
       if (!Number.isFinite(since) || now < since) return 'empty'
@@ -1028,7 +1028,8 @@ const NOTE_MARK = '【家园】'
           : `${month}/${day} · ${WEEKDAYS_EN[date.getDay()]}`,
         daylight: daylight(hour + minute / 60),
         // 月相：满月 > 0.9，用来压住「睡不着」这类权重
-        moon: moonPhase(Date.now()).illumination,
+        // 用传入的时间算月相（以前用 Date.now()，导致同一时刻的测试/回放结果随真实日期变化）
+        moon: moonPhase(date.getTime()).illumination,
         weather: weatherOf(date.getTime(), seasonOf(date)),
         sleepiness: sleepiness(hour + minute / 60),
       }
@@ -1272,10 +1273,23 @@ const NOTE_MARK = '【家园】'
       return (day === 0 || day === 6) ? null : ALARM_HOUR.weekday
     }
 
+    /** 事件的基础行为类型：优读取显式 kind 字段，老数据才退回 id 后缀 */
+    function behaviorKind(idOrDef) {
+      const def = typeof idOrDef === 'string' ? BEHAVIOR_BY_ID[idOrDef] : idOrDef
+      if (def && typeof def.base === 'string' && def.base !== '') return def.base
+      const id = typeof idOrDef === 'string' ? idOrDef : (idOrDef && idOrDef.id) || ''
+      return String(id).replace(/_(bedroom|living|garden)$/, '')
+    }
+
+    /** 事件 id 是否属于某个基础行为（由 kind 决定，不再解析 id 字符串） */
+    function eventIdMatches(base, id) {
+      return behaviorKind(id) === String(base || '')
+    }
+
     /** 是否处在睡眠类行为（事件 id 带房间后缀：sleep_bedroom / nap_living） */
     function isSleepingBehavior(behavior) {
       const id = String((behavior && behavior.id) || '')
-      return id.startsWith('sleep') || id.startsWith('nap')
+      return eventIdMatches('sleep', id) || eventIdMatches('nap', id)
     }
 
     function normalizeEvent(raw) {
@@ -1602,7 +1616,7 @@ const NOTE_MARK = '【家园】'
       const energy = Number(character && character.energy) || 0
       const hour = Number(clock && clock.hour) || 0
       const isNight = hour >= 21 || hour < 6
-      if (String(behavior.id || '').startsWith('sleep')) {
+      if (eventIdMatches('sleep', behavior.id || '')) {
         // 长睡只属于夜里（或困到不行 / 精力极低时的补觉）
         if (isNight) return 1
         if (energy <= 18) return 0.8
@@ -1619,10 +1633,10 @@ const NOTE_MARK = '【家园】'
       const activity = activityRef.current
       const running = activity && Number.isFinite(activity.running) ? activity.running : 0
       if (running <= 0) return 1
-      if (String(behaviorId || '').startsWith('work')) return 1.8 + Math.min(3, running) * 0.9
-      if (String(behaviorId || '').startsWith('read')) return 1.35
-      if (String(behaviorId || '').startsWith('idle')) return 0.4
-      if (String(behaviorId || '').startsWith('sleep') || String(behaviorId || '').startsWith('nap')) return 0.18
+      if (eventIdMatches('work', behaviorId || '')) return 1.8 + Math.min(3, running) * 0.9
+      if (eventIdMatches('read', behaviorId || '')) return 1.35
+      if (eventIdMatches('idle', behaviorId || '')) return 0.4
+      if (eventIdMatches('sleep', behaviorId || '') || eventIdMatches('nap', behaviorId || '')) return 0.18
       return 1
     }
 
@@ -1645,11 +1659,11 @@ const NOTE_MARK = '【家园】'
         if (here && typeof behavior.room === 'string' && behavior.room !== '' && behavior.room !== here) continue
         // 内置兜底事件（idle/play/work…）没有房间归属；当前房间有对应版本时就不要它们，
         // 否则会出现"在客厅凭空敲键盘"这种无锚点行为。
-        if (here && BEHAVIOR_BY_ID[`${behavior.id}_${here}`]) continue
+        if (here && BEHAVIORS.some((b) => b !== behavior && b.kind === behaviorKind(behavior) && (b.room || b.map) === here)) continue
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
-        const deepNightSleep = String(behavior.id || '').startsWith('sleep') && clock.sleepiness >= 0.85
+        const deepNightSleep = eventIdMatches('sleep', behavior.id || '') && clock.sleepiness >= 0.85
         if (cooldownUntil > at && !deepNightSleep) continue
         let weight = behaviorWeight(behavior, character, clock, props)
         // 有会话在跑 → 她也会坐去书桌前忙
@@ -1678,8 +1692,8 @@ const NOTE_MARK = '【家园】'
       const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
       // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
       const id = String(behavior.id || '')
-      const isIdle = id.startsWith('idle')
-      const shortcut = id.startsWith('nap')
+      const isIdle = eventIdMatches('idle', id)
+      const shortcut = eventIdMatches('nap', id)
       // 发呆短一些（4~8 分钟），否则日志里看起来“一直在发呆”
       const floorSec = isIdle ? 4 * 60 : 8 * 60
       const paced = shortcut
@@ -1728,11 +1742,6 @@ const NOTE_MARK = '【家园】'
     }
     const LOG_DEDUPE_DEFAULT = 10 * 60 * 1000
     // 离线补算期间额外节流：不同 code 之间也至少间隔这么久，避免历史被刷屏
-    const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1000
-    const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
-      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
-      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
-    let offlineSettling = false
 
     function pushLog(home, at, code, arg) {
       // 睡醒必须真的睡过：最近 12 小时内有 sleep / nap 记录才写
@@ -1776,10 +1785,10 @@ const NOTE_MARK = '【家园】'
       }
       // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
       const hourNow = new Date(now).getHours()
-      if (behavior && String(behavior.id || '').startsWith('nap') && (hourNow >= 22 || hourNow < 6)) {
+      if (behavior && eventIdMatches('nap', behavior.id || '') && (hourNow >= 22 || hourNow < 6)) {
         const sleepDef = BEHAVIOR_BY_ID.sleep
         if (sleepDef) behavior = sleepDef   // napToSleep
-      } else if (behavior && String(behavior.id || '').startsWith('nap')) {
+      } else if (behavior && eventIdMatches('nap', behavior.id || '')) {
         // 白天的午睡随机：60% 眯一会儿，40% 干脆不睡（换成发呆）
         if (Math.random() < 0.4) {
           behavior = BEHAVIOR_BY_ID.idle || behavior
@@ -1860,7 +1869,7 @@ const NOTE_MARK = '【家园】'
         if (suffixed) {
           character.behaviorId = suffixed.id
         } else if (!BEHAVIOR_BY_ID[character.behaviorId]) {
-          const keep = String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap')
+          const keep = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
           if (!keep) character.behaviorId = 'idle'
         }
       }
@@ -1888,7 +1897,31 @@ const NOTE_MARK = '【家园】'
         .replace(/\{self\}/g, self)
     }
 
+    /**
+     * 存档版本迁移表：key 是「旧版本号」，函数把该版本的原始对象升到下一版。
+     * 以后加字段时只往这里追加，不要改 normalizeHome 里的业务逻辑。
+     */
+    const HOME_MIGRATIONS = {
+      1: (raw) => ({ ...raw, version: 2 }),
+    }
+
+    function migrateHome(raw) {
+      if (!raw || typeof raw !== 'object') return raw
+      let home = raw
+      let v = Number.isFinite(Number(home.version)) ? Number(home.version) : 1
+      let guard = 0
+      while (v < MODEL_VERSION && guard < 32) {
+        guard += 1
+        const step = HOME_MIGRATIONS[v]
+        if (typeof step === 'function') home = step(home)
+        v += 1
+        home = { ...home, version: v }
+      }
+      return home
+    }
+
     function normalizeHome(raw, now, fallbackName) {
+      raw = migrateHome(raw)
       const home = createHome(now, fallbackName)
       if (!raw || typeof raw !== 'object') return home
       home.createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now
@@ -1972,7 +2005,7 @@ const NOTE_MARK = '【家园】'
       if (character.emote && character.emote.until <= now) character.emote = null
       // 小动静：发呆时偶尔伸个懒腰 / 晃两下，不影响当前事件
       if (!character.emote && !isSleepingBehavior(behavior) && dt > 0 && dt < 120) {
-        const rhythm = String(behavior.id || '').startsWith('idle') ? 42 : 110
+        const rhythm = eventIdMatches('idle', behavior.id || '') ? 42 : 110
         if (Math.random() < dt / rhythm) {
           character.emote = {
             tag: Math.random() < 0.65 ? 'stretch' : 'play',
@@ -1982,7 +2015,7 @@ const NOTE_MARK = '【家园】'
       }
 
       // 偶尔做个梦：睡着时每 tick 有极小概率（平均 ~36 小时一次），日志再去重 20 小时
-      if (String(behavior.id || '').startsWith('sleep') && dt > 0 && dt < 300) {
+      if (eventIdMatches('sleep', behavior.id || '') && dt > 0 && dt < 300) {
         const dreamChance = dt / (36 * 3600)
         if (Math.random() < dreamChance) {
           // 梦境内容跟着当下状态走：饿→流口水、雨雪→雨声、心情低→委屈、否则甜梦
@@ -1998,7 +2031,7 @@ const NOTE_MARK = '【家园】'
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
       // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
       // 睡眠时长到点但还没到「最早起床时间」→ 继续睡（否则 6 点就醒）
-      if (String(behavior.id || '').startsWith('sleep') && now >= character.until) {
+      if (eventIdMatches('sleep', behavior.id || '') && now >= character.until) {
         const d = new Date(now)
         const weekend = d.getDay() === 0 || d.getDay() === 6
         const earliest = weekend ? 8 : 7
@@ -2010,7 +2043,7 @@ const NOTE_MARK = '【家园】'
         }
       }
       // 闹钟：到点响一次，70% 概率起、30% 按掉继续赖着
-      if (String(behavior.id || '').startsWith('sleep')) {
+      if (eventIdMatches('sleep', behavior.id || '')) {
         const hourNow = new Date(now).getHours()
         const minuteNow = new Date(now).getMinutes()
         const target = alarmTargetHour(now)
@@ -2031,7 +2064,7 @@ const NOTE_MARK = '【家园】'
         }
       }
       // 注意：也要受「最早 7 点」约束，否则凌晨不困时会被这条提前叫醒
-      if (String(behavior.id || '').startsWith('sleep') && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
+      if (eventIdMatches('sleep', behavior.id || '') && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
         new Date(now).getHours() >= 7) {
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
@@ -2046,25 +2079,25 @@ const NOTE_MARK = '【家园】'
       const wakeChance = dt > 0 ? dt / 1800 : 1
       const canWake = character.energy >= 98 && clock.sleepiness < 0.5 && wakeHour >= 7
       const willWake = canWake && (wakeHour >= hardWakeHour || Math.random() < wakeChance)
-      if (String(behavior.id || '').startsWith('sleep') && willWake) {
+      if (eventIdMatches('sleep', behavior.id || '') && willWake) {
         character.energy = 100
         character.cooldowns.sleep = now + 3 * 3600 * 1000
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
-      } else if (String(behavior.id || '').startsWith('sleep') && character.energy >= 98) {
+      } else if (eventIdMatches('sleep', behavior.id || '') && character.energy >= 98) {
         // 夜里（含清晨 5-7 点）睡饱了也接着睡，等困意真正退了才起
         character.energy = 100
         character.until = now + 1800 * 1000
-      } else if (String(behavior.id || '').startsWith('nap') && character.energy >= 92) {
+      } else if (eventIdMatches('nap', behavior.id || '') && character.energy >= 92) {
         character.cooldowns.nap = now + 45 * 60 * 1000
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
-      } else if (String(behavior.id || '').startsWith('sleep') && now >= character.until && character.energy < 96 &&
+      } else if (eventIdMatches('sleep', behavior.id || '') && now >= character.until && character.energy < 96 &&
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
         // 睡眠类行为在「当前房间事件表里不包含它」时也继续睡（切场景不该把人叫醒）
-        if ((String(behavior.id || '').startsWith('sleep') || String(behavior.id || '').startsWith('nap')) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
+        if ((eventIdMatches('sleep', behavior.id || '') || eventIdMatches('nap', behavior.id || '')) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
           character.until = now + 30 * 60 * 1000
           clampCharacter(character, home)
           home.updatedAt = now
@@ -2089,7 +2122,6 @@ const NOTE_MARK = '【家园】'
      * 并把期间发生的可记录事件写进日志（时间戳是模拟出来的）。
      */
     // 离线超过 1 小时：不再逐 5 分钟模拟（会刷出一堆日志），直接结算结果状态
-    const OFFLINE_FAST_MS = 60 * 60 * 1000
 
     /**
      * 快速结算：只算「现在应该是什么样」，不逐段生成行为。
@@ -2098,6 +2130,107 @@ const NOTE_MARK = '【家园】'
      *  - 夜里睡觉补精力
      *  - 最后把当前行为定成合理的一个（夜里→睡，其它→发呆）
      */
+    /* ======================================================================
+     * 3. 角色包：把动画标签解析成可播放的帧序列
+     * ==================================================================== */
+
+    const ANIM_TAGS = {
+      idle: ['idle'],
+      walk: ['walk', 'moving'],
+      read: ['read'],
+      work: ['working', 'writing', 'typing'],
+      play: ['success', 'happy'],
+      stretch: ['greeting', 'stretch'],
+      sleep: ['sleep'],
+    }
+
+    function findAnimation(animations, tag) {
+      const tags = ANIM_TAGS[tag] || [tag]
+      for (const wanted of tags) {
+        const direct = animations.find((anim) => (anim.tags || []).includes(wanted))
+        if (direct) return direct
+      }
+      for (const wanted of tags) {
+        const byId = animations.find((anim) => typeof anim.id === 'string' && anim.id.endsWith(`:${wanted}`))
+        if (byId) return byId
+      }
+      return null
+    }
+
+    function buildAnimationView(animations, assets, tag, cell) {
+      const anim = findAnimation(animations, tag) || findAnimation(animations, 'idle') || animations[0]
+      if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) return null
+      const frames = []
+      for (const frame of anim.frames) {
+        const asset = assets[frame.asset]
+        if (!asset || typeof asset.path !== 'string') continue
+        const rect = Array.isArray(frame.rect) ? frame.rect : null
+        const x = rect ? rect[0] : 0
+        const y = rect ? rect[1] : 0
+        const w = rect ? rect[2] : asset.width
+        const hh = rect ? rect[3] : asset.height
+        if (!(w > 0 && hh > 0)) continue
+        frames.push({
+          url: `${ROUTE}/pack/${encodeURIComponent(asset.path)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ''}`,
+          // 帧在精灵图上的裁剪框 + 整张图尺寸，SVG 端用嵌套 viewBox 裁切
+          rect: { x, y, w, h: hh },
+          sheet: { w: asset.width, h: asset.height },
+          ms: clampNumber(frame.durationMs, 60, 6000, 400),
+          // squash：这一帧把显示高度压掉几个像素（做吃饭/呼吸的小起伏）
+          squash: Number(frame.squash) > 0 ? Number(frame.squash) : 0,
+        })
+      }
+      if (frames.length === 0) return null
+      // 显示尺寸统一按「格子」算，避免逐帧换宽高比导致小人忽大忽小；
+      // 动画可以自带 cell（比如 45° 那张图纸格子是 256×342），不写就用 pet 的默认格子
+      const first = frames[0]
+      const ownCell = Array.isArray(anim.cell) && anim.cell.length >= 2
+        ? { width: Number(anim.cell[0]), height: Number(anim.cell[1]) }
+        : null
+      const useCell = ownCell && ownCell.width > 0 && ownCell.height > 0 ? ownCell : cell
+      const cellW = useCell && Number(useCell.width) > 0 ? Number(useCell.width) : first.rect.w
+      const cellH = useCell && Number(useCell.height) > 0 ? Number(useCell.height) : first.rect.h
+      // bubble：思考气泡是单独素材，挂在动作上，渲染时画在头顶
+      const bubbleSrc = anim.bubble && typeof anim.bubble.src === 'string' ? anim.bubble.src : ''
+      const bubble = bubbleSrc
+        ? {
+          url: `${ROUTE}/pack/${encodeURIComponent(bubbleSrc)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ''}`,
+          size: Number(anim.bubble.size) > 0 ? Number(anim.bubble.size) : 120,
+          dx: Number.isFinite(Number(anim.bubble.dx)) ? Number(anim.bubble.dx) : 0,
+          dy: Number.isFinite(Number(anim.bubble.dy)) ? Number(anim.bubble.dy) : 0,
+          aspect: Number(anim.bubble.aspect) > 0 ? Number(anim.bubble.aspect) : 0.8,
+        }
+        : null
+      // scale：整套图纸里人物占格子的比例不同（比如 45° 那张带思考泡泡，格子更大），
+      // 用它把显示尺寸拉回和站着时一致
+      const scale = Number(anim.scale) > 0 ? Number(anim.scale) : 1
+      return {
+        key: anim.id || tag,
+        frames,
+        cell: { w: cellW, h: cellH },
+        scale,
+        // randomStart：每次出现随机挑一帧（点心就是随机出一种）
+        bubble,
+        randomStart: anim.randomStart === true,
+        // hold：停在当前帧不往下走
+        hold: anim.hold === true,
+        // groupSize：帧按组循环（比如每种食物 2 帧：正常 + 压 5px），
+        // 配合 randomStart 就是「随机出一种食物，然后只在这两帧之间起伏」
+        groupSize: Number(anim.groupSize) > 1 ? Math.round(Number(anim.groupSize)) : 1,
+      }
+    }
+
+    /* ======================================================================
+     * 离线结算（从 model.js 拆出）：超过阈值时只结算结果状态
+     * 依赖 model.js 里的 clampCharacter / pushLog / BEHAVIOR_BY_ID（同一拼接作用域）
+     * ==================================================================== */
+    const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1000
+    const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
+      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
+      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
+    let offlineSettling = false
+    const OFFLINE_FAST_MS = 60 * 60 * 1000
+
     function settleOfflineFast(home, now, capped) {
       const c = home.character
       const startAt = now - capped
@@ -2311,96 +2444,6 @@ const NOTE_MARK = '【家园】'
         home.character.emote = { tag: 'stretch', until: now + 2600 }
       }
       return true
-    }
-
-    /* ======================================================================
-     * 3. 角色包：把动画标签解析成可播放的帧序列
-     * ==================================================================== */
-
-    const ANIM_TAGS = {
-      idle: ['idle'],
-      walk: ['walk', 'moving'],
-      read: ['read'],
-      work: ['working', 'writing', 'typing'],
-      play: ['success', 'happy'],
-      stretch: ['greeting', 'stretch'],
-      sleep: ['sleep'],
-    }
-
-    function findAnimation(animations, tag) {
-      const tags = ANIM_TAGS[tag] || [tag]
-      for (const wanted of tags) {
-        const direct = animations.find((anim) => (anim.tags || []).includes(wanted))
-        if (direct) return direct
-      }
-      for (const wanted of tags) {
-        const byId = animations.find((anim) => typeof anim.id === 'string' && anim.id.endsWith(`:${wanted}`))
-        if (byId) return byId
-      }
-      return null
-    }
-
-    function buildAnimationView(animations, assets, tag, cell) {
-      const anim = findAnimation(animations, tag) || findAnimation(animations, 'idle') || animations[0]
-      if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) return null
-      const frames = []
-      for (const frame of anim.frames) {
-        const asset = assets[frame.asset]
-        if (!asset || typeof asset.path !== 'string') continue
-        const rect = Array.isArray(frame.rect) ? frame.rect : null
-        const x = rect ? rect[0] : 0
-        const y = rect ? rect[1] : 0
-        const w = rect ? rect[2] : asset.width
-        const hh = rect ? rect[3] : asset.height
-        if (!(w > 0 && hh > 0)) continue
-        frames.push({
-          url: `${ROUTE}/pack/${encodeURIComponent(asset.path)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ''}`,
-          // 帧在精灵图上的裁剪框 + 整张图尺寸，SVG 端用嵌套 viewBox 裁切
-          rect: { x, y, w, h: hh },
-          sheet: { w: asset.width, h: asset.height },
-          ms: clampNumber(frame.durationMs, 60, 6000, 400),
-          // squash：这一帧把显示高度压掉几个像素（做吃饭/呼吸的小起伏）
-          squash: Number(frame.squash) > 0 ? Number(frame.squash) : 0,
-        })
-      }
-      if (frames.length === 0) return null
-      // 显示尺寸统一按「格子」算，避免逐帧换宽高比导致小人忽大忽小；
-      // 动画可以自带 cell（比如 45° 那张图纸格子是 256×342），不写就用 pet 的默认格子
-      const first = frames[0]
-      const ownCell = Array.isArray(anim.cell) && anim.cell.length >= 2
-        ? { width: Number(anim.cell[0]), height: Number(anim.cell[1]) }
-        : null
-      const useCell = ownCell && ownCell.width > 0 && ownCell.height > 0 ? ownCell : cell
-      const cellW = useCell && Number(useCell.width) > 0 ? Number(useCell.width) : first.rect.w
-      const cellH = useCell && Number(useCell.height) > 0 ? Number(useCell.height) : first.rect.h
-      // bubble：思考气泡是单独素材，挂在动作上，渲染时画在头顶
-      const bubbleSrc = anim.bubble && typeof anim.bubble.src === 'string' ? anim.bubble.src : ''
-      const bubble = bubbleSrc
-        ? {
-          url: `${ROUTE}/pack/${encodeURIComponent(bubbleSrc)}${anim.version ? `?v=${encodeURIComponent(anim.version)}` : ''}`,
-          size: Number(anim.bubble.size) > 0 ? Number(anim.bubble.size) : 120,
-          dx: Number.isFinite(Number(anim.bubble.dx)) ? Number(anim.bubble.dx) : 0,
-          dy: Number.isFinite(Number(anim.bubble.dy)) ? Number(anim.bubble.dy) : 0,
-          aspect: Number(anim.bubble.aspect) > 0 ? Number(anim.bubble.aspect) : 0.8,
-        }
-        : null
-      // scale：整套图纸里人物占格子的比例不同（比如 45° 那张带思考泡泡，格子更大），
-      // 用它把显示尺寸拉回和站着时一致
-      const scale = Number(anim.scale) > 0 ? Number(anim.scale) : 1
-      return {
-        key: anim.id || tag,
-        frames,
-        cell: { w: cellW, h: cellH },
-        scale,
-        // randomStart：每次出现随机挑一帧（点心就是随机出一种）
-        bubble,
-        randomStart: anim.randomStart === true,
-        // hold：停在当前帧不往下走
-        hold: anim.hold === true,
-        // groupSize：帧按组循环（比如每种食物 2 帧：正常 + 压 5px），
-        // 配合 randomStart 就是「随机出一种食物，然后只在这两帧之间起伏」
-        groupSize: Number(anim.groupSize) > 1 ? Math.round(Number(anim.groupSize)) : 1,
-      }
     }
 
     /* ======================================================================
@@ -3718,7 +3761,7 @@ async function writeSave(home) {
         if (!home || !home.character || !home.world) return
         // 睡着的时候不要因为"饿了"就换房间——那会让她在客厅"睡着"，卧室里却看不到人
         const bid = String(home.character.behaviorId || '')
-        if (bid.startsWith('sleep') || bid.startsWith('nap')) return
+        if (eventIdMatches('sleep', bid) || eventIdMatches('nap', bid)) return
         const satiety = Number(home.character.satiety)
         if (!Number.isFinite(satiety)) return
         // 只在「快饿晕了还在睡」时兜底打断；日常是「先把手里的事做完再去吃」
@@ -3756,21 +3799,18 @@ async function writeSave(home) {
         if (!home || !home.character || !home.world) return
         // 事件 id 拆分后是 sleep_bedroom / nap_bedroom
         const sid = String(home.character.behaviorId || '')
-        const sleeping = sid.startsWith('sleep') || sid.startsWith('nap')
+        const sleeping = eventIdMatches('sleep', sid) || eventIdMatches('nap', sid)
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : SLEEP_ROOM
         if (sleeping) {
           // 自愈：行为所属房间必须和她所在房间一致（sleep_living 在卧室 → sleep_bedroom）
           const bidNow = String(home.character.behaviorId || '')
-          const baseNow = bidNow.replace(/_(bedroom|living|garden)$/, '')
-          const wantHere = BEHAVIOR_BY_ID[`${baseNow}_${current}`]
+          const wantHere = BEHAVIORS.find((b) => b.kind === behaviorKind(bidNow) && (b.room || b.map) === current)
           if (wantHere && wantHere.id !== bidNow) home.character.behaviorId = wantHere.id
           if (current !== SLEEP_ROOM) {
             home.world.map = SLEEP_ROOM
             // 行为也换成「目标房间的同一事件」（sleep_living → sleep_bedroom），
             // 否则会出现「人在卧室、行为却属于客厅」→ 锚点对不上、看不到人
-            const bid = String(home.character.behaviorId || '')
-            const base = bid.replace(/_(bedroom|living|garden)$/, '')
-            const swapped = BEHAVIOR_BY_ID[`${base}_${SLEEP_ROOM}`]
+            const swapped = BEHAVIORS.find((b) => b.kind === behaviorKind(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM)
             if (swapped) home.character.behaviorId = swapped.id
             pushLog(home, now, 'goBedroom', null)
             this.lastSleeping = true
@@ -3839,7 +3879,7 @@ async function writeSave(home) {
         // 睡觉/打盹不在这里：睡着了不会被叫起来干活
         const passive = ['idle', 'read', 'stretch', 'window']
         const sleepId = String(character.behaviorId || '')
-        const isSleeping = sleepId.startsWith('sleep') || sleepId.startsWith('nap')
+        const isSleeping = eventIdMatches('sleep', sleepId) || eventIdMatches('nap', sleepId)
         // 睡着时被会话吵到：只是偶尔嘟囔一句梦话
         if (isSleeping && nowRunning > 0 && wasRunning === 0) {
           if (Math.random() < 0.45) {
@@ -3896,7 +3936,7 @@ async function writeSave(home) {
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)
-            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior(this.behaviorForRoom('stretch'))
+            if (eventIdMatches('work', character.behaviorId || '')) this.forceBehavior(this.behaviorForRoom('stretch'))
           }
         }
         // 出错了 → 她有点担心
@@ -4113,7 +4153,10 @@ async function writeSave(home) {
       behaviorForRoom(base) {
         const home = this.home
         const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
-        if (map && BEHAVIOR_BY_ID[`${base}_${map}`]) return `${base}_${map}`
+        if (map) {
+          const found = BEHAVIORS.find((b) => b.kind === base && (b.room || b.map) === map)
+          if (found) return found.id
+        }
         return base
       },
 
@@ -4123,10 +4166,10 @@ async function writeSave(home) {
         const props = home.world.props
         if (!props) return
         const id = String(home.character.behaviorId || '')
-        const sleeping = id.startsWith('sleep') || id.startsWith('nap')
+        const sleeping = eventIdMatches('sleep', id) || eventIdMatches('nap', id)
         const KEYS = ['deskLamp', 'bedLamp', 'livingLamp']
         // 电视：她不在客厅（尤其睡着时）就该关掉；看着电视（watch_tv*）时保持开着
-        const watching = id.startsWith('watch_tv')
+        const watching = eventIdMatches('watch_tv', id)
         const inLiving = home.world.map === 'living'
         if (props.tvOn === true && !watching && (!inLiving || sleeping)) props.tvOn = false
         if (sleeping) {
@@ -5492,7 +5535,7 @@ async function writeSave(home) {
         lamp: props.home.world.props.deskLamp,
         // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
         glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp ||
-          (props.home.character && String(props.home.character.behaviorId || '').startsWith('work')),
+          (props.home.character && eventIdMatches('work', props.home.character.behaviorId || '')),
       }),
       shelf: () => h(ShelfView, null),
       rug: () => h(RugView, null),
@@ -6411,7 +6454,7 @@ async function writeSave(home) {
     function roomLightOn(home, clock) {
       // 事件 id 拆分后是 sleep_bedroom / nap_bedroom，用前缀判断
       const id = String((home && home.character && home.character.behaviorId) || '')
-      if (id.startsWith('sleep') || id.startsWith('nap')) return false
+      if (eventIdMatches('sleep', id) || eventIdMatches('nap', id)) return false
       // 以模拟世界的时间段为准（存档里的 period 每次 tick 都会更新），没有就退回真实时钟
       const period = home && home.world && typeof home.world.period === 'string'
         ? home.world.period
@@ -6719,7 +6762,7 @@ async function writeSave(home) {
       const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
       const spot = SPOTS[behavior.spot] || SPOTS.center
       const emote = character.emote && character.emote.until > now ? character.emote : null
-      const sleeping = !emote && (String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap'))
+      const sleeping = !emote && (eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || ''))
 
       // 没有走路素材：位置变化时淡出 → 换到新位置 → 淡入。
       // 顺带解决了「穿墙」问题——反正是一次呼吸之间到位的。
@@ -7023,7 +7066,7 @@ async function writeSave(home) {
       const behavior = BEHAVIOR_BY_ID[character.behaviorId] || BEHAVIOR_BY_ID.idle
       const total = Math.max(1, character.until - character.since)
       const elapsed = clamp01((now - character.since) / total)
-      const sleeping = String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap')
+      const sleeping = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
       const remain = Math.max(0, Math.ceil((character.until - now) / 1000))
       return h(
         'section',

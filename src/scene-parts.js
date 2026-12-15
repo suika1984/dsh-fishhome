@@ -268,7 +268,7 @@
         lamp: props.home.world.props.deskLamp,
         // 正在用电脑时，屏幕本身也该亮着（哪怕台灯没开）
         glow: props.home.world.props.deskLamp || props.home.world.props.bedLamp ||
-          (props.home.character && String(props.home.character.behaviorId || '').startsWith('work')),
+          (props.home.character && eventIdMatches('work', props.home.character.behaviorId || '')),
       }),
       shelf: () => h(ShelfView, null),
       rug: () => h(RugView, null),
@@ -1187,7 +1187,7 @@
     function roomLightOn(home, clock) {
       // 事件 id 拆分后是 sleep_bedroom / nap_bedroom，用前缀判断
       const id = String((home && home.character && home.character.behaviorId) || '')
-      if (id.startsWith('sleep') || id.startsWith('nap')) return false
+      if (eventIdMatches('sleep', id) || eventIdMatches('nap', id)) return false
       // 以模拟世界的时间段为准（存档里的 period 每次 tick 都会更新），没有就退回真实时钟
       const period = home && home.world && typeof home.world.period === 'string'
         ? home.world.period

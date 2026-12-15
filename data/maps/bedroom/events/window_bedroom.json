@@ -36,5 +36,6 @@
       }
     ]
   },
-  "request": null
+  "request": null,
+  "base": "window"
 }

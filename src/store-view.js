@@ -181,7 +181,7 @@
         if (!home || !home.character || !home.world) return
         // 睡着的时候不要因为"饿了"就换房间——那会让她在客厅"睡着"，卧室里却看不到人
         const bid = String(home.character.behaviorId || '')
-        if (bid.startsWith('sleep') || bid.startsWith('nap')) return
+        if (eventIdMatches('sleep', bid) || eventIdMatches('nap', bid)) return
         const satiety = Number(home.character.satiety)
         if (!Number.isFinite(satiety)) return
         // 只在「快饿晕了还在睡」时兜底打断；日常是「先把手里的事做完再去吃」
@@ -219,21 +219,18 @@
         if (!home || !home.character || !home.world) return
         // 事件 id 拆分后是 sleep_bedroom / nap_bedroom
         const sid = String(home.character.behaviorId || '')
-        const sleeping = sid.startsWith('sleep') || sid.startsWith('nap')
+        const sleeping = eventIdMatches('sleep', sid) || eventIdMatches('nap', sid)
         const current = typeof home.world.map === 'string' && home.world.map !== '' ? home.world.map : SLEEP_ROOM
         if (sleeping) {
           // 自愈：行为所属房间必须和她所在房间一致（sleep_living 在卧室 → sleep_bedroom）
           const bidNow = String(home.character.behaviorId || '')
-          const baseNow = bidNow.replace(/_(bedroom|living|garden)$/, '')
-          const wantHere = BEHAVIOR_BY_ID[`${baseNow}_${current}`]
+          const wantHere = BEHAVIORS.find((b) => b.kind === behaviorKind(bidNow) && (b.room || b.map) === current)
           if (wantHere && wantHere.id !== bidNow) home.character.behaviorId = wantHere.id
           if (current !== SLEEP_ROOM) {
             home.world.map = SLEEP_ROOM
             // 行为也换成「目标房间的同一事件」（sleep_living → sleep_bedroom），
             // 否则会出现「人在卧室、行为却属于客厅」→ 锚点对不上、看不到人
-            const bid = String(home.character.behaviorId || '')
-            const base = bid.replace(/_(bedroom|living|garden)$/, '')
-            const swapped = BEHAVIOR_BY_ID[`${base}_${SLEEP_ROOM}`]
+            const swapped = BEHAVIORS.find((b) => b.kind === behaviorKind(home.character.behaviorId) && (b.room || b.map) === SLEEP_ROOM)
             if (swapped) home.character.behaviorId = swapped.id
             pushLog(home, now, 'goBedroom', null)
             this.lastSleeping = true
@@ -302,7 +299,7 @@
         // 睡觉/打盹不在这里：睡着了不会被叫起来干活
         const passive = ['idle', 'read', 'stretch', 'window']
         const sleepId = String(character.behaviorId || '')
-        const isSleeping = sleepId.startsWith('sleep') || sleepId.startsWith('nap')
+        const isSleeping = eventIdMatches('sleep', sleepId) || eventIdMatches('nap', sleepId)
         // 睡着时被会话吵到：只是偶尔嘟囔一句梦话
         if (isSleeping && nowRunning > 0 && wasRunning === 0) {
           if (Math.random() < 0.45) {
@@ -359,7 +356,7 @@
             this.lastSessionEndAt = now
             pushLog(this.home, now, 'sessionEnd', null)
             character.mood = clampNumber(character.mood + 4, 0, 100, character.mood)
-            if (String(character.behaviorId || '').startsWith('work')) this.forceBehavior(this.behaviorForRoom('stretch'))
+            if (eventIdMatches('work', character.behaviorId || '')) this.forceBehavior(this.behaviorForRoom('stretch'))
           }
         }
         // 出错了 → 她有点担心
@@ -576,7 +573,10 @@
       behaviorForRoom(base) {
         const home = this.home
         const map = home && home.world && typeof home.world.map === 'string' ? home.world.map : ''
-        if (map && BEHAVIOR_BY_ID[`${base}_${map}`]) return `${base}_${map}`
+        if (map) {
+          const found = BEHAVIORS.find((b) => b.kind === base && (b.room || b.map) === map)
+          if (found) return found.id
+        }
         return base
       },
 
@@ -586,10 +586,10 @@
         const props = home.world.props
         if (!props) return
         const id = String(home.character.behaviorId || '')
-        const sleeping = id.startsWith('sleep') || id.startsWith('nap')
+        const sleeping = eventIdMatches('sleep', id) || eventIdMatches('nap', id)
         const KEYS = ['deskLamp', 'bedLamp', 'livingLamp']
         // 电视：她不在客厅（尤其睡着时）就该关掉；看着电视（watch_tv*）时保持开着
-        const watching = id.startsWith('watch_tv')
+        const watching = eventIdMatches('watch_tv', id)
         const inLiving = home.world.map === 'living'
         if (props.tvOn === true && !watching && (!inLiving || sleeping)) props.tvOn = false
         if (sleeping) {

@@ -41,9 +41,13 @@ const HOUR = 3600 * 1000
 const t0 = new Date('2026-11-02T13:10:00+08:00').getTime()
 // 用「本地时间」构造，避免 CI（UTC）和本地（+08:00）时区不同导致 night/noon 判断翻转
 const localAt = (hour, minute = 0) => new Date(2026, 10, 2, hour, minute, 0)
+// 固定随机种子：createHome 的初始行为、以及 24 小时模拟都有概率性，不固定会偶发失败
+const savedRandom = Math.random
+let seed2 = 20261102
+Math.random = () => { seed2 = (seed2 * 1103515245 + 12345) % 2147483648; return seed2 / 2147483648 }
 const home = model.createHome(t0, '大肥鱼')
 assert.equal(home.kind, 'fishhome-state')
-assert.equal(home.version, 1)
+assert.equal(home.version, 2)
 assert.equal(home.characterName, '大肥鱼')
 assert.ok(home.character.energy > 0 && home.character.energy <= 100)
 assert.equal(home.log.length, 1)
@@ -70,6 +74,8 @@ for (let i = 0; i < (24 * 60) / 5; i += 1) {
 assert.ok(switches > 8, `a day should have some life, got ${switches} switches`)
 assert.ok(home.log.length <= 40, 'log is capped')
 assert.ok(home.character.energy > 12, 'it should have slept at some point')
+
+Math.random = savedRandom
 
 /* ---- 3. 离线结算 ---- */
 const offlineHome = { ...home, log: [...home.log] }
@@ -231,7 +237,7 @@ assert.equal(namedHome.roomName, '大肥鱼的小屋')
 // 老存档没有这两个字段：自称补「我」，房间名跟着（可能改过的）称呼走
 const legacyHome = model.normalizeHome({
   kind: 'fishhome-state',
-  version: 1,
+  version: 1,   // 老存档：用来测试迁移
   characterName: '小鱼',
   createdAt: 1,
   updatedAt: 1,

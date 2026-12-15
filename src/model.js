@@ -139,7 +139,7 @@
     function swingPhaseOf(home, nowMs) {
       const character = home && home.character
       // 事件 id 拆分后可能是 swing_garden；只要以 swing 开头都算“在荡秋千”
-      if (!character || !String(character.behaviorId || '').startsWith('swing')) return 'center'
+      if (!character || !eventIdMatches('swing', character.behaviorId || '')) return 'center'
       const since = Number(character.since)
       const now = Number.isFinite(nowMs) ? nowMs : Date.now()
       if (!Number.isFinite(since) || now < since) return 'empty'
@@ -189,7 +189,8 @@
           : `${month}/${day} · ${WEEKDAYS_EN[date.getDay()]}`,
         daylight: daylight(hour + minute / 60),
         // 月相：满月 > 0.9，用来压住「睡不着」这类权重
-        moon: moonPhase(Date.now()).illumination,
+        // 用传入的时间算月相（以前用 Date.now()，导致同一时刻的测试/回放结果随真实日期变化）
+        moon: moonPhase(date.getTime()).illumination,
         weather: weatherOf(date.getTime(), seasonOf(date)),
         sleepiness: sleepiness(hour + minute / 60),
       }
@@ -433,10 +434,23 @@
       return (day === 0 || day === 6) ? null : ALARM_HOUR.weekday
     }
 
+    /** 事件的基础行为类型：优读取显式 kind 字段，老数据才退回 id 后缀 */
+    function behaviorKind(idOrDef) {
+      const def = typeof idOrDef === 'string' ? BEHAVIOR_BY_ID[idOrDef] : idOrDef
+      if (def && typeof def.base === 'string' && def.base !== '') return def.base
+      const id = typeof idOrDef === 'string' ? idOrDef : (idOrDef && idOrDef.id) || ''
+      return String(id).replace(/_(bedroom|living|garden)$/, '')
+    }
+
+    /** 事件 id 是否属于某个基础行为（由 kind 决定，不再解析 id 字符串） */
+    function eventIdMatches(base, id) {
+      return behaviorKind(id) === String(base || '')
+    }
+
     /** 是否处在睡眠类行为（事件 id 带房间后缀：sleep_bedroom / nap_living） */
     function isSleepingBehavior(behavior) {
       const id = String((behavior && behavior.id) || '')
-      return id.startsWith('sleep') || id.startsWith('nap')
+      return eventIdMatches('sleep', id) || eventIdMatches('nap', id)
     }
 
     function normalizeEvent(raw) {
@@ -763,7 +777,7 @@
       const energy = Number(character && character.energy) || 0
       const hour = Number(clock && clock.hour) || 0
       const isNight = hour >= 21 || hour < 6
-      if (String(behavior.id || '').startsWith('sleep')) {
+      if (eventIdMatches('sleep', behavior.id || '')) {
         // 长睡只属于夜里（或困到不行 / 精力极低时的补觉）
         if (isNight) return 1
         if (energy <= 18) return 0.8
@@ -780,10 +794,10 @@
       const activity = activityRef.current
       const running = activity && Number.isFinite(activity.running) ? activity.running : 0
       if (running <= 0) return 1
-      if (String(behaviorId || '').startsWith('work')) return 1.8 + Math.min(3, running) * 0.9
-      if (String(behaviorId || '').startsWith('read')) return 1.35
-      if (String(behaviorId || '').startsWith('idle')) return 0.4
-      if (String(behaviorId || '').startsWith('sleep') || String(behaviorId || '').startsWith('nap')) return 0.18
+      if (eventIdMatches('work', behaviorId || '')) return 1.8 + Math.min(3, running) * 0.9
+      if (eventIdMatches('read', behaviorId || '')) return 1.35
+      if (eventIdMatches('idle', behaviorId || '')) return 0.4
+      if (eventIdMatches('sleep', behaviorId || '') || eventIdMatches('nap', behaviorId || '')) return 0.18
       return 1
     }
 
@@ -806,11 +820,11 @@
         if (here && typeof behavior.room === 'string' && behavior.room !== '' && behavior.room !== here) continue
         // 内置兜底事件（idle/play/work…）没有房间归属；当前房间有对应版本时就不要它们，
         // 否则会出现"在客厅凭空敲键盘"这种无锚点行为。
-        if (here && BEHAVIOR_BY_ID[`${behavior.id}_${here}`]) continue
+        if (here && BEHAVIORS.some((b) => b !== behavior && b.kind === behaviorKind(behavior) && (b.room || b.map) === here)) continue
         // 冷却时间用模拟时间比较，离线结算时才不会把“未来”当成当前
         const cooldownUntil = character.cooldowns[behavior.id] || 0
         // 深夜的睡意压过冷却：否则白天残留的「睡醒冷却」会让她凌晨两点还在屋里溜达
-        const deepNightSleep = String(behavior.id || '').startsWith('sleep') && clock.sleepiness >= 0.85
+        const deepNightSleep = eventIdMatches('sleep', behavior.id || '') && clock.sleepiness >= 0.85
         if (cooldownUntil > at && !deepNightSleep) continue
         let weight = behaviorWeight(behavior, character, clock, props)
         // 有会话在跑 → 她也会坐去书桌前忙
@@ -839,8 +853,8 @@
       const eating = /^(meal|snack|eat)/.test(String(behavior.id || ''))
       // 吃饭也要十来分钟（原来只要 1 分钟），其它日常行为放慢 6 倍
       const id = String(behavior.id || '')
-      const isIdle = id.startsWith('idle')
-      const shortcut = id.startsWith('nap')
+      const isIdle = eventIdMatches('idle', id)
+      const shortcut = eventIdMatches('nap', id)
       // 发呆短一些（4~8 分钟），否则日志里看起来“一直在发呆”
       const floorSec = isIdle ? 4 * 60 : 8 * 60
       const paced = shortcut
@@ -889,11 +903,6 @@
     }
     const LOG_DEDUPE_DEFAULT = 10 * 60 * 1000
     // 离线补算期间额外节流：不同 code 之间也至少间隔这么久，避免历史被刷屏
-    const OFFLINE_LOG_MIN_GAP_MS = 15 * 60 * 1000
-    const OFFLINE_LOG_ALWAYS = new Set(['sleep', 'wake', 'nap', 'eat', 'meal', 'snack', 'boot', 'offline',
-      'noteQueued', 'noteReply', 'noteDelivered', 'agentReply',
-      'sessionStart', 'sessionEnd', 'sessionError', 'hungryWake'])
-    let offlineSettling = false
 
     function pushLog(home, at, code, arg) {
       // 睡醒必须真的睡过：最近 12 小时内有 sleep / nap 记录才写
@@ -937,10 +946,10 @@
       }
       // 深夜打盹 → 直接上床睡（22:00 ~ 6:00）
       const hourNow = new Date(now).getHours()
-      if (behavior && String(behavior.id || '').startsWith('nap') && (hourNow >= 22 || hourNow < 6)) {
+      if (behavior && eventIdMatches('nap', behavior.id || '') && (hourNow >= 22 || hourNow < 6)) {
         const sleepDef = BEHAVIOR_BY_ID.sleep
         if (sleepDef) behavior = sleepDef   // napToSleep
-      } else if (behavior && String(behavior.id || '').startsWith('nap')) {
+      } else if (behavior && eventIdMatches('nap', behavior.id || '')) {
         // 白天的午睡随机：60% 眯一会儿，40% 干脆不睡（换成发呆）
         if (Math.random() < 0.4) {
           behavior = BEHAVIOR_BY_ID.idle || behavior
@@ -1021,7 +1030,7 @@
         if (suffixed) {
           character.behaviorId = suffixed.id
         } else if (!BEHAVIOR_BY_ID[character.behaviorId]) {
-          const keep = String(character.behaviorId || '').startsWith('sleep') || String(character.behaviorId || '').startsWith('nap')
+          const keep = eventIdMatches('sleep', character.behaviorId || '') || eventIdMatches('nap', character.behaviorId || '')
           if (!keep) character.behaviorId = 'idle'
         }
       }
@@ -1049,7 +1058,31 @@
         .replace(/\{self\}/g, self)
     }
 
+    /**
+     * 存档版本迁移表：key 是「旧版本号」，函数把该版本的原始对象升到下一版。
+     * 以后加字段时只往这里追加，不要改 normalizeHome 里的业务逻辑。
+     */
+    const HOME_MIGRATIONS = {
+      1: (raw) => ({ ...raw, version: 2 }),
+    }
+
+    function migrateHome(raw) {
+      if (!raw || typeof raw !== 'object') return raw
+      let home = raw
+      let v = Number.isFinite(Number(home.version)) ? Number(home.version) : 1
+      let guard = 0
+      while (v < MODEL_VERSION && guard < 32) {
+        guard += 1
+        const step = HOME_MIGRATIONS[v]
+        if (typeof step === 'function') home = step(home)
+        v += 1
+        home = { ...home, version: v }
+      }
+      return home
+    }
+
     function normalizeHome(raw, now, fallbackName) {
+      raw = migrateHome(raw)
       const home = createHome(now, fallbackName)
       if (!raw || typeof raw !== 'object') return home
       home.createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : now
@@ -1133,7 +1166,7 @@
       if (character.emote && character.emote.until <= now) character.emote = null
       // 小动静：发呆时偶尔伸个懒腰 / 晃两下，不影响当前事件
       if (!character.emote && !isSleepingBehavior(behavior) && dt > 0 && dt < 120) {
-        const rhythm = String(behavior.id || '').startsWith('idle') ? 42 : 110
+        const rhythm = eventIdMatches('idle', behavior.id || '') ? 42 : 110
         if (Math.random() < dt / rhythm) {
           character.emote = {
             tag: Math.random() < 0.65 ? 'stretch' : 'play',
@@ -1143,7 +1176,7 @@
       }
 
       // 偶尔做个梦：睡着时每 tick 有极小概率（平均 ~36 小时一次），日志再去重 20 小时
-      if (String(behavior.id || '').startsWith('sleep') && dt > 0 && dt < 300) {
+      if (eventIdMatches('sleep', behavior.id || '') && dt > 0 && dt < 300) {
         const dreamChance = dt / (36 * 3600)
         if (Math.random() < dreamChance) {
           // 梦境内容跟着当下状态走：饿→流口水、雨雪→雨声、心情低→委屈、否则甜梦
@@ -1159,7 +1192,7 @@
       // 没睡够就翻个身接着睡，而不是被计时器叫起来。
       // 白天不困却还在睡（权重被压下去之后补一刀）：直接醒
       // 睡眠时长到点但还没到「最早起床时间」→ 继续睡（否则 6 点就醒）
-      if (String(behavior.id || '').startsWith('sleep') && now >= character.until) {
+      if (eventIdMatches('sleep', behavior.id || '') && now >= character.until) {
         const d = new Date(now)
         const weekend = d.getDay() === 0 || d.getDay() === 6
         const earliest = weekend ? 8 : 7
@@ -1171,7 +1204,7 @@
         }
       }
       // 闹钟：到点响一次，70% 概率起、30% 按掉继续赖着
-      if (String(behavior.id || '').startsWith('sleep')) {
+      if (eventIdMatches('sleep', behavior.id || '')) {
         const hourNow = new Date(now).getHours()
         const minuteNow = new Date(now).getMinutes()
         const target = alarmTargetHour(now)
@@ -1192,7 +1225,7 @@
         }
       }
       // 注意：也要受「最早 7 点」约束，否则凌晨不困时会被这条提前叫醒
-      if (String(behavior.id || '').startsWith('sleep') && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
+      if (eventIdMatches('sleep', behavior.id || '') && (Number(clock.sleepiness) || 0) <= 0.2 && Number(character.energy) > 55 &&
         new Date(now).getHours() >= 7) {
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
@@ -1207,25 +1240,25 @@
       const wakeChance = dt > 0 ? dt / 1800 : 1
       const canWake = character.energy >= 98 && clock.sleepiness < 0.5 && wakeHour >= 7
       const willWake = canWake && (wakeHour >= hardWakeHour || Math.random() < wakeChance)
-      if (String(behavior.id || '').startsWith('sleep') && willWake) {
+      if (eventIdMatches('sleep', behavior.id || '') && willWake) {
         character.energy = 100
         character.cooldowns.sleep = now + 3 * 3600 * 1000
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
-      } else if (String(behavior.id || '').startsWith('sleep') && character.energy >= 98) {
+      } else if (eventIdMatches('sleep', behavior.id || '') && character.energy >= 98) {
         // 夜里（含清晨 5-7 点）睡饱了也接着睡，等困意真正退了才起
         character.energy = 100
         character.until = now + 1800 * 1000
-      } else if (String(behavior.id || '').startsWith('nap') && character.energy >= 92) {
+      } else if (eventIdMatches('nap', behavior.id || '') && character.energy >= 92) {
         character.cooldowns.nap = now + 45 * 60 * 1000
         pushLog(home, now, 'wake', null)
         enterBehavior(home, pickBehavior(home, clock, home.world.props, now), now)
-      } else if (String(behavior.id || '').startsWith('sleep') && now >= character.until && character.energy < 96 &&
+      } else if (eventIdMatches('sleep', behavior.id || '') && now >= character.until && character.energy < 96 &&
         (clock.sleepiness > 0.35 || character.energy < 58)) {
         character.until = now + 1800 * 1000
       } else if (now >= character.until) {
         // 睡眠类行为在「当前房间事件表里不包含它」时也继续睡（切场景不该把人叫醒）
-        if ((String(behavior.id || '').startsWith('sleep') || String(behavior.id || '').startsWith('nap')) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
+        if ((eventIdMatches('sleep', behavior.id || '') || eventIdMatches('nap', behavior.id || '')) && !BEHAVIORS.some((item) => item.id === behavior.id)) {
           character.until = now + 30 * 60 * 1000
           clampCharacter(character, home)
           home.updatedAt = now
@@ -1250,7 +1283,6 @@
      * 并把期间发生的可记录事件写进日志（时间戳是模拟出来的）。
      */
     // 离线超过 1 小时：不再逐 5 分钟模拟（会刷出一堆日志），直接结算结果状态
-    const OFFLINE_FAST_MS = 60 * 60 * 1000
 
     /**
      * 快速结算：只算「现在应该是什么样」，不逐段生成行为。
@@ -1259,221 +1291,6 @@
      *  - 夜里睡觉补精力
      *  - 最后把当前行为定成合理的一个（夜里→睡，其它→发呆）
      */
-    function settleOfflineFast(home, now, capped) {
-      const c = home.character
-      const startAt = now - capped
-      const seconds = capped / 1000
-      // 饱腹：按饭点分段衰减，饭点到了就吃一次（否则「先扣 8 小时再补 26」会偏低）
-      c.satiety = clampNumber(Number(c.satiety), 0, 100, 60)
-      // 精力：夜里（22-6 点）睡觉回复，白天缓慢消耗
-      let nightMs = 0
-      let dayMs = 0
-      const step = 15 * 60 * 1000
-      for (let t = startAt; t < now; t += step) {
-        const h = new Date(t).getHours()
-        const span = Math.min(step, now - t)
-        if (h >= 22 || h < 6) nightMs += span
-        else dayMs += span
-      }
-      const nightHours = nightMs / 3600000
-      const dayHours = dayMs / 3600000
-      c.energy = clampNumber(Number(c.energy) + nightHours * 11 - dayHours * 2.2, 0, 100, 70)
-      c.mood = clampNumber(Number(c.mood) + (60 - Number(c.mood || 60)) * 0.15, 0, 100, 60)
-      // ---- 先算「什么时候醒」：睡醒之前不能吃饭（除非被饿醒） ----
-      // 独立再算一次「区间里跨了多少小时夜间」（不依赖上面的累加，避免变量被改坏）
-      let nightHoursCount = 0
-      for (let t = startAt; t < now; t += 30 * 60 * 1000) {
-        const hh = new Date(t).getHours()
-        if (hh >= 22 || hh < 6) nightHoursCount += 0.5
-      }
-      const sleptHours = nightHoursCount
-      // 起床时刻：离线区间里如果跨了夜里，取「过了夜之后的第一个早上」
-      let wakeAt = startAt
-      if (nightMs > 60 * 60 * 1000) {
-        let t = startAt
-        wakeAt = now
-        while (t < now) {
-          if (new Date(t).getHours() >= 6) { wakeAt = t; break }
-          t += 15 * 60 * 1000
-        }
-      }
-      wakeAt = Math.min(wakeAt, now)
-      // 饭点：跨过一个就补一次（最多 3 次，和在线一致）
-      const slots = [7, 11, 17]
-      const day = new Date(startAt)
-      day.setHours(0, 0, 0, 0)
-      const mealTimes = []
-      for (let d = 0; d < 3; d += 1) {
-        for (const hour of slots) {
-          // 每顿加 0~55 分钟随机，避免历史里永远整点吃饭
-          const mealJitter = Math.floor(Math.random() * 55) * 60000
-          const at = day.getTime() + d * 86400000 + hour * 3600000 + mealJitter
-          if (at > startAt && at <= now) mealTimes.push(at)
-        }
-      }
-      mealTimes.sort((a, b2) => a - b2)
-      const logs = []
-      let cursor = startAt
-      let meals = 0
-      for (const at of mealTimes) {
-        c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((at - cursor) / 1000), 0, 100, 60)
-        cursor = at
-        if (meals >= 3) continue
-        // 还在睡：只有快饿晕了才会醒过来吃
-        if (at < wakeAt) {
-          if (Number(c.satiety) >= 8) continue
-          wakeAt = at                                    // 饿醒：把起床时间提前
-        }
-        if (Number(c.satiety) >= 70) continue
-        c.satiety = Math.min(100, Math.max(Number(c.satiety), 70) + 6)   // 一顿正餐至少 70
-        c.mood = Math.min(100, Number(c.mood) + 2)
-        logs.push({ at, end: at + 15 * 60 * 1000, code: 'meal' })
-        meals += 1
-      }
-      // 最后一段衰减到「现在」
-      c.satiety = clampNumber(Number(c.satiety) - 0.0016 * ((now - cursor) / 1000), 0, 100, 60)
-
-      // ---- 按时间顺序补日志：睡下 → 睡醒 → 白天的活动 ----
-      // 睡下/睡醒：单独直写，绕过节流与去重（这两条必须出现）
-      let sleepAt = 0
-      if (sleptHours > 1) {
-        // 找区间里第一个「夜里」的时刻作为入睡点（22 点后或 6 点前）
-        for (let t = startAt; t < now; t += 15 * 60 * 1000) {
-          const hh = new Date(t).getHours()
-          if (hh >= 22 || hh < 6) { sleepAt = t; break }
-        }
-        // 睡到「6:30 之后」为止
-        if (sleepAt > 0) {
-          let t2 = sleepAt
-          while (t2 < now) {
-            const d2 = new Date(t2)
-            const h2 = d2.getHours()
-            // 早上 6:30 之后才算睡醒（22 点也是 h2>6，不能直接拿 h2>6 判断）
-            if (h2 >= 6 && h2 < 12 && (h2 > 6 || d2.getMinutes() >= 30)) break
-            t2 += 15 * 60 * 1000
-          }
-          wakeAt = Math.min(now, t2)
-        }
-      }
-      // ---- 区间排程：睡眠与吃饭占用时间，活动只能塞进空档（排他）----
-      // 日志只写开始时间；段与段之间不重叠，所以历史读起来是顺序的。
-      const busy = []
-      if (sleepAt > 0 && wakeAt > sleepAt) busy.push([sleepAt, wakeAt])
-      for (const entry of logs) {
-        if (entry.code === 'meal') busy.push([entry.at, entry.at + 15 * 60 * 1000])
-      }
-      const freeSlots = (from, to, minLen) => {
-        const gaps = []
-        const sorted = busy.filter(([s0, e0]) => e0 > from && s0 < to).sort((a0, b0) => a0[0] - b0[0])
-        let cursor2 = from
-        for (const [s0, e0] of sorted) {
-          if (s0 > cursor2) gaps.push([cursor2, Math.min(s0, to)])
-          cursor2 = Math.max(cursor2, e0)
-          if (cursor2 >= to) break
-        }
-        if (cursor2 < to) gaps.push([cursor2, to])
-        return gaps.filter(([s0, e0]) => e0 - s0 >= minLen)
-      }
-      const daily = ['read', 'play', 'window', 'stretch', 'tea', 'sit', 'stargaze']
-      const pool = BEHAVIORS.filter((item) => daily.includes(item.id))
-      const awakeFrom = Math.max(wakeAt, startAt)
-      for (let i = 0; i < 3 && pool.length > 0; i += 1) {
-        const act = pool[Math.floor(Math.random() * pool.length)]
-        const gaps = freeSlots(awakeFrom, now, 20 * 60 * 1000)
-        if (gaps.length === 0) break
-        const [gs, ge] = gaps[Math.floor(Math.random() * gaps.length)]
-        const dur = (20 + Math.random() * 25) * 60 * 1000
-        const start = gs + Math.random() * Math.max(0, ge - gs - dur)
-        busy.push([start, start + dur])
-        logs.push({ at: start, end: start + dur, code: act.log || act.id })
-      }
-      logs.sort((a, b2) => a.at - b2.at)
-      for (const entry of logs) {
-        pushLog(home, entry.at, entry.code, null)
-        if (entry.end) {
-          const row = home.log.find((item) => item.code === entry.code && item.at === entry.at)
-          if (row) row.end = entry.end
-        }
-      }
-      if (sleepAt > 0) {
-        // 起床时间兜底：至少睡 6 小时，且不超过现在
-        if (!Number.isFinite(wakeAt) || wakeAt <= sleepAt) {
-          wakeAt = Math.min(now, sleepAt + 6 * 3600 * 1000)
-        }
-        // 直接写入（不受节流/去重/守卫影响）：离线历史里「睡下 / 睡醒」必须成对出现
-        home.log.unshift({ at: Math.max(sleepAt, wakeAt), end: now, code: 'wake', arg: null })
-        home.log.unshift({ at: sleepAt, end: Math.max(sleepAt, wakeAt), code: 'sleep', arg: null })
-        home.log.sort((a, b2) => b2.at - a.at)
-        if (home.log.length > MAX_LOG) home.log.length = MAX_LOG
-      }
-      // 当前行为：夜里睡觉，其它发呆
-      const hourNow = new Date(now).getHours()
-      const sleepDef = BEHAVIOR_BY_ID.sleep
-      const idleDef = BEHAVIOR_BY_ID.idle
-      const target = (hourNow >= 22 || hourNow < 6) && sleepDef ? sleepDef : idleDef
-      if (target) {
-        c.behaviorId = target.id
-        c.since = now
-        c.until = now + (Number(target.id === 'sleep' ? 6 * 3600000 : 20 * 60000))
-      }
-      clampCharacter(c, home)
-      return meals
-    }
-
-    function settleOffline(home, now) {
-      const gap = now - home.updatedAt
-      if (!Number.isFinite(gap) || gap < OFFLINE_MIN_GAP_MS) return false
-      const capped = Math.min(gap, OFFLINE_CAP_MS)
-      // 超过 1 小时：只结算结果状态，不逐段生成行为/日志
-      if (capped > OFFLINE_FAST_MS) {
-        offlineSettling = true
-        settleOfflineFast(home, now, capped)
-        offlineSettling = false
-        home.updatedAt = now
-        pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
-        if (gap >= 2 * 3600 * 1000) {
-          const hour = new Date(now).getHours()
-          const code = hour >= 5 && hour < 11 ? 'backMorning' : (hour >= 21 || hour < 5 ? 'backNight' : 'back')
-          home.character.say = { code, text: null, until: now + 4500 }
-          home.character.emote = { tag: 'stretch', until: now + 2600 }
-        }
-        return true
-      }
-      let cursor = now - capped
-      let steps = 0
-      offlineSettling = true
-      // 离线期间的饭点：按时吃饭把饱腹补回来（历史时间点上补，不是“上线才掉血/回血”）
-      const eatenSlots = new Set()
-      while (cursor < now && steps < 220) {
-        const next = Math.min(now, cursor + OFFLINE_STEP_MS)
-        stepHome(home, next, (next - cursor) / 1000)
-        const when = new Date(next)
-        const slot = mealSlotOf(when.getHours())
-        if (slot && home.character) {
-          const key = `${when.getFullYear()}-${when.getMonth()}-${when.getDate()}-${slot}`
-          if (!eatenSlots.has(key) && home.character.satiety < 70) {
-            eatenSlots.add(key)
-            home.character.satiety = Math.min(100, home.character.satiety + 26)
-            home.character.mood = Math.min(100, (home.character.mood || 70) + 2)
-            pushLog(home, next, 'meal', null)
-          }
-        }
-        cursor = next
-        steps += 1
-      }
-      offlineSettling = false
-      home.updatedAt = now
-      pushLog(home, now, 'offline', { minutes: Math.round(capped / 60000), capped: gap > capped })
-      // 隔了两小时以上才打招呼，不然太吵
-      if (gap >= 2 * 3600 * 1000) {
-        const hour = new Date(now).getHours()
-        const code = hour >= 5 && hour < 11 ? 'backMorning' : (hour >= 21 || hour < 5 ? 'backNight' : 'back')
-        home.character.say = { code, text: null, until: now + 4500 }
-        home.character.emote = { tag: 'stretch', until: now + 2600 }
-      }
-      return true
-    }
-
     /* ======================================================================
      * 3. 角色包：把动画标签解析成可播放的帧序列
      * ==================================================================== */

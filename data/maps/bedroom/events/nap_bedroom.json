@@ -66,5 +66,6 @@
       "say.sleepDreamWork"
     ]
   },
-  "furniture": "bed"
+  "furniture": "bed",
+  "base": "nap"
 }

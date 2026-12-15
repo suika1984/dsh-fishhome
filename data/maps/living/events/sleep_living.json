@@ -54,5 +54,6 @@
     ]
   },
   "anchor": "bed:sleep",
-  "furniture": "bed"
+  "furniture": "bed",
+  "base": "sleep"
 }
